@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: healthkeeper-api
+    runtime: node
+    rootDir: server
+    region: singapore
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: RC_SECRET_KEY, sync: false }
+      - { key: FOOD_API_KEY, sync: false }
+      - { key: FOOD_API_URL, sync: false }
+      - { key: SUPPORT_EMAIL, sync: false }
+      - { key: OWNER_NAME, sync: false }
+      - { key: DATABASE_URL, sync: false }
+      - { key: ADMIN_KEY, generateValue: true }
+      - { key: DAILY_LIMIT, value: "300" }
+      - { key: FREE_LIMIT, value: "10" }

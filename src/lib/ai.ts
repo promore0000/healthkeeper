@@ -1,0 +1,22 @@
+import { useStore, daysBack, goalOn, weightOn } from '../store';
+import { confirm, toast } from '../ui/kit';
+import { bmi, sum } from './nutrition'; import { hm, WEEK, ymd } from './date'; import { SLOTS } from './types';
+import { score } from './report'; import { waterGoalOn } from '../store';
+export async function askConsent(): Promise<boolean> {
+  if (useStore.getState().aiConsent) return true;
+  const y = await confirm({ title: 'AI 기능을 켤까요?', ok: '동의하고 켜기', body: '답변을 만들기 위해 아래 정보를 AI 제공사 Anthropic(미국)에 보내요.\n\n• 직접 입력한 글과 선택한 음식 사진\n• 나이대, 성별, 키, 체중, 목표, 건강 상태 확인 여부\n• 최근 7일의 식사, 운동, 물 기록 요약\n\n이름과 일기는 보내지 않아요. 동의하지 않아도 다른 기능은 모두 쓸 수 있고, 내 정보에서 언제든 끌 수 있어요.' });
+  if (y) { useStore.getState().set({ aiConsent: true }); toast('AI 기능을 켰어요'); } return y;
+}
+/** AI에 보낼 최소한의 요약. 이름과 일기는 넣지 않는다. */
+export function aiContext(end = ymd()): string {
+  const s = useStore.getState(), p = s.profile; if (!p) return ''; const kg = weightOn(s, end), g = goalOn(s, end), days = daysBack(s, end, 7), sc = score(days, g, waterGoalOn(s, end));
+  const goalName = { lose: '감량', keep: '유지', gain: '증량' }[p.goal];
+  const today = days[days.length - 1]; const now = new Date();
+  return [
+    end === ymd() ? `현재: ${end} ${WEEK[now.getDay()]}요일 ${hm(now)}` : `대상 주 마지막 날: ${end}`,
+    `나이대: ${p.age < 19 ? '19세 미만' : `${Math.floor(p.age / 10) * 10}대`}, 성별: ${p.sex === 'female' ? '여성' : '남성'}, 키 ${p.height}cm, 체중 ${kg}kg (BMI ${bmi(kg, p.height).toFixed(1)}), 목표: ${goalName} ${p.goalWeight}kg`,
+    p.care ? '임신·수유 중이거나 식이 관련 치료를 받는 중이라고 표시함' : '', `하루 목표: ${g.kcal}kcal, 탄 ${g.carb}g 단 ${g.protein}g 지 ${g.fat}g, 식단: ${p.diet}`, `주간 점수: ${sc.total}/100`,
+    ...days.map(d => `${d.date}: ${d.logged ? `${Math.round(d.intake.kcal)}kcal 단백질 ${Math.round(d.intake.protein)}g 나트륨 ${Math.round(d.intake.sodium)}mg` : '식사 기록 없음'}, 운동 ${d.minutes}분, 물 ${d.water}ml${d.weight ? `, ${d.weight}kg` : ''}`),
+    ...(end === ymd() ? [`오늘 남은 양: ${Math.round(g.kcal - today.intake.kcal)}kcal, 단백질 ${Math.round(g.protein - today.intake.protein)}g`, ...SLOTS.map(x => { const f = s.meals[end]?.[x.id]?.foods ?? []; return `오늘 ${x.name}: ${f.length ? `${f.map(y => y.name).join(', ')} (${Math.round(sum(f).kcal)}kcal)` : '기록 없음'}`; })] : []),
+  ].filter(Boolean).join('\n');
+}

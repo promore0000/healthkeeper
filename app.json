@@ -1,0 +1,91 @@
+{
+  "expo": {
+    "name": "헬스키퍼",
+    "slug": "healthkeeper",
+    "scheme": "healthkeeper",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#17453A",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.healthkeeper.diet",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "ko",
+        "CFBundleLocalizations": [
+          "ko"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.healthkeeper.diet",
+      "adaptiveIcon": {
+        "backgroundColor": "#17453A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "식단에 사진을 남기고 음식을 분석하기 위해 선택한 사진을 사용해요.",
+          "cameraPermission": "먹은 음식을 찍어 식단에 남기고 분석하기 위해 카메라를 사용해요.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#17453A",
+          "icon": "./assets/notification.png",
+          "defaultChannel": "default",
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "걸음 수, 몸무게, 운동 기록을 읽어 하루 기록과 통계에 보여드려요.",
+          "NSHealthUpdateUsageDescription": "헬스키퍼는 건강 앱에 기록을 쓰지 않아요.",
+          "background": false
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "expo-sharing",
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#17453A"
+        }
+      ]
+    ]
+  }
+}

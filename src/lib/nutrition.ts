@@ -1,0 +1,63 @@
+import type { Activity, Diet, Eaten, Nutri, Profile } from './types';
+
+export const ZERO: Nutri = { kcal: 0, carb: 0, protein: 0, fat: 0, sugar: 0, sodium: 0 };
+const FACTOR: Record<Activity, number> = { low: 1.2, light: 1.375, mid: 1.55, high: 1.725 };
+export const ACTIVITY: { id: Activity; name: string; hint: string }[] = [
+  { id: 'low', name: '거의 앉아 있어요', hint: '운동을 거의 하지 않아요' },
+  { id: 'light', name: '가볍게 움직여요', hint: '주 1~3회 운동해요' },
+  { id: 'mid', name: '꾸준히 운동해요', hint: '주 3~5회 운동해요' },
+  { id: 'high', name: '아주 활동적이에요', hint: '주 6회 이상 운동해요' },
+];
+/** 탄수화물 : 단백질 : 지방 (열량 비율) */
+export const DIETS: { id: Diet; name: string; hint: string; ratio: [number, number, number] }[] = [
+  { id: 'balanced', name: '균형 식단', hint: '골고루 먹어요', ratio: [50, 20, 30] },
+  { id: 'active', name: '운동 식단', hint: '단백질을 더 챙겨요', ratio: [40, 30, 30] },
+  { id: 'keto', name: '키토 식단', hint: '탄수화물을 크게 줄여요', ratio: [10, 20, 70] },
+  { id: 'vegan', name: '비건 식단', hint: '식물성으로 먹어요', ratio: [55, 18, 27] },
+];
+/** Mifflin-St Jeor */
+export const bmr = (p: Pick<Profile, 'sex' | 'age' | 'height'>, kg: number) =>
+  Math.round(10 * kg + 6.25 * p.height - 5 * p.age + (p.sex === 'male' ? 5 : -161));
+export const tdee = (p: Profile, kg: number) => Math.round(bmr(p, kg) * FACTOR[p.activity]);
+export const bmi = (kg: number, cm: number) => kg / (cm / 100) ** 2;
+export const HEALTHY_BMI = 18.5;
+export const minHealthyWeight = (cm: number) => Math.ceil(HEALTHY_BMI * (cm / 100) ** 2 * 10) / 10;
+/** 하루 권장 섭취량의 하한. 이 아래로는 목표를 만들지 않는다. */
+export const floorKcal = (sex: Profile['sex']) => (sex === 'male' ? 1500 : 1200);
+
+/** 감량 목표를 만들면 안 되는 이유. 없으면 null */
+export function loseBlock(p: Pick<Profile, 'age' | 'care' | 'height'>, kg: number): string | null {
+  if (p.age < 19) return '성장기에는 감량 대신 균형 잡힌 유지 목표를 추천해요.';
+  if (p.care) return '지금은 감량보다 담당 의료진과 정한 식사가 우선이에요.';
+  if (bmi(kg, p.height) < HEALTHY_BMI) return '이미 저체중 범위라 감량 목표는 만들 수 없어요.';
+  return null;
+}
+export const canFast = (p: Pick<Profile, 'age' | 'care' | 'height'>, kg: number) => loseBlock(p, kg) === null;
+
+export function target(p: Profile, kg: number): Nutri {
+  const keep = tdee(p, kg);
+  const goal = p.goal === 'lose' && loseBlock(p, kg) ? 'keep' : p.goal;
+  let kcal = keep;
+  // 감량은 하루 최대 500kcal, 유지 열량의 20%까지만 줄인다
+  if (goal === 'lose') kcal = Math.max(keep - Math.min(500, keep * 0.2), floorKcal(p.sex), bmr(p, kg));
+  if (goal === 'gain') kcal = keep + 300;
+  kcal = Math.round(kcal / 10) * 10;
+  const [c, pr, f] = DIETS.find(d => d.id === p.diet)!.ratio;
+  return { kcal, carb: Math.round(kcal * c / 400), protein: Math.round(kcal * pr / 400), fat: Math.round(kcal * f / 900), sugar: Math.round(kcal * 0.1 / 4), sodium: 2000 };
+}
+export function sum(items: Pick<Eaten, keyof Nutri | 'qty'>[]): Nutri {
+  const t = { ...ZERO };
+  for (const i of items) for (const k of Object.keys(ZERO) as (keyof Nutri)[]) t[k] += (i[k] || 0) * i.qty;
+  return t;
+}
+export const add = (a: Nutri, b: Nutri): Nutri => { const t = { ...ZERO }; for (const k of Object.keys(ZERO) as (keyof Nutri)[]) t[k] = a[k] + b[k]; return t; };
+/** 탄단지 열량 비율(%) 합계가 항상 100이 되게 반올림 */
+export function macroPct(n: Nutri): [number, number, number] {
+  const v = [n.carb * 4, n.protein * 4, n.fat * 9]; const s = v[0] + v[1] + v[2];
+  if (!s) return [0, 0, 0];
+  const raw = v.map(x => x / s * 100); const r = raw.map(Math.floor); let left = 100 - r[0] - r[1] - r[2];
+  raw.map((x, i) => [x - r[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left-- > 0) r[i]++; });
+  return r as [number, number, number];
+}
+export const waterGoal = (kg: number) => Math.min(2500, Math.max(1500, Math.round(kg * 30 / 100) * 100));
+export const parseNum = (s: string) => { const n = parseFloat(s.replace(/,/g, '')); return Number.isFinite(n) && n >= 0 ? n : 0; };

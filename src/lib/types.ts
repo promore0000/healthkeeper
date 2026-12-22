@@ -1,0 +1,28 @@
+export type Sex = 'female' | 'male';
+export type Activity = 'low' | 'light' | 'mid' | 'high';
+export type Diet = 'balanced' | 'active' | 'keto' | 'vegan';
+export type Goal = 'lose' | 'keep' | 'gain';
+export interface Profile {
+  name: string; sex: Sex; age: number; height: number; startWeight: number; goalWeight: number;
+  goal: Goal; activity: Activity; diet: Diet;
+  /** 임신·수유 중이거나 식이 관련 치료를 받는 경우: 감량 목표와 단식을 끈다 */
+  care: boolean;
+}
+export interface Nutri { kcal: number; carb: number; protein: number; fat: number; sugar: number; sodium: number }
+export interface Food extends Nutri { id: string; name: string; brand?: string; serving: string; source: 'basic' | 'public' | 'mine' | 'recipe' | 'ai' | 'shared' }
+export interface Eaten extends Food { key: string; qty: number }
+export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export interface Meal { foods: Eaten[]; memo?: string; photo?: string; time?: string }
+export interface Workout { id: string; date: string; name: string; minutes: number; kcal: number; memo?: string }
+export interface Diary { mood?: string; sleep?: string; bowel?: string; body?: string; period?: string; text?: string }
+export interface FastSession { start: number; hours: number }
+export interface FastRecord extends FastSession { id: string; end: number; level?: number }
+export interface FastSchedule { on: boolean; days: boolean[]; hour: number; hours: number }
+export interface Reminder { id: string; label: string; hour: number; minute: number; on: boolean }
+export interface ChatMsg { id: string; role: 'user' | 'assistant'; text: string; at: number; demo?: boolean }
+export interface Supplement { id: string; name: string }
+export interface SavedMeal { id: string; name: string; foods: Eaten[] }
+export interface AiReport { week: string; summary: string; good: string[]; improve: string[]; demo?: boolean }
+export const SLOTS: { id: Slot; name: string }[] = [
+  { id: 'breakfast', name: '아침' }, { id: 'lunch', name: '점심' }, { id: 'dinner', name: '저녁' }, { id: 'snack', name: '간식' },
+];
