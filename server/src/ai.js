@@ -10,22 +10,26 @@ export function claude({ key, model = 'claude-haiku-5-5' }) {
 }
 const part = c => (c.type === 'image' ? { inlineData: { mimeType: c.source.media_type, data: c.source.data } } : { text: c.text });
 /** 무료 한도가 모델마다 따로라서, 한도를 넘었거나 없는 모델이면 다음 모델로 넘어간다 */
-export function gemini({ key, models, fetcher = fetch }) {
-  return async ({ system, messages, schema, maxTokens }) => {
+export function gemini({ key, models, fetcher = fetch, limit = 16000 }) {
+  const rest = new Map(); // 느리거나 한도를 넘은 모델은 잠시 건너뛴다
+  return async ({ system, messages, schema, maxTokens, fast }) => {
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: typeof m.content === 'string' ? [{ text: m.content }] : m.content.map(part) })),
       // 생각하는 토큰도 한도에 들어가므로 넉넉히 준다
       generationConfig: { maxOutputTokens: maxTokens + 2000, thinkingConfig: { thinkingLevel: 'low' }, ...(schema ? { responseMimeType: 'application/json', responseJsonSchema: schema } : {}) },
     });
-    let busy = true, last = '';
-    for (const model of models) {
-      let r; try { r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body, signal: AbortSignal.timeout(40000) }); } catch (e) { busy = false; last = e.message; continue; }
+    let busy = true, last = ''; const isLite = m => (m.includes('lite') ? 0 : 1);
+    // 대화는 빠른 모델부터, 사진은 정확한 모델부터
+    const order = fast ? [...models].sort((a, b) => isLite(a) - isLite(b)) : models; const awake = order.filter(m => (rest.get(m) ?? 0) < Date.now());
+    for (const model of awake.length ? awake : order) {
+      const t0 = Date.now();
+      let r; try { r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body, signal: AbortSignal.timeout(limit) }); } catch (e) { busy = false; last = `${model} ${e.message}`; rest.set(model, Date.now() + 10 * 60e3); console.warn('gemini 느림:', last); continue; }
       if (r.ok) {
         const c = (await r.json()).candidates?.[0]; const t = (c?.content?.parts ?? []).filter(p => p.text && !p.thought).map(p => p.text).join('');
-        if (!t || (schema && c.finishReason !== 'STOP')) throw new Error(`gemini ${model}: ${c?.finishReason ?? 'empty'}`); return t;
+        if (!t || (schema && c.finishReason !== 'STOP')) throw new Error(`gemini ${model}: ${c?.finishReason ?? 'empty'}`); console.log('gemini', model, Date.now() - t0 + 'ms'); return t;
       }
-      last = `${model} ${r.status} ${(await r.text()).slice(0, 200)}`; if (r.status !== 429) busy = false;
+      last = `${model} ${r.status} ${(await r.text()).slice(0, 200)}`; if (r.status !== 429) busy = false; else rest.set(model, Date.now() + 60e3); if (r.status === 404) rest.set(model, Date.now() + 24 * 3600e3); console.warn('gemini 넘김:', last.slice(0, 160).replace(/\s+/g, ' '));
       if (![404, 429, 500, 503].includes(r.status)) break;
     }
     throw Object.assign(new Error(last), { busy });

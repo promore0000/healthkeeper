@@ -11,3 +11,7 @@ test('개인 기록을 Gemini에 보내지 않는다', async () => {
   assert.equal((await post('/v1/report', { context: '체중 62.3kg' })).status, 400); assert.equal(calls.length, 1); assert.equal((await post('/v1/coach', { messages: [{ role: 'user', text: 'a' }] }, { 'cf-ipcountry': 'DE' })).status, 503);
   const t = await (await fetch(base + '/privacy')).text(); assert.match(t, /Gemini/); assert.ok(!t.includes('Anthropic')); assert.match(await (await fetch(base + '/terms')).text(), /만 18세/); s.close(); s.closeAllConnections();
 });
+test('대화는 가벼운 모델부터, 느린 모델은 건너뛴다', async () => {
+  const seen = []; const ai = gemini({ key: 'k', limit: 30, models: ['pro', 'x-lite'], fetcher: async (u, o) => { const m = u.match(/models\/([^:]+)/)[1]; seen.push(m); if (m === 'pro') await new Promise((_, no) => o.signal.addEventListener('abort', () => no(new Error('timeout')))); return ok(m); } });
+  assert.equal(await ai({ system: '', messages: msg, maxTokens: 9, fast: true }), 'x-lite'); const keep = setInterval(() => {}, 5); assert.equal(await ai({ system: '', messages: msg, maxTokens: 9 }), 'x-lite'); await ai({ system: '', messages: msg, maxTokens: 9 }); clearInterval(keep); assert.deepEqual(seen, ['x-lite', 'pro', 'x-lite', 'x-lite']);
+});

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createShared } from './shared.js';
 import { createApp } from './app.js';
-const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite', AI_PROVIDER = 'claude', RC_SECRET_KEY, FOOD_API_KEY, FOOD_API_URL, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3' } = process.env;
+const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.8-flash,gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite', AI_PROVIDER = 'claude', RC_SECRET_KEY, FOOD_API_KEY, FOOD_API_URL, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3' } = process.env;
 const provider = GEMINI_API_KEY ? 'gemini' : ANTHROPIC_API_KEY ? 'claude' : AI_PROVIDER; const aiReady = !!(GEMINI_API_KEY || ANTHROPIC_API_KEY);
 if (!aiReady) console.warn('AI 키가 없어 AI 기능이 꺼져 있습니다.');
 const ai = GEMINI_API_KEY ? gemini({ key: GEMINI_API_KEY, models: GEMINI_MODELS.split(',').map(x => x.trim()).filter(Boolean) }) : claude({ key: ANTHROPIC_API_KEY || 'missing', model: MODEL });

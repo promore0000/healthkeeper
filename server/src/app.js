@@ -56,7 +56,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     while (msgs.length && msgs[0].role !== 'user') msgs.shift();
     if (!msgs.length || msgs.at(-1).role !== 'user') return null;
     // 무료 Gemini에는 개인 기록을 보내지 않는다. 앱이 보내더라도 버린다.
-    if (provider === 'gemini') return { text: (await ai({ system: `${coachPublic}\n현재 한국 시각: ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16)}`, messages: msgs, maxTokens: 900 })).trim() };
+    if (provider === 'gemini') return { text: (await ai({ system: `${coachPublic}\n현재 한국 시각: ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16)}`, messages: msgs, maxTokens: 900, fast: true })).trim() };
     return { text: (await ai({ system: coachSystem + `\n\n<user_data>\n${clip(b.context, 3000).replace(/[<>]/g, '')}\n</user_data>`, messages: msgs, maxTokens: 900 })).trim() };
   }));
   app.post('/v1/report', guard, run(async b => {
