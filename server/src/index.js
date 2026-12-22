@@ -23,7 +23,9 @@ const foods = async q => {
   return (j.body?.items ?? []).map(i => ({ id: 'p' + i.FOOD_CD, name: i.FOOD_NM_KR, brand: i.MAKER_NM || undefined, serving: i.SERVING_SIZE || '100g', kcal: n(i.AMT_NUM1), protein: n(i.AMT_NUM3), fat: n(i.AMT_NUM4), carb: n(i.AMT_NUM6), sugar: n(i.AMT_NUM7), sodium: n(i.AMT_NUM13), source: 'public' })).filter(f => f.name && f.kcal);
 };
 let shared = null;
-if (DATABASE_URL) try {
-  const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, ssl: /sslmode=require/.test(DATABASE_URL) ? { rejectUnauthorized: true } : undefined }); pool.on('error', e => console.error('db', e.message)); shared = await createShared(pool);
-} catch (e) { console.error('공유 저장소에 연결하지 못했습니다:', e.message); }
+if (DATABASE_URL) {
+  const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, connectionTimeoutMillis: 10000 }); pool.on('error', e => console.error('db', e.message));
+  // 무료 저장소는 쉬고 있다가 깨어나느라 첫 연결이 늦을 수 있어 다시 시도한다
+  for (let i = 1; i <= 4 && !shared; i++) try { shared = await createShared(pool); console.log('공유 저장소 연결됨'); } catch (e) { console.error(`공유 저장소 연결 실패 ${i}/4:`, e.message); await new Promise(r => setTimeout(r, i * 1500)); }
+}
 createApp({ shared, adminKey: ADMIN_KEY, ai, isPlus, foods, aiReady, provider, webDir: fileURLToPath(new URL('../public', import.meta.url)), limits: { total: Number(DAILY_LIMIT), free: Number(FREE_LIMIT) } }).listen(PORT, () => console.log('healthkeeper-server', PORT));

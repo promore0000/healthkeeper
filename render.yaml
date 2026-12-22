@@ -1,9 +1,3 @@
-databases:
-  - name: healthkeeper-db
-    plan: free
-    region: singapore
-    databaseName: healthkeeper
-    ipAllowList: []
 services:
   - type: web
     name: healthkeeper
@@ -18,9 +12,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: healthkeeper-db
-          property: connectionString
+        sync: false # Neon 연결 주소. Render 대시보드에서 직접 넣는다
       - key: ADMIN_KEY
         generateValue: true
       - key: DAILY_LIMIT
