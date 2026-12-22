@@ -1,4 +1,4 @@
-const MAIL = process.env.SUPPORT_EMAIL ?? '[문의 이메일을 입력하세요]'; const OWNER = process.env.OWNER_NAME ?? '[운영자 이름을 입력하세요]';
+const MAIL = process.env.SUPPORT_EMAIL || '[문의 이메일을 입력하세요]'; const OWNER = process.env.OWNER_NAME || '[운영자 이름을 입력하세요]';
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const DOC = {
   privacy: ['개인정보 처리방침', [
