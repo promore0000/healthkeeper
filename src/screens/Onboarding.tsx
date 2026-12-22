@@ -19,7 +19,7 @@ export const Pick = ({ name, hint, on, onPress }: { name: string; hint: string; 
 export interface Draft { name: string; sex: Profile['sex']; age: string; height: string; weight: string; goalWeight: string; goal: Profile['goal']; activity: Profile['activity']; diet: Profile['diet']; care: boolean }
 export const bodyError = (d: Draft) => {
   const a = parseNum(d.age), h = parseNum(d.height), w = parseNum(d.weight);
-  if (a < 14) return '만 14세부터 사용할 수 있어요.'; if (a > 100) return '나이를 다시 확인해 주세요.'; if (h < 120 || h > 230) return '키를 cm로 입력해 주세요.'; if (w < 25 || w > 300) return '몸무게를 kg으로 입력해 주세요.'; return '';
+  if (a < config.minAge) return `만 ${config.minAge}세부터 사용할 수 있어요.`; if (a > 100) return '나이를 다시 확인해 주세요.'; if (h < 120 || h > 230) return '키를 cm로 입력해 주세요.'; if (w < 25 || w > 300) return '몸무게를 kg으로 입력해 주세요.'; return '';
 };
 export const goalError = (d: Draft) => {
   const w = parseNum(d.weight), g = parseNum(d.goalWeight), min = minHealthyWeight(parseNum(d.height)); if (d.goal === 'keep') return '';

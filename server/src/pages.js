@@ -18,4 +18,9 @@ const DOC = {
     ['문의', `운영자: ${OWNER}, 문의: ${MAIL}`]]],
   support: ['고객 지원', [['문의하기', `사용 중 불편한 점은 ${MAIL}(으)로 보내주세요.`], ['구독 해지', 'iPhone은 설정 > 내 이름 > 구독, Android는 Play 스토어 > 프로필 > 결제 및 정기 결제에서 해지할 수 있어요.'], ['기록 옮기기', '내 정보의 기록 내보내기로 전체 기록을 파일로 받을 수 있어요.']]],
 };
-export const page = k => { const [t, s] = DOC[k]; return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t} | 헬스키퍼</title><style>body{font:16px/1.7 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:32px 20px 64px;color:#14302a}h1{font-size:28px}h2{font-size:18px;margin:28px 0 4px}p{margin:0}</style><h1>헬스키퍼 ${t}</h1>${s.map(([h, p]) => `<h2>${h}</h2><p>${esc(p)}</p>`).join('')}</html>`; };
+const FREE_AI = ['AI 기능을 쓸 때 보내는 정보', '동의하신 경우에만, 직접 적은 글과 고른 음식 사진을 저희 서버를 거쳐 Google(미국)의 Gemini 무료 API에 보내요. 체중, 키, 목표, 식사 기록, 일기, 이름은 보내지 않아요. 무료 API에 보낸 내용은 Google이 제품과 AI를 개선하는 데 쓸 수 있고, 계정 정보와 분리한 뒤 사람이 검토할 수도 있어요. 그러니 이름, 연락처, 얼굴, 병력 같은 개인정보는 적거나 올리지 마세요. 저희 서버는 내용을 저장하지 않아요.'];
+const forFree = d => ({ ...d,
+  privacy: [d.privacy[0], d.privacy[1].map(([h, p]) => h.startsWith('AI 기능') ? FREE_AI : [h, p.replace('AI 제공사 Anthropic이', 'Google Gemini가').replace(' AI 기능에 동의하셨다면 체중과 운동 시간이 위 요약에 포함될 수 있어요.', ' AI에는 보내지 않아요.')])],
+  terms: [d.terms[0], [['이용 연령', '만 18세 이상만 이용할 수 있어요.'], ...d.terms[1].filter(([h]) => h !== '미성년자')]],
+});
+export const page = (k, provider) => { const [t, s] = (provider === 'gemini' ? forFree(DOC) : DOC)[k]; return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t} | 헬스키퍼</title><style>body{font:16px/1.7 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:32px 20px 64px;color:#14302a}h1{font-size:28px}h2{font-size:18px;margin:28px 0 4px}p{margin:0}</style><h1>헬스키퍼 ${t}</h1>${s.map(([h, p]) => `<h2>${h}</h2><p>${esc(p)}</p>`).join('')}</html>`; };

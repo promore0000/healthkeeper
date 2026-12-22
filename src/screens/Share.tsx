@@ -38,7 +38,7 @@ export function ShareMeal() {
   const { slot, date } = useRoute<RouteProp<Stack, 'ShareMeal'>>().params; const nav = useNav(); const st = useStore(); const m = st.meals[date]?.[slot]; const all = m?.foods ?? [];
   const [off, setOff] = useState<string[]>([]); const pick = all.filter(f => !off.includes(f.key)); const [title, setTitle] = useState(all.length === 1 ? all[0].name : all.slice(0, 2).map(f => f.name).join(', ').slice(0, 40)); const [pic, setPic] = useState(true); const [busy, setBusy] = useState(false);
   const go = async () => {
-    if (!st.shareOk) { if (!(await confirm({ title: '식단을 공유할까요?', ok: '동의하고 공유', body: '누구나 이 음식을 검색해 볼 수 있어요.\n\n• 공개되는 것: 이름, 음식과 영양 정보, 선택한 사진\n• 공개되지 않는 것: 내 이름, 몸무게, 먹은 날짜, 메모\n\n사진은 음식 사진이 맞는지 AI(Anthropic)가 먼저 확인해요. 욕설, 광고, 개인정보가 담긴 내용은 공유할 수 없고 신고되면 숨겨져요. 공유는 언제든 지울 수 있어요.' }))) return; st.set({ shareOk: true }); }
+    if (!st.shareOk) { if (!(await confirm({ title: '식단을 공유할까요?', ok: '동의하고 공유', body: `누구나 이 음식을 검색해 볼 수 있어요.\n\n• 공개되는 것: 이름, 음식과 영양 정보, 선택한 사진\n• 공개되지 않는 것: 내 이름, 몸무게, 먹은 날짜, 메모\n\n사진은 음식 사진이 맞는지 AI(${config.aiName})가 먼저 확인해요. 욕설, 광고, 개인정보가 담긴 내용은 공유할 수 없고 신고되면 숨겨져요. 공유는 언제든 지울 수 있어요.` }))) return; st.set({ shareOk: true }); }
     setBusy(true);
     try { // 먹은 양을 1회 분량으로 바꿔 보낸다
       const foods = pick.map(f => ({ ...f, serving: f.qty === 1 ? f.serving : amountText(f, f.qty), ...Object.fromEntries((['kcal', 'carb', 'protein', 'fat', 'sugar', 'sodium'] as const).map(k => [k, Math.round(f[k] * f.qty * 10) / 10])) }));

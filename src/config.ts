@@ -11,4 +11,8 @@ export const config = {
   rcAndroid: process.env.EXPO_PUBLIC_RC_ANDROID_KEY ?? '',
   demo: process.env.EXPO_PUBLIC_DEMO === '1',
   entitlement: 'plus',
+  /** Gemini 무료 API: 개인 기록을 보내지 않고, 만 18세 이상만 쓴다. 서버의 제공사와 같아야 한다. */
+  freeAi: process.env.EXPO_PUBLIC_AI === 'gemini',
+  aiName: process.env.EXPO_PUBLIC_AI === 'gemini' ? 'Google Gemini' : 'Anthropic',
+  minAge: process.env.EXPO_PUBLIC_AI === 'gemini' ? 18 : 14,
 };

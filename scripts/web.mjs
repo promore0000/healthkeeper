@@ -1,7 +1,7 @@
 // 서버가 제공하는 웹 버전을 server/public에 만든다: npm run web:build
 import { execSync } from 'node:child_process'; import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 const free = process.env.EXPO_PUBLIC_FREE_LIMIT ?? '10';
-execSync('npx expo export -p web --output-dir dist-web --clear', { stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_WEB: '1', EXPO_PUBLIC_DEMO: '', EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_FREE_LIMIT: free } });
+execSync('npx expo export -p web --output-dir dist-web --clear', { stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_WEB: '1', EXPO_PUBLIC_AI: process.env.EXPO_PUBLIC_AI ?? 'gemini', EXPO_PUBLIC_DEMO: '', EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_FREE_LIMIT: free } });
 const out = 'server/public'; rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 const dir = 'dist-web/_expo/static/js/web/'; const js = readdirSync(dir).filter(f => f.endsWith('.js')); js.forEach(f => copyFileSync(dir + f, `${out}/${f}`));
 copyFileSync('assets/icon.png', `${out}/icon.png`);

@@ -1,16 +1,12 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { claude, gemini } from './ai.js';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createShared } from './shared.js';
 import { createApp } from './app.js';
-const { ANTHROPIC_API_KEY, RC_SECRET_KEY, FOOD_API_KEY, FOOD_API_URL, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3' } = process.env;
-if (!ANTHROPIC_API_KEY) console.warn('ANTHROPIC_API_KEY가 없어 AI 기능이 꺼져 있습니다.');
-const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY ?? 'missing', timeout: 45000, maxRetries: 1 });
-const ai = async ({ system, messages, schema, maxTokens }) => {
-  const r = await client.messages.create({ model: MODEL, max_tokens: maxTokens, system, messages, ...(schema ? { output_config: { format: { type: 'json_schema', schema } } } : {}) });
-  if (schema && r.stop_reason !== 'end_turn') throw new Error('incomplete: ' + r.stop_reason);
-  const t = r.content.filter(c => c.type === 'text').map(c => c.text).join(''); if (!t) throw new Error('empty'); return t;
-};
+const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite', AI_PROVIDER = 'claude', RC_SECRET_KEY, FOOD_API_KEY, FOOD_API_URL, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3' } = process.env;
+const provider = GEMINI_API_KEY ? 'gemini' : ANTHROPIC_API_KEY ? 'claude' : AI_PROVIDER; const aiReady = !!(GEMINI_API_KEY || ANTHROPIC_API_KEY);
+if (!aiReady) console.warn('AI 키가 없어 AI 기능이 꺼져 있습니다.');
+const ai = GEMINI_API_KEY ? gemini({ key: GEMINI_API_KEY, models: GEMINI_MODELS.split(',').map(x => x.trim()).filter(Boolean) }) : claude({ key: ANTHROPIC_API_KEY || 'missing', model: MODEL });
 const cache = new Map();
 const isPlus = async id => {
   if (!RC_SECRET_KEY) return false; const c = cache.get(id); if (c && c.until > Date.now()) return c.v;
@@ -30,4 +26,4 @@ let shared = null;
 if (DATABASE_URL) try {
   const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, ssl: /sslmode=require/.test(DATABASE_URL) ? { rejectUnauthorized: true } : undefined }); pool.on('error', e => console.error('db', e.message)); shared = await createShared(pool);
 } catch (e) { console.error('공유 저장소에 연결하지 못했습니다:', e.message); }
-createApp({ shared, adminKey: ADMIN_KEY, ai, isPlus, foods, aiReady: !!ANTHROPIC_API_KEY, webDir: fileURLToPath(new URL('../public', import.meta.url)), limits: { total: Number(DAILY_LIMIT), free: Number(FREE_LIMIT) } }).listen(PORT, () => console.log('healthkeeper-server', PORT));
+createApp({ shared, adminKey: ADMIN_KEY, ai, isPlus, foods, aiReady, provider, webDir: fileURLToPath(new URL('../public', import.meta.url)), limits: { total: Number(DAILY_LIMIT), free: Number(FREE_LIMIT) } }).listen(PORT, () => console.log('healthkeeper-server', PORT));

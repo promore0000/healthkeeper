@@ -1,0 +1,33 @@
+import Anthropic from '@anthropic-ai/sdk';
+/** 두 제공사를 같은 모양으로 쓴다: ai({system, messages, schema, maxTokens}) => string */
+export function claude({ key, model = 'claude-haiku-5-5' }) {
+  const client = new Anthropic({ apiKey: key, timeout: 45000, maxRetries: 1 });
+  return async ({ system, messages, schema, maxTokens }) => {
+    const r = await client.messages.create({ model, max_tokens: maxTokens, system, messages, ...(schema ? { output_config: { format: { type: 'json_schema', schema } } } : {}) });
+    if (schema && r.stop_reason !== 'end_turn') throw new Error('incomplete: ' + r.stop_reason);
+    const t = r.content.filter(c => c.type === 'text').map(c => c.text).join(''); if (!t) throw new Error('empty'); return t;
+  };
+}
+const part = c => (c.type === 'image' ? { inlineData: { mimeType: c.source.media_type, data: c.source.data } } : { text: c.text });
+/** 무료 한도가 모델마다 따로라서, 한도를 넘었거나 없는 모델이면 다음 모델로 넘어간다 */
+export function gemini({ key, models, fetcher = fetch }) {
+  return async ({ system, messages, schema, maxTokens }) => {
+    const body = JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: typeof m.content === 'string' ? [{ text: m.content }] : m.content.map(part) })),
+      // 생각하는 토큰도 한도에 들어가므로 넉넉히 준다
+      generationConfig: { maxOutputTokens: maxTokens + 2000, thinkingConfig: { thinkingLevel: 'low' }, ...(schema ? { responseMimeType: 'application/json', responseJsonSchema: schema } : {}) },
+    });
+    let busy = true, last = '';
+    for (const model of models) {
+      let r; try { r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body, signal: AbortSignal.timeout(40000) }); } catch (e) { busy = false; last = e.message; continue; }
+      if (r.ok) {
+        const c = (await r.json()).candidates?.[0]; const t = (c?.content?.parts ?? []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+        if (!t || (schema && c.finishReason !== 'STOP')) throw new Error(`gemini ${model}: ${c?.finishReason ?? 'empty'}`); return t;
+      }
+      last = `${model} ${r.status} ${(await r.text()).slice(0, 200)}`; if (r.status !== 429) busy = false;
+      if (![404, 429, 500, 503].includes(r.status)) break;
+    }
+    throw Object.assign(new Error(last), { busy });
+  };
+}
