@@ -1,7 +1,15 @@
+databases:
+  - name: healthkeeper-db
+    plan: free
+    region: singapore
+    databaseName: healthkeeper
+    ipAllowList: []
 services:
   - type: web
-    name: healthkeeper-api
+    name: healthkeeper
     runtime: node
+    repo: https://github.com/promore0000/healthkeeper
+    branch: main
     rootDir: server
     region: singapore
     plan: free
@@ -9,13 +17,21 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
-      - { key: ANTHROPIC_API_KEY, sync: false }
-      - { key: RC_SECRET_KEY, sync: false }
-      - { key: FOOD_API_KEY, sync: false }
-      - { key: FOOD_API_URL, sync: false }
-      - { key: SUPPORT_EMAIL, sync: false }
-      - { key: OWNER_NAME, sync: false }
-      - { key: DATABASE_URL, sync: false }
-      - { key: ADMIN_KEY, generateValue: true }
-      - { key: DAILY_LIMIT, value: "300" }
-      - { key: FREE_LIMIT, value: "10" }
+      - key: DATABASE_URL
+        fromDatabase:
+          name: healthkeeper-db
+          property: connectionString
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: DAILY_LIMIT
+        value: "300"
+      - key: FREE_LIMIT
+        value: "10"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: RC_SECRET_KEY
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: OWNER_NAME
+        sync: false
