@@ -5,8 +5,9 @@ export const norm = s => String(s ?? '').normalize('NFC').toLowerCase().replace(
 const num = v => { const s = String(v ?? '').replace(/,/g, '').trim(); const n = Number(s); return s && Number.isFinite(n) && n >= 0 ? n : null; };
 const none = v => { const s = String(v ?? '').trim(); return !s || /^(해당\s*없음|없음|미상|-|null)$/i.test(s) ? '' : s; };
 const size = v => { const m = String(v ?? '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l)(?![a-z])/i); if (!m) return null; const k = /^(kg|l)$/i.test(m[2]) ? 1000 : 1; const n = Number(m[1]) * k; return n > 0 ? { n, u: /g$/i.test(m[2]) ? 'g' : 'ml' } : null; };
+const CITY = '서울|부산|대구|인천|광주|대전|울산|세종|수원|성남|용인|안양|안산|안성|평택|시흥|화성|김포|파주|이천|여주|양주|남양주|포천|오산|군포|의왕|하남|구리|고양|춘천|원주|강릉|횡성|청주|충주|제천|진천|음성|증평|괴산|천안|아산|논산|공주|서산|당진|예산|홍성|금산|전주|익산|군산|정읍|김제|완주|남원|목포|여수|순천|나주|광양|담양|장성|포항|경주|구미|김천|안동|영천|경산|칠곡|상주|창원|진주|김해|양산|밀양|거창|함안|창녕|제주|도농|기흥|반월|시화|신갈|대관령';
 export const maker = v => none(v).replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|농업회사법인|농업회사|\(재\)/g, ' ')
-  .replace(/\s+/g, ' ').trim().replace(/\s+(제?\s?\d+\s?공장|\S*(공장|사업장))$/, '').trim(); // "빙그레 논산공장"은 "빙그레"로 보여준다
+  .replace(/\s+/g, ' ').trim().replace(/\s+\S*(공장|사업장)$/, '').replace(new RegExp(`(?<=\\S{2})\\s*(((${CITY})\\s?제?\\s?\\d*)|(제?\\s?\\d+))\\s?공장$`), '').trim(); // "빙그레 논산공장"은 "빙그레"로 보여준다
 export const title = v => { const [a, ...b] = none(v).replace(/\s+/g, ' ').split('_').map(x => x.trim()).filter(Boolean); return a ? (b.length ? `${a}(${b.join(', ')})` : a) : ''; };
 /** "홍합류_참담치(홍합)_육_생것_수입_평균" → "참담치(홍합), 육, 생것, 수입" */
 export const rawTitle = v => { const p = none(v).split('_').map(x => x.trim()).filter(x => x && !/^(해당\s*없음|대표|평균)$/.test(x)); if (p.length > 1 && /류$/.test(p[0])) p.shift(); return p.join(', '); };
@@ -53,9 +54,11 @@ export async function createFoodbank(db) {
     async find(q, limit = 40) {
       const words = String(q).split(/\s+/).map(norm).filter(Boolean).slice(0, 5), all = words.join(''); if (all.length < 2) return [];
       const esc = s => s.replace(/[\\%_]/g, '\\$&');
-      const rows = (await db.query(`select * from foods where ${words.map((_, i) => `skey like $${i + 3}`).join(' and ')} order by (nkey = $1) desc, (nkey like $2) desc, rank, length(nkey), nkey, brand limit 200`, [all, esc(all) + '%', ...words.map(w => `%${esc(w)}%`)])).rows;
+      const rows = (await db.query(`select * from foods where ${words.map((_, i) => `skey like $${i + 3}`).join(' and ')} order by (nkey = $1) desc, (nkey like $2) desc, (case when rank <= 4 then 0 else rank end), (kind = 'D' and serving in ('1인분 100g', '1인분 100ml', '100g', '100ml')), rank, length(nkey), nkey, (brand ~ '^[A-Za-z]'), brand, (serving like '1개%') desc limit 240`, [all, esc(all) + '%', ...words.map(w => `%${esc(w)}%`)])).rows;
       const seen = new Set(), out = []; // 조사 방법만 다른 같은 음식은 가장 믿을 만한 것 하나만 보여준다
-      for (const r of rows) { const k = `${r.kind === 'D' ? 'D' : r.serving + r.kcal}|${r.nkey}|${norm(r.brand)}`; if (seen.has(k)) continue; seen.add(k); out.push({ id: 'p' + r.id, name: r.name, brand: r.brand || undefined, serving: r.serving, kcal: r.kcal, carb: r.carb, protein: r.protein, fat: r.fat, sugar: r.sugar, sodium: r.sodium, source: 'public' }); if (out.length >= limit) break; }
+      for (const r of rows) {
+        r.brand = maker(r.brand); if (r.kind === 'D') r.serving = r.serving.replace(/^1인분 (100(g|ml))$/, '$1'); // 1인분이 얼마인지 적히지 않은 자료
+        const n = Number(r.serving.match(/([\d.]+)(g|ml)$/)?.[1]) || 100, k = `${r.kind === 'D' ? 'D' : Math.round(r.kcal / n * 25)}|${r.nkey}|${norm(r.brand)}`; if (seen.has(k)) continue; seen.add(k); out.push({ id: 'p' + r.id, name: r.name, brand: r.brand || undefined, serving: r.serving, kcal: r.kcal, carb: r.carb, protein: r.protein, fat: r.fat, sugar: r.sugar, sodium: r.sodium, source: 'public' }); if (out.length >= limit) break; }
       return out;
     },
   };

@@ -8,7 +8,7 @@ const P = (code, name, kcal, ref, w, brand) => [code, name, '', '100g', kcal, '6
 test('1회 분량으로 바꾼다', () => {
   const x = shapeRow('D', D('D4', '가오리_회무침', '4', '100ml', '47', '270ml')); assert.equal(x.name, '가오리(회무침)'); assert.equal(x.serving, '1인분 270ml'); assert.equal(x.kcal, 127); assert.equal(x.sodium, 888); assert.equal(x.carb, 17.5);
   const c = shapeRow('P', P('P1', '왕뚜껑', '430', '80g', '110g', '(주)팔도')); assert.equal(c.serving, '1개 110g'); assert.equal(c.brand, '팔도'); assert.equal(c.kcal, 473); assert.equal(c.sodium, 1650);
-  assert.equal(maker('㈜빙그레 논산공장'), '빙그레'); assert.equal(maker('농심 제2공장'), '농심'); assert.equal(maker('만두공장'), '만두공장'); assert.equal(maker('해당없음'), '');
+  assert.equal(maker('㈜빙그레 논산공장'), '빙그레'); assert.equal(maker('농심 제2공장'), '농심'); assert.equal(maker('만두공장'), '만두공장'); assert.equal(maker('(주)빙그레김해공장'), '빙그레'); assert.equal(maker('농심안양2공장'), '농심'); assert.equal(maker('오뚜기제2공장'), '오뚜기'); assert.equal(maker('해당없음'), '');
   assert.deepEqual(portion('P', { n: 100, u: 'g' }, '30g', '1.5kg'), { n: 30, u: 'g', t: '1회' }); assert.deepEqual(portion('R', { n: 100, u: 'g' }, '', ''), { n: 100, u: 'g', t: '' });
   assert.equal(shapeRow('D', D('D', '이상함', '1', '100g', '4700', '100g')), null); assert.equal(shapeRow('D', D('D', '값없음', '1', '100g', '', '100g')), null); assert.equal(shapeRow('P', P('P', '틀림', '20', '', '', '')), null);
 });
@@ -28,6 +28,11 @@ test('원재료 두 파일은 서로 지우지 않는다', async () => {
   assert.equal(rawKind('농촌진흥청_국립식량과학원_통합식품영양성분정보.csv', [R('R2', 'x')]), 'RA'); assert.equal(rawKind('해양수산부_국립수산과학원.csv'.normalize('NFD'), []), 'RS'); assert.equal(rawKind('data.csv', [R('R2', 'x')]), 'RS'); assert.equal(rawKind('data.csv', []), 'RA');
   await adm({ kind: 'RA', run: 5, rows: [R('R1', '사과_부사_생것')] }); assert.equal((await adm({ kind: 'RA', run: 5, done: true })).status, 200); await adm({ kind: 'RS', run: 6, rows: [R('R2', '홍합류_참담치(홍합)_육_생것')] }); assert.equal((await adm({ kind: 'RS', run: 6, done: true })).status, 200);
   assert.equal((await find('사과'))[0].name, '사과, 부사, 생것'); assert.equal((await find('홍합 생것')).length, 1); assert.deepEqual((await adm()).body.sets.map(x => x.n), [1, 2, 1, 1]);
+});
+test('같은 상품은 한 번만, 1인분을 아는 음식을 먼저', async () => {
+  await adm({ kind: 'P', run: 9, rows: [P('P1', '메로나', '160', '100g', '75g', '(주)빙그레'), P('P2', '메로나', '160', '100g', '75g', '(주)빙그레김해공장'), P('P3', '메로나', '160', '100g', '', '(주)빙그레')].map(r => { const x = [...r]; x[6] = '1'; x[7] = '6'; return x; }) });
+  assert.deepEqual((await find('메로나')).map(f => [f.brand, f.serving, f.kcal]), [['빙그레', '1개 75g', 120]]);
+  await adm({ kind: 'D', run: 9, rows: [D('D3', '비빔밥', '3', '100g', '142', '100g'), D('D4', '비빔밥', '4', '100g', '140', '400g')] }); assert.deepEqual((await find('비빔밥')).map(f => f.serving), ['1인분 400g']);
 });
 test('CSV를 조각내어 읽어도 칸이 어긋나지 않는다', async () => {
   const head = '식품코드,식품명,식품기원코드,영양성분함량기준량,에너지(kcal),수분(g),단백질(g),지방(g),탄수화물(g),당류(g),나트륨(mg),1인(회)분량 참고량,식품중량,업체명\r\n'; const body = 'D1,"국, ""매운"" 국",1,100g,50,80,3,2,5,1,300,250g,해당없음,\r\nD2,김밥,3,100g,180,50,6,5,28,2,400,230g,,가게';
