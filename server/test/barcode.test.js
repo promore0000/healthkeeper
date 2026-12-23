@@ -30,7 +30,7 @@ test('Open Food Facts 응답을 한 개 기준으로 바꾼다', () => {
 test('이름과 회사가 모두 맞을 때만 식약처 자료를 잇는다', async () => { assert.equal((await linkBank(bank, '신라면', '(주)농심 안양공장')).kcal, 500); assert.equal((await linkBank(bank, '신라면 120g', '농심')).kcal, 500); assert.equal(await linkBank(bank, '신라면', '삼양식품'), null); assert.equal(await linkBank(null, '신라면', '농심'), null); });
 test('찾은 상품은 저장해서 다시 묻지 않는다', async () => {
   const a = await go('GET', '/v1/barcode/' + RAMEN, U(1)); assert.equal(a.body.from, 'public'); assert.equal(a.body.kcal, 500); const n = asked.length; assert.equal((await go('GET', '/v1/barcode/' + RAMEN, U(2))).body.name, '신라면'); assert.equal(asked.length, n);
-  const b = await go('GET', '/v1/barcode/' + BAR, U(1)); assert.equal(b.body.from, 'off'); assert.match(asked.at(-1).ua, /^HealthKeeper\//); const m = asked.length; await go('GET', '/v1/barcode/' + BAR, U(1)); assert.equal(asked.length, m); assert.ok(!asked.some(x => x.url.includes(U(1))));
+  const b = await go('GET', '/v1/barcode/' + BAR, U(1)); assert.equal(b.body.from, 'off'); assert.match(asked.at(-1).ua, /^Harukkini\//); const m = asked.length; await go('GET', '/v1/barcode/' + BAR, U(1)); assert.equal(asked.length, m); assert.ok(!asked.some(x => x.url.includes(U(1))));
 });
 test('없으면 404, 바깥이 답하지 않으면 503, 번호가 틀리면 400', async () => {
   assert.equal((await go('GET', '/v1/barcode/' + NONE, U(1))).status, 404); const n = asked.length; await go('GET', '/v1/barcode/' + NONE, U(1)); assert.equal(asked.length, n);

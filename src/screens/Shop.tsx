@@ -23,7 +23,7 @@ export function CoinSheet({ open, onClose }: { open: boolean; onClose: () => voi
     <Btn title="닫기" kind="soft" onPress={onClose} />
   </Sheet>;
 }
-/** 물건 하나의 그림. 옷과 색은 키피에게 입혀서 보여 준다 */
+/** 물건 하나의 그림. 옷과 색은 하루에게 입혀서 보여 준다 */
 export function Thumb({ item, size, room }: { item: Item; size: number; room: MyRoomState }) {
   if (item.kind === 'wall' || item.kind === 'floor') return <Swatch id={item.id} size={size} r={size * 0.2} />;
   // 그림 둘레의 빈 곳만큼 조금 키운다

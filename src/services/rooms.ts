@@ -53,7 +53,7 @@ export const rooms = {
 export const copyCode = (code: string) => Clipboard.setStringAsync(code);
 /** 공유 창을 열 수 없는 곳에서는 초대 글을 복사한다. 복사했으면 true */
 export async function invite(name: string, code: string): Promise<boolean> {
-  const message = `헬스키퍼 모임방 "${name}"에서 같이 기록해요.\n헬스키퍼 앱을 열고 함께, 모임방, 초대 코드로 들어가기를 누른 뒤 이 코드를 적어주세요.\n초대 코드: ${showCode(code)}`;
+  const message = `하루끼니 모임방 "${name}"에서 같이 기록해요.\n하루끼니 앱을 열고 함께, 모임방, 초대 코드로 들어가기를 누른 뒤 이 코드를 적어주세요.\n초대 코드: ${showCode(code)}`;
   if (Platform.OS === 'web' && !globalThis.navigator?.share) { await Clipboard.setStringAsync(message); return true; }
   try { await Share.share({ message }); return false; } catch (e) { if ((e as Error)?.name === 'AbortError') return false; await Clipboard.setStringAsync(message); return true; }
 }

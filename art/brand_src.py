@@ -1,4 +1,4 @@
-"""앱 아이콘에 쓸 키피 원본을 크게 만든다. 결과: art/brand/face.png, hi.png, face.json(눈 위치)
+"""앱 아이콘에 쓸 하루 원본을 크게 만든다. 결과: art/brand/face.png, hi.png, face.json(눈 위치)
 실행: nice -n 10 /home/claude/art/v/bin/python art/brand_src.py [크기] [샘플]"""
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))

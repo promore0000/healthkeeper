@@ -99,7 +99,7 @@ export const BADGES: Badge[] = [
   { id: 'protein7', kind: 'food', name: '단백질 챙김', how: '단백질 목표를 채운 날 7일', goal: 7, unit: '일', art: 'o_chicken' }, { id: 'food50', kind: 'food', name: '넓은 식탁', how: '서로 다른 음식 50가지 기록하기', goal: 50, unit: '가지', art: 'eat' },
   { id: 'diary1', kind: 'mind', name: '오늘의 마음', how: '일기를 처음 쓰기', goal: 1, unit: '번', art: 'o_chat' }, { id: 'diary20', kind: 'mind', name: '마음 스무 장', how: '일기 쓴 날 모두 20일', goal: 20, unit: '일', art: 'o_moon' },
   { id: 'back', kind: 'mind', name: '다시 만난 날', how: '일주일 넘게 쉬었다가 다시 기록하기', goal: 1, unit: '번', art: 'hi' },
-  { id: 'crew', kind: 'together', name: '함께라서', how: '모임방에 들어가기', goal: 1, unit: '번', art: 'o_people' }, { id: 'home5', kind: 'together', name: '키피네 집', how: '키피네 집에 물건 5개 놓기', goal: 5, unit: '개', art: 'sofa' },
+  { id: 'crew', kind: 'together', name: '함께라서', how: '모임방에 들어가기', goal: 1, unit: '번', art: 'o_people' }, { id: 'home5', kind: 'together', name: '하루네 집', how: '하루네 집에 물건 5개 놓기', goal: 5, unit: '개', art: 'sofa' },
 ];
 /** 배지마다 지금까지 한 만큼 */
 export function badgeCounts(s: Grow, today = ymd()): Record<string, number> {

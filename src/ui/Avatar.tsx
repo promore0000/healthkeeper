@@ -12,7 +12,7 @@ const EYES = [
   <G key="e"><Ellipse cx={35} cy={69} rx={4.5} ry={7} fill={INK} /><Ellipse cx={65} cy={69} rx={4.5} ry={7} fill={INK} /><Circle cx={36.5} cy={66} r={1.8} fill="#FFFFFF" /><Circle cx={66.5} cy={66} r={1.8} fill="#FFFFFF" /></G>,
 ];
 const MOUTH = [<Path key="m" d="M42 80q8 8 16 0" />, <Path key="m" d="M41 78h18c0 8-4 12-9 12s-9-4-9-12z" fill={INK} strokeWidth={2} stroke={INK} />, <Path key="m" d="M42 81q4 5 8 0 4 5 8 0" />, <Ellipse key="m" cx={50} cy={82} rx={4} ry={4.5} fill={INK} />];
-/** 별명으로 정해지는 동그란 키피 얼굴. 같은 별명과 번호면 늘 같은 얼굴이 나온다. color를 주면 몸 색을 그 색으로 바꾼다. 옆에 별명이 함께 있으므로 화면 읽기에서는 뺀다 */
+/** 별명으로 정해지는 동그란 하루 얼굴. 같은 별명과 번호면 늘 같은 얼굴이 나온다. color를 주면 몸 색을 그 색으로 바꾼다. 옆에 별명이 함께 있으므로 화면 읽기에서는 뺀다 */
 export function Avatar({ name, tag = 0, size = 40, color }: { name: string; tag?: number; size?: number; color?: string }) {
   const id = 'av' + useId().replace(/\W/g, ''); const h = hash(`${name}#${tag}`); const [bg, body] = LOOK[h % LOOK.length];
   return <Svg width={size} height={size} viewBox="0 0 100 100" aria-hidden><Defs><ClipPath id={id}><Circle cx={50} cy={50} r={50} /></ClipPath></Defs><G clipPath={`url(#${id})`}>

@@ -77,7 +77,7 @@ export async function createBarcode(db, { key = process.env.FOOD_SAFETY_KEY ?? '
   }
   async function off(code) {
     const now = Date.now(); calls = calls.filter(t => t > now - 60e3); if (calls.length >= perMinute) throw new Error('off busy'); calls.push(now); // 한 주소에서 1분에 15번까지만 허용된다
-    const r = await get(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_ko,product_name_en,brands,nutriments,serving_quantity,serving_quantity_unit,product_quantity,product_quantity_unit`, { 'user-agent': `HealthKeeper/1.0${contact ? ` (${contact})` : ' (Android; food diary)'}`, accept: 'application/json' });
+    const r = await get(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_ko,product_name_en,brands,nutriments,serving_quantity,serving_quantity_unit,product_quantity,product_quantity_unit`, { 'user-agent': `Harukkini/1.0${contact ? ` (${contact})` : ' (Android; food diary)'}`, accept: 'application/json' });
     if (r.status === 404) return null; if (!r.ok) throw new Error('off ' + r.status); const j = await r.json(); return j?.product && j.status !== 0 ? fromOff(j.product) : null;
   }
   /** 바깥 자료를 찾는다. 찾으면 저장하고 { found }, 없으면 { name, brand }, 답을 못 받았으면 { failed } */

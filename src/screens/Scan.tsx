@@ -46,7 +46,7 @@ export function Scan() {
   if (!canSee) return <Screen tone="dark" title="바코드" big={false} footer={<Btn title="성분표로 기록" kind="tone" icon="camera" onPress={() => label()} />}><StatusBar style="light" /><View style={{ flexDirection: 'row', alignItems: 'center' }}><D size={32} accessibilityRole="header" style={{ flex: 1 }}>{'바코드 숫자를\n적어주세요'}</D><Art name="o_search" size={104} /></View><Digits onDone={find} dark /><View style={{ flexGrow: 1 }} /><Credit /></Screen>;
   if (!perm!.granted) {
     const shut = !perm!.canAskAgain; const open = async () => { if (!shut) { await ask(); return; } if (WEB) await alert('카메라가 막혀 있어요', '브라우저 주소 옆의 설정에서 카메라를 허용한 뒤 새로 고쳐 주세요.'); else await Linking.openSettings().catch(() => {}); };
-    return <>{sheet}<Dark art="camera" title={shut ? '카메라가\n꺼져 있어요' : '카메라로\n바코드를 읽어요'} body={shut ? (WEB ? '브라우저에서 카메라를 허용하면 바로 비출 수 있어요. 숫자를 적어도 찾을 수 있어요.' : '휴대폰 설정에서 헬스키퍼의 카메라를 켜면 바로 비출 수 있어요. 숫자를 적어도 찾을 수 있어요.') : '화면에 비친 모습은 저장하거나 보내지 않고 바코드 숫자만 써요.'} main={shut ? (WEB ? '켜는 방법 보기' : '설정 열기') : '계속하기'} onMain={open} sub="숫자로 찾기" onSub={() => setTyping(true)} /></>;
+    return <>{sheet}<Dark art="camera" title={shut ? '카메라가\n꺼져 있어요' : '카메라로\n바코드를 읽어요'} body={shut ? (WEB ? '브라우저에서 카메라를 허용하면 바로 비출 수 있어요. 숫자를 적어도 찾을 수 있어요.' : '휴대폰 설정에서 하루끼니의 카메라를 켜면 바로 비출 수 있어요. 숫자를 적어도 찾을 수 있어요.') : '화면에 비친 모습은 저장하거나 보내지 않고 바코드 숫자만 써요.'} main={shut ? (WEB ? '켜는 방법 보기' : '설정 열기') : '계속하기'} onMain={open} sub="숫자로 찾기" onSub={() => setTyping(true)} /></>;
   }
   return <>{sheet}<Finder live={focus} paused={typing} onSee={onSee} onType={() => setTyping(true)} onLabel={() => label()} /></>;
 }

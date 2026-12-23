@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 에뮬레이터에 설치하고 켜서, 화면에 보이는 글자와 오류를 기록한다
-set -u; mkdir -p smoke; P=com.healthkeeper.diet
+set -u; mkdir -p smoke; P=com.harukkini.app
 dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml smoke/ui.xml >/dev/null 2>&1; python3 - "$1" <<'PY'
 import re,sys
 s=open('smoke/ui.xml',encoding='utf8').read(); t=[]
@@ -19,7 +19,7 @@ m=re.search(r'(?:text|content-desc)="'+re.escape(sys.argv[1])+r'"[^>]*bounds="\[
 print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else print('')
 PY
 ); [ -n "$XY" ] && adb shell input tap $XY; }
-adb install -r healthkeeper-test.apk || exit 1
+adb install -r harukkini-test.apk || exit 1
 ACT=$(adb shell cmd package resolve-activity --brief $P | tail -1 | tr -d '\r'); echo "실행: $ACT"
 start() { adb shell input keyevent 3; sleep 2; adb shell am start -W -n "$ACT"; }
 adb logcat -c; start; FOUND=
@@ -54,10 +54,10 @@ adb exec-out screencap -p > smoke/3.png; alive "처음 설정"
 sleep 4; dump "오늘 화면"; begin "함께" || { echo "함께 탭이 없어요"; exit 1; }
 sleep 8; dump "함께"; adb exec-out screencap -p > smoke/4.png; alive "함께"; has "함께|반가워요" || { echo "함께 화면이 비어 있어요"; exit 1; }
 # 위젯이 쓰는 주소로 화면이 열리는지 함께 본다
-open() { adb shell am start -W -a android.intent.action.VIEW -d "healthkeeper://$1" $P >/dev/null; sleep 6; dump "$1"; adb exec-out screencap -p > "smoke/link-$1.png"; alive "$1"; has "$2" || { echo "$1 화면이 열리지 않아요"; exit 1; }; }
+open() { adb shell am start -W -a android.intent.action.VIEW -d "harukkini://$1" $P >/dev/null; sleep 6; dump "$1"; adb exec-out screencap -p > "smoke/link-$1.png"; alive "$1"; has "$2" || { echo "$1 화면이 열리지 않아요"; exit 1; }; }
 open room "꾸미기|옷장|상점"; open food "검색|찾기|이름"; open workout "어떤 운동을"
-# 이름은 com.healthkeeper.diet/com.healthkeeper.diet.widget.Quick처럼 길게 나온다
-adb shell dumpsys appwidget > smoke/widgets.txt; for w in Eat Quick; do grep -qE "$P/($P)?\.widget\.$w" smoke/widgets.txt || { echo "홈 화면 위젯 $w가 등록되지 않았어요"; grep -n "healthkeeper" smoke/widgets.txt | head; exit 1; }; done
+# 이름은 com.harukkini.app/com.harukkini.app.widget.Quick처럼 길게 나온다
+adb shell dumpsys appwidget > smoke/widgets.txt; for w in Eat Quick; do grep -qE "$P/($P)?\.widget\.$w" smoke/widgets.txt || { echo "홈 화면 위젯 $w가 등록되지 않았어요"; grep -n "harukkini" smoke/widgets.txt | head; exit 1; }; done
 adb logcat -d > smoke/logcat.txt; grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|error)" smoke/logcat.txt | tail -20 | cut -c1-400
 grep -q "FATAL EXCEPTION" smoke/logcat.txt && { echo "앱이 꺼진 기록이 있어요"; exit 1; }
 echo "함께, 마이룸, 기록 화면과 위젯이 모두 열려요"

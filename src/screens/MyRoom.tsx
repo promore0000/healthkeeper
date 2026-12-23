@@ -9,7 +9,7 @@ import { Coin, Dressed, RoomView, useRoomShot } from '../ui/RoomView'; import { 
 type Mode = 'live' | 'put' | 'wear';
 const PUTS: { id: string; name: string; test: (i: Item) => boolean }[] = [{ id: 'item', name: '물건', test: i => i.kind === 'item' }, { id: 'wall', name: '벽지', test: i => i.kind === 'wall' }, { id: 'floor', name: '바닥', test: i => i.kind === 'floor' }];
 const WEARS: { id: string; name: string; test: (i: Item) => boolean }[] = [...(['head', 'face', 'body', 'hand'] as const).map(s => ({ id: s, name: SPOT[s], test: (i: Item) => i.spot === s })), { id: 'color', name: '색', test: i => i.kind === 'color' }];
-/** 키피가 하는 말. 그날의 일과 방에 놓인 것을 보고 고른다. 먹은 양이나 몸무게는 말하지 않는다 */
+/** 하루가 하는 말. 그날의 일과 방에 놓인 것을 보고 고른다. 먹은 양이나 몸무게는 말하지 않는다 */
 function lines(s: Store): string[] {
   const t = ymd(), h = new Date().getHours(); const run = streakNow(s, t); const out = [h < 5 ? '아직 안 잤어요?' : h < 11 ? '좋은 아침이에요!' : h < 17 ? '놀러 와 줘서 고마워요!' : '오늘 하루는 어땠어요?'];
   if (s.workouts.some(w => w.date === t)) out.push('오늘 움직였죠? 나도 봤어요!'); if (run.n > 1) out.push(`${run.n}일째 함께 쓰고 있어요!`); if (run.rested) out.push('어제는 푹 쉬었죠?');
@@ -26,7 +26,7 @@ export function MyRoom() {
   const share = async () => {
     if (busy) return; setBusy(true);
     try {
-      const png = await shot.shoot(); const name = `keepy-room-${ymd()}.png`;
+      const png = await shot.shoot(); const name = `haru-room-${ymd()}.png`;
       if (Platform.OS === 'web') { const a = document.createElement('a'); a.href = `data:image/png;base64,${png}`; a.download = name; a.click(); toast('방 사진을 저장했어요'); }
       else { const f = new File(Paths.cache, name); if (f.exists) f.delete(); f.create(); f.write(Uint8Array.from(atob(png), c => c.charCodeAt(0))); await Sharing.shareAsync(f.uri, { mimeType: 'image/png', dialogTitle: '방 사진 보내기' }); }
     } catch { alert('사진을 만들지 못했어요', '잠시 뒤에 다시 해 주세요.'); } finally { setBusy(false); }

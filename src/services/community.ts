@@ -64,7 +64,7 @@ async function shrink(uri: string) {
 export const photoFromRecord = (p: string) => shrink(photoUri(p));
 export async function photoForPost(from: 'camera' | 'library'): Promise<string | null | 'denied'> { const r = await pickPhoto(from); if (!r || r === 'denied') return r; removePhoto(r.saved); return r.base64; }
 
-/** 날마다 하나씩 돌아가는 키피의 질문. 몸무게, 먹은 양, 굶기를 묻지 않는다. 글에 번호가 저장되므로 순서를 바꾸지 말고 뒤에만 더한다 */
+/** 날마다 하나씩 돌아가는 하루의 질문. 몸무게, 먹은 양, 굶기를 묻지 않는다. 글에 번호가 저장되므로 순서를 바꾸지 말고 뒤에만 더한다 */
 export const ASKS: { q: string; topic: TopicId; hint: string }[] = [
   { q: '오늘 먹은 것 중에\n제일 맛있던 건?', topic: 'meal', hint: '김치찌개에 두부를 듬뿍 넣었더니...' },
   { q: '요즘 자주 걷는\n길이 있나요?', topic: 'workout', hint: '집 앞 천변 길이요. 해 질 때 걸으면...' },

@@ -1,4 +1,4 @@
-"""앱 아이콘, 시작 화면, 알림 그림을 키피 3D 원본으로 만든다: python3 scripts/brand.py
+"""앱 아이콘, 시작 화면, 알림 그림을 하루 3D 원본으로 만든다: python3 scripts/brand.py
 원본(art/brand/*.png)이 없으면 먼저 art/brand_src.py를 Blender 파이썬으로 실행한다."""
 import json, math, os
 from PIL import Image, ImageChops, ImageDraw

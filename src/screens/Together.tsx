@@ -40,7 +40,7 @@ function Dash({ r, size, delay }: { r: Runner; size: number; delay: number }) {
   }, [y, delay, r.ghost]);
   return <Animated.View style={{ width: size, height: size, opacity: r.ghost ? 0.6 : 1, transform: [{ translateY: y.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.07] }) }] }}>{r.art ? <Art name="run" size={size} /> : <><Legs size={size} /><View style={{ zIndex: 1 }}><Keepy size={size} mood={r.me ? 'great' : 'good'} color={hexOf(r.color)} /></View></>}</Animated.View>;
 }
-function Pack({ at, who, W, H, side, names }: { at: number; side: number; who: Runner[]; W: number; H: number; /** 이름표만 그린다. 앞선 키피에 이름이 가리지 않게 맨 위 층에 따로 놓는다 */ names?: boolean }) {
+function Pack({ at, who, W, H, side, names }: { at: number; side: number; who: Runner[]; W: number; H: number; /** 이름표만 그린다. 앞선 하루에 이름이 가리지 않게 맨 위 층에 따로 놓는다 */ names?: boolean }) {
   const t = useTween(at, 1100, 0); const p = spot(t, W, H); const max = side ? (W < 360 ? 2 : 3) : W < 360 ? 3 : 5; const show = who.slice(0, max); const base = who.some(w => w.art) ? 124 : 78; const size = Math.max(44, Math.round(base * p.k)); const gap = size * 0.72;
   const wide = size + (show.length - 1) * gap; const left = Math.min(W - wide - 14, Math.max(8, p.x - wide / 2 + side * (who.some(w => w.art) ? size * (side > 0 ? 0.42 : 0.06) : wide / 2 + 5))); const more = who.length - show.length;
   // 내가 가운데, 나머지는 양옆에 선다
@@ -52,7 +52,7 @@ function Pack({ at, who, W, H, side, names }: { at: number; side: number; who: R
   </View>;
 }
 const Tree = ({ x, y, k, fill }: { x: number; y: number; k: number; fill: string }) => <G><Path d={`M${x} ${y}v${-30 * k}`} stroke="#B98A56" strokeWidth={7 * k} strokeLinecap="round" /><Path d={`M${x} ${y - 84 * k}c${20 * k} 0 ${27 * k} ${18 * k} ${22 * k} ${32 * k}c${10 * k} ${18 * k} ${-6 * k} ${30 * k} ${-22 * k} ${30 * k}s${-32 * k} ${-12 * k} ${-22 * k} ${-30 * k}c${-5 * k} ${-14 * k} ${2 * k} ${-32 * k} ${22 * k} ${-32 * k}z`} fill={fill} /></G>;
-/** 키피들이 달리는 큰 그림. 굽은 길 하나를 화면 끝까지 그린다 */
+/** 하루들이 달리는 큰 그림. 굽은 길 하나를 화면 끝까지 그린다 */
 function Track({ runners, H = 400, label }: { runners: Runner[]; H?: number; label: string }) {
   const [W, setW] = useState(0); const t = useTone(); const win = useWindowDimensions().width; const teams = runners.some(r => r.team !== undefined) ? [0, 1] : [undefined]; const packs = W ? teams.flatMap(k => crowd(runners.filter(r => r.team === k)).map(p => ({ ...p, side: k === undefined ? 0 : k ? 1 : -1 }))) : [];
   // 굽은 곳에서 길이 가늘어지지 않게 나아가는 방향과 직각으로 폭을 준다
@@ -126,7 +126,7 @@ export function JoinRoom() {
   return p === 'new' ? <Make /> : p?.startsWith('edit:') ? <Edit id={p.slice(5)} /> : <Enter first={cleanCode(p ?? '')} />;
 }
 function Me({ nick, setNick, color, setColor }: { nick: string; setNick: (s: string) => void; color: string; setColor: (s: string) => void }) {
-  return <><Field label="방에서 쓸 별명" placeholder="10자까지" maxLength={10} value={nick} onChangeText={setNick} /><T v="sub" style={{ marginTop: -10 }}>실명 대신 별명을 적어주세요.</T><Colors label="내 키피 색" value={color} onChange={setColor} /></>;
+  return <><Field label="방에서 쓸 별명" placeholder="10자까지" maxLength={10} value={nick} onChangeText={setNick} /><T v="sub" style={{ marginTop: -10 }}>실명 대신 별명을 적어주세요.</T><Colors label="내 캐릭터 색" value={color} onChange={setColor} /></>;
 }
 const first = () => { const c = useStore.getState().room?.color; return COLORS.some(x => x.id === c) ? c : 'yellow'; };
 function Make() {

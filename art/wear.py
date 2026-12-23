@@ -1,5 +1,5 @@
-"""마이룸의 키피(k_*)와 입는 것(h_ e_ b_ d_). 모두 카메라 하나를 쓰므로 그대로 겹치면 맞는다.
-입는 것은 키피 몸을 holdout으로 두어 보이는 부분만 남긴다.
+"""마이룸의 하루(k_*)와 입는 것(h_ e_ b_ d_). 모두 카메라 하나를 쓰므로 그대로 겹치면 맞는다.
+입는 것은 하루 몸을 holdout으로 두어 보이는 부분만 남긴다.
 실행: nice -n 10 /home/claude/art/v/bin/python art/wear.py <png 폴더> [이름 …] [--draft]    (webp로 바꾸기는 art/pack.py)
 """
 import math, os, sys, time

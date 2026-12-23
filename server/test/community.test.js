@@ -19,7 +19,7 @@ test('며칠 굶기나 물만 마시기를 권하는 말은 막고, 비슷한 �
 });
 test('멀쩡한 말은 두고 위험한 말은 거른다', () => {
   for (const t of OK) assert.equal(scan(t).ok, true, t); for (const [k, l] of Object.entries(NO)) for (const t of l) assert.equal(scan(t).code, k, t); for (const [k, l] of Object.entries(CARE)) for (const t of l) assert.equal(scan(t).care, k, t);
-  for (const n of ['지우', '달리는 곰', 'HappyRun', '초록사과99']) assert.equal(checkNick(n).nick, n); for (const n of ['운영자', '헬스키퍼', '키 피', 'admin1', '씨발', '뚱땡이', '가', '열한글자가넘는별명입니다', '01012345678', '병 신', '<b>', 'a.b.com', '의사쌤']) assert.ok(checkNick(n).error, n);
+  for (const n of ['지우', '달리는 곰', 'HappyRun', '초록사과99']) assert.equal(checkNick(n).nick, n); for (const n of ['운영자', '헬스키퍼', '하루끼니', '하루 끼니', '키 피', 'admin1', '씨발', '뚱땡이', '가', '열한글자가넘는별명입니다', '01012345678', '병 신', '<b>', 'a.b.com', '의사쌤']) assert.ok(checkNick(n).error, n);
 });
 test('동의하고 별명을 정해야 쓸 수 있고, 같은 별명은 번호로 나뉜다', async () => {
   assert.equal((await write(1, { body: '안녕하세요' })).status, 403); assert.equal((await go('POST', V + '/me', U(1), { nick: '초록' })).status, 400); assert.equal((await go('GET', V, 'x')).status, 401);

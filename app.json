@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "헬스키퍼",
+    "name": "하루끼니",
     "slug": "healthkeeper",
-    "scheme": "healthkeeper",
+    "scheme": "harukkini",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,7 +10,7 @@
     "backgroundColor": "#FFFFFF",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.healthkeeper.diet",
+      "bundleIdentifier": "com.harukkini.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "ko",
@@ -20,7 +20,7 @@
       }
     },
     "android": {
-      "package": "com.healthkeeper.diet",
+      "package": "com.harukkini.app",
       "adaptiveIcon": {
         "backgroundColor": "#FF7A3D",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -72,7 +72,7 @@
         "@kingstinct/react-native-healthkit",
         {
           "NSHealthShareUsageDescription": "걸음 수, 몸무게, 운동 기록을 읽어 하루 기록과 통계에 보여드려요.",
-          "NSHealthUpdateUsageDescription": "헬스키퍼는 건강 앱에 기록을 쓰지 않아요.",
+          "NSHealthUpdateUsageDescription": "하루끼니는 건강 앱에 기록을 쓰지 않아요.",
           "background": false
         }
       ],

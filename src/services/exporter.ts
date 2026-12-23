@@ -4,7 +4,7 @@ import { ymd } from '../lib/date'; import type { Meal } from '../lib/types'; imp
 import { photoUri } from './photos';
 
 export async function exportData() {
-  const { userId: _u, ...s } = useStore.getState(); const data = JSON.stringify(s, (_k, v) => (typeof v === 'function' ? undefined : v), 2); const name = `healthkeeper-${ymd()}.json`;
+  const { userId: _u, ...s } = useStore.getState(); const data = JSON.stringify(s, (_k, v) => (typeof v === 'function' ? undefined : v), 2); const name = `harukkini-${ymd()}.json`;
   if (Platform.OS === 'web') { const url = URL.createObjectURL(new Blob([data], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); return; }
   const f = new File(Paths.cache, name); if (f.exists) f.delete(); f.create(); f.write(data); await Sharing.shareAsync(f.uri, { mimeType: 'application/json' });
 }

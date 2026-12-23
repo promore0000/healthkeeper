@@ -57,6 +57,6 @@ export function Result({ p }: { p: Profile }) {
     <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}>{rows.map(([a, b]) => <View key={a} style={[S.between, { minHeight: 42, gap: 12 }]}><T v="body" c={C.sub} style={{ flex: 1 }}>{a}</T><T v="strong">{`${b}kcal`}</T></View>)}
       <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)} style={[S.between, { minHeight: 52 }]}><T v="strong">이렇게 계산했어요</T><View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}><Icon name="next" size={18} color={C.ink} width={2.2} /></View></Pressable>
       {open && <T v="sub" style={{ paddingBottom: 12 }}>{`기초대사량은 ${n.base.toLocaleString()}kcal(Mifflin-St Jeor 공식)이고, 여기에 활동량을 더했어요. 감량 목표는 하루 최대 500kcal까지만 줄이고 기초대사량 아래로는 내려가지 않아요.${p.goal === 'lose' ? ` 하루 ${floorKcal(p.sex).toLocaleString()}kcal도 꼭 지켜요.` : ''}${g ? ' 걸리는 시간은 몸무게 1kg을 7,700kcal로 보고 어림했어요.' : ''}`}</T>}
-      <T v="sub" style={{ paddingTop: 6 }}>헬스키퍼는 의료 서비스가 아니에요. 질환이 있다면 먼저 의료진과 상의하세요.</T></View>
+      <T v="sub" style={{ paddingTop: 6 }}>하루끼니는 의료 서비스가 아니에요. 질환이 있다면 먼저 의료진과 상의하세요.</T></View>
   </>;
 }

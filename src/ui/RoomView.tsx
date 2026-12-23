@@ -46,7 +46,7 @@ export function Swatch({ id, size, r = 18 }: { id: string; size: number; r?: num
   const wall = itemOf(id)?.kind === 'wall'; return <View style={{ width: size, height: size, borderRadius: r, overflow: 'hidden' }}><Svg width={size} height={size}>{wall ? <Wall id={id} w={size} h={size} u={size * 1.35} /> : <Floor id={id} w={size} y0={-size * 0.12} h={size} u={size * 1.35} />}</Svg></View>;
 }
 
-// ── 키피 ──
+// ── 하루 ──
 const LAYERS: WearSpot[] = ['body', 'face', 'head', 'hand'];
 /** 발바닥이 그림의 아래에서 이만큼 위에 있다 (640 가운데 600) */
 const FOOT = 600 / 640;
@@ -54,7 +54,7 @@ const layersOf = (room: Pick<MyRoomState, 'wear' | 'color'>, joy?: boolean): num
   const body = (joy ? ROOM_ART[`k_${room.color}_joy`] ?? ROOM_ART.k_yellow_joy : ROOM_ART[`k_${room.color}`]) ?? ROOM_ART[`k_${room.color}`] ?? ROOM_ART.k_yellow;
   return [body?.src ?? (joy ? ART.cheer : ART.hi), ...(body ? LAYERS.map(l => ROOM_ART[room.wear[l] ?? '']?.src).filter(x => x !== undefined) : [])];
 };
-/** 옷을 입은 키피 한 장 */
+/** 옷을 입은 하루 한 장 */
 export function Dressed({ room, size, joy }: { room: Pick<MyRoomState, 'wear' | 'color'>; size: number; joy?: boolean }) {
   const all = layersOf(room); const smile = layersOf(room, true)[0];
   // 웃는 얼굴은 미리 겹쳐 두고 보이기만 한다. 누를 때 그림을 새로 읽으면 깜빡인다
@@ -79,7 +79,7 @@ function Pet({ room, w, h, say, joy, onPress, calm }: { room: MyRoomState; w: nu
   const pet = <Animated.View style={{ transform: [{ translateY: lift }, { scaleY: bob.interpolate({ inputRange: [0, 1], outputRange: [1, 1.018] }) }], transformOrigin: 'bottom' }}><Dressed room={room} size={size} joy={joy} /></Animated.View>;
   return <Animated.View pointerEvents={onPress ? 'box-none' : 'none'} style={{ position: 'absolute', left: x, top: y, width: size, height: size, zIndex: KEEPY_Z * 10, transform: [{ translateX: tx }] }}>
     <Animated.View pointerEvents="none" style={{ position: 'absolute', width: size, height: size, transformOrigin: `50% ${FOOT * 100}%`, transform: [{ scale: hop.interpolate({ inputRange: [0, 1], outputRange: [1, 0.72] }) }] }}><Oval x={size * 0.23} y={size * FOOT} w={size * 0.54} k={0.17} a={0.24} /></Animated.View>
-    {onPress ? <Pressable accessibilityRole="button" accessibilityLabel="키피에게 말 걸기" onPress={jump}>{pet}</Pressable> : pet}
+    {onPress ? <Pressable accessibilityRole="button" accessibilityLabel="하루에게 말 걸기" onPress={jump}>{pet}</Pressable> : pet}
     {!!say && <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', bottom: size * (ROOM_ART.k_yellow ? 0.84 : 0.92), left: -size * 0.25, width: size * 1.5, alignItems: 'center' }}><Bubble text={say} bg={C.ink} c={C.white} /></View>}
   </Animated.View>;
 }
@@ -112,7 +112,7 @@ function Drag({ b, ...props }: EditProps & { b: Box }) {
 }
 export interface RoomViewProps {
   room: MyRoomState; w: number; h: number; /** 읽어 줄 이름. 없으면 장식 */ label?: string; say?: string; joy?: boolean; onKeepy?: () => void;
-  /** 꾸미는 중: 물건을 끌 수 있고 키피는 가만히 있는다 */ edit?: boolean; picked?: string | null; onPick?: (id: string | null) => void; onItems?: (items: Placed[]) => void; /** 키피가 돌아다니지 않는다 */ calm?: boolean;
+  /** 꾸미는 중: 물건을 끌 수 있고 하루는 가만히 있는다 */ edit?: boolean; picked?: string | null; onPick?: (id: string | null) => void; onItems?: (items: Placed[]) => void; /** 하루가 돌아다니지 않는다 */ calm?: boolean;
 }
 /** 방 한 칸. 크기만 주면 어디에서든 작게도 그릴 수 있다 */
 export function RoomView({ room, w, h, label, say, joy, onKeepy, edit, picked, onPick, onItems, calm }: RoomViewProps) {
@@ -156,5 +156,5 @@ export function useRoomShot(room: MyRoomState) {
   return { node, shoot };
 }
 
-/** 코인 그림. 키피의 몸처럼 케틀벨 무늬를 새겼다 */
+/** 코인 그림. 하루의 몸처럼 케틀벨 무늬를 새겼다 */
 export const Coin = ({ size = 22 }: { size?: number }) => <Svg width={size} height={size} viewBox="0 0 24 24"><Circle cx="12" cy="12.600" r="11" fill="#D98A00" /><Circle cx="12" cy="11.600" r="11" fill="#FFC93C" /><Circle cx="12" cy="11.600" r="8.600" fill="#FFB31F" /><Path d="M9.300 10.200C8.700 8.900 8.300 7.900 8.500 7.100 8.700 6.100 9.500 5.700 10.500 5.700h3c1 0 1.800.4 2 1.400.2.8-.2 1.800-.8 3.100a4.600 4.600 0 0 1 2 3.800c0 1.200-.5 2.200-1.200 3h-7a4.500 4.500 0 0 1-1.200-3 4.600 4.600 0 0 1 2-3.800zm1.500-.7a4.800 4.800 0 0 1 2.400 0c.4-.9.7-1.500.6-1.900-.1-.3-.3-.4-.7-.4h-2.200c-.4 0-.6.1-.7.400-.1.4.2 1 .6 1.900z" fill="#FFF3CF" /></Svg>;

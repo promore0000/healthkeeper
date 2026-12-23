@@ -43,7 +43,7 @@ function Join({ onDone, onSkip, edit }: { onDone: () => void; onSkip?: () => voi
   const st = useStore(); const me = useFeed(s => s.me); const [nick, setNick] = useState(st.nick); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const n = nick.trim();
   const go = async () => { setBusy(true); setErr(''); try { await community.join(n); if (edit) toast('별명을 바꿨어요'); onDone(); } catch (e) { setErr(e instanceof Error ? e.message : '다시 해주세요.'); } finally { setBusy(false); } };
   return <>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Avatar name={n || '키피'} tag={me && me.nick === n ? me.tag : 0} size={76} /><View style={{ flex: 1 }}><Field accessibilityLabel="커뮤니티에서 쓸 별명" placeholder="별명 2~10자" value={nick} maxLength={10} onChangeText={x => { setNick(x); setErr(''); }} returnKeyType="done" /></View></View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Avatar name={n || '하루'} tag={me && me.nick === n ? me.tag : 0} size={76} /><View style={{ flex: 1 }}><Field accessibilityLabel="커뮤니티에서 쓸 별명" placeholder="별명 2~10자" value={nick} maxLength={10} onChangeText={x => { setNick(x); setErr(''); }} returnKeyType="done" /></View></View>
     {err ? <T v="sub" c={C.fireText} accessibilityLiveRegion="polite" style={{ fontWeight: '600' }}>{err}</T> : <T v="sub">같은 별명이 있을 수 있어서 뒤에 네 자리 번호가 붙어요.</T>}
     {!edit && <><Rules /><T v="sub">{privacy()}</T></>}
     <View style={{ gap: 4 }}><Btn title={edit ? '이 별명으로 바꾸기' : '규칙에 동의하고 시작하기'} busy={busy} off={[...n].length < 2} onPress={go} />{onSkip && <Btn title="먼저 둘러볼게요" kind="soft" style={{ backgroundColor: 'transparent' }} onPress={onSkip} />}</View>
@@ -118,7 +118,7 @@ function Rooms() {
   </Block>;
 }
 type Top = () => void;
-/** 끝없이 이어지는 목록. 웹의 FlatList는 되풀이되는 움직임(키피가 숨 쉬는 것 등)이 있으면 다음 줄을 그리지 않아서, 웹에서는 그냥 이어 붙인다 */
+/** 끝없이 이어지는 목록. 웹의 FlatList는 되풀이되는 움직임(하루가 숨 쉬는 것 등)이 있으면 다음 줄을 그리지 않아서, 웹에서는 그냥 이어 붙인다 */
 function Feed({ ref, items, head, blank, foot, row, pull, onPull }: { ref: React.Ref<Top>; items: PostItem[]; head: React.ReactElement; blank: React.ReactElement | null; foot: React.ReactElement | null; row: (p: PostItem) => React.ReactElement; pull: boolean; onPull: () => void }) {
   const flat = React.useRef<FlatList<PostItem>>(null), box = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   React.useImperativeHandle(ref, () => () => { flat.current?.scrollToOffset({ offset: 0, animated: false }); box.current?.scrollTo({ y: 0, animated: false }); }, []);
@@ -144,7 +144,7 @@ export function Community() {
   </View>;
   const blank = f.msg ? <View style={[WIDE, { alignItems: 'center', padding: 24, gap: 12 }]}><Art name="empty" size={150} /><D size={22} c={C.ink}>불러오지 못했어요</D><T c={C.sub} style={{ textAlign: 'center' }}>{f.msg}</T><Btn title="다시 불러오기" onPress={() => { useFeed.setState({ items: null }); community.load(); }} /></View>
     : f.mine ? <View style={[WIDE, { padding: 20, gap: 12 }]}><Art name="plan" size={150} bob /><D size={28} c={C.ink}>아직 쓴 글이 없어요</D><T c={C.sub}>오늘 있었던 작은 일부터 적어 보세요.</T><Btn title="글쓰기" icon="pen" onPress={() => write(null)} /></View>
-    : <Block tone="mood" style={{ paddingTop: 34, paddingBottom: 40, gap: 14 }}><T v="strong" c={TONE.mood.sub}>키피가 묻는 오늘의 질문</T><D size={width < 360 ? 29 : 36} accessibilityRole="header">{ask.q}</D><Art name={f.topic ? TOPIC[f.topic].art : 'think'} size={width < 360 ? 170 : 214} bob style={{ alignSelf: 'flex-end', marginTop: -14, marginBottom: 4 }} /><Btn title="첫 글로 답하기" icon="pen" onPress={() => write(askNo)} /><T v="sub" style={{ textAlign: 'center' }}>아직 올라온 글이 없어요. 첫 글을 기다려요.</T>
+    : <Block tone="mood" style={{ paddingTop: 34, paddingBottom: 40, gap: 14 }}><T v="strong" c={TONE.mood.sub}>하루가 묻는 오늘의 질문</T><D size={width < 360 ? 29 : 36} accessibilityRole="header">{ask.q}</D><Art name={f.topic ? TOPIC[f.topic].art : 'think'} size={width < 360 ? 170 : 214} bob style={{ alignSelf: 'flex-end', marginTop: -14, marginBottom: 4 }} /><Btn title="첫 글로 답하기" icon="pen" onPress={() => write(askNo)} /><T v="sub" style={{ textAlign: 'center' }}>아직 올라온 글이 없어요. 첫 글을 기다려요.</T>
       <View style={{ gap: 0, marginTop: 14 }}><D size={20} style={{ marginBottom: 6 }}>이런 이야기는 어때요?</D>{[1, 2, 3].map(k => (f.topic ? pickAsk('', k * 3) : pickAsk('', k))).filter((n, k, a) => n !== askNo && a.indexOf(n) === k).map(n => <Pressable key={n} accessibilityRole="button" onPress={() => { tap(); write(n); }} style={({ pressed }) => ({ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: TONE.mood.sub }} /><T v="strong" style={{ flex: 1 }}>{flat(ASKS[n].q)}</T><Icon name="next" size={18} color={TONE.mood.sub} width={2.4} /></Pressable>)}</View></Block>;
   return <View style={{ flex: 1, paddingTop: i.top, backgroundColor: none && !f.msg && !f.mine ? TONE.mood.bg : C.ground }}>{focus && <StatusBar style="dark" />}<View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: i.top + 300, backgroundColor: C.ground }} />
     <Feed ref={list} items={items} head={<View style={{ backgroundColor: C.ground }}>{head}</View>} blank={none ? blank : null} pull={pull} onPull={() => { setPull(true); community.load().finally(() => setPull(false)); }}
@@ -190,7 +190,7 @@ export function WritePost() {
   useEffect(() => { if (q?.date) set({ topic: 'meal' }); }, []);
   const meal: Meal | undefined = pick?.kind === 'meal' ? st.meals[pick.date]?.[pick.slot] : undefined; const work = pick?.kind === 'workout' ? st.workouts.find(w => w.id === pick.id) : undefined;
   const recent = useMemo(() => Array.from({ length: 7 }, (_, k) => addDays(today, -k)).map(date => ({ date, meals: SLOTS.filter(s => st.meals[date]?.[s.id]?.foods.length), works: st.workouts.filter(w => w.date === date) })).filter(x => x.meals.length || x.works.length), [st.meals, st.workouts, today]);
-  const photo = async (from: 'camera' | 'library' | 'record') => { setOpen(''); try { const r = from === 'record' ? await photoFromRecord(meal!.photo!) : await photoForPost(from); if (r === 'denied') return void alert('카메라를 쓸 수 없어요', '휴대폰 설정에서 헬스키퍼의 카메라 권한을 켜 주세요.'); if (r) set({ image: r }); } catch { toast('사진을 불러오지 못했어요'); } };
+  const photo = async (from: 'camera' | 'library' | 'record') => { setOpen(''); try { const r = from === 'record' ? await photoFromRecord(meal!.photo!) : await photoForPost(from); if (r === 'denied') return void alert('카메라를 쓸 수 없어요', '휴대폰 설정에서 하루끼니의 카메라 권한을 켜 주세요.'); if (r) set({ image: r }); } catch { toast('사진을 불러오지 못했어요'); } };
   const ready = !!d.body.trim() || !!d.image || !!meal?.foods.length || !!work;
   const go = () => need(async () => {
     setBusy(true);

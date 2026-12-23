@@ -35,7 +35,7 @@ export function scan(...parts) {
   for (const [code, r] of [['sexual', SEXUAL], ['abuse', ABUSE], ['body', BODY], ['ad', AD]]) if (hit(r)) return { ok: false, code, message: WHY[code] };
   return { ok: true, soft: SOFT.test(raw) || EAT.test(raw) };
 }
-const STAFF = /운영자|운영진|운영팀|관리자|매니저|헬스키퍼|헬스 ?키퍼|healthkeeper|health ?keeper|키피|keepy|공식|오피셜|official|admin|administrator|고객 ?센터|고객 ?지원|(?<![a-z])gm(?![a-z])|의사|한의사|약사|영양사|간호사|트레이너|상담사|경찰/i;
+const STAFF = /운영자|운영진|운영팀|관리자|매니저|하루 ?끼니|harukkini|헬스키퍼|헬스 ?키퍼|healthkeeper|health ?keeper|키피|keepy|공식|오피셜|official|admin|administrator|고객 ?센터|고객 ?지원|(?<![a-z])gm(?![a-z])|의사|한의사|약사|영양사|간호사|트레이너|상담사|경찰/i;
 /** 별명은 한글, 영어, 숫자만 2~10자. 문제가 있으면 이유를, 없으면 다듬은 값을 돌려준다 */
 export function checkNick(v) {
   const nick = String(v ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');

@@ -21,7 +21,7 @@ export function Label() {
   const shoot = async (from: 'camera' | 'library') => {
     if (!(await askConsent())) return; let p: Awaited<ReturnType<typeof pickPhoto>>;
     try { p = await pickPhoto(from); } catch { toast('사진을 불러오지 못했어요'); return; }
-    if (p === 'denied') return void alert('카메라를 쓸 수 없어요', '휴대폰 설정에서 헬스키퍼의 카메라 권한을 켜거나 앨범에서 골라 주세요.'); if (!p) return;
+    if (p === 'denied') return void alert('카메라를 쓸 수 없어요', '휴대폰 설정에서 하루끼니의 카메라 권한을 켜거나 앨범에서 골라 주세요.'); if (!p) return;
     removePhoto(p.saved); setStep('read'); // 성분표 사진은 읽기만 하고 남기지 않는다
     try {
       const r = await barcode.label(p.base64); if (!live.current) return;

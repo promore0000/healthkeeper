@@ -1,4 +1,4 @@
-"""키피 자세 모음.
+"""하루 자세 모음.
 실행: nice -n 10 /home/claude/art/v/bin/python poses.py <폴더> <크기> <샘플> <확장자> [이름…]
 예:   … poses.py ../assets/art 640 80 webp hi team"""
 import math

@@ -1,4 +1,4 @@
-"""새 상징 물건(o_coin, o_barcode …)과 키피 자세(race, win, shop, hug, rest).
+"""새 상징 물건(o_coin, o_barcode …)과 하루 자세(race, win, shop, hug, rest).
 실행: nice -n 10 /home/claude/art/v/bin/python art/more.py [이름 …] [--draft] [--out 폴더]
 """
 import math, os, sys, time
@@ -42,7 +42,7 @@ def vring(r, t, m, loc=(0, 0, 0), n=96):
 
 
 def kipi_mark(y, s=1.0, body=None, ink=None, x=0, z=0, iron=None):
-    """평평한 면에 올린 도드라진 키피 얼굴"""
+    """평평한 면에 올린 도드라진 하루 얼굴"""
     b, i = body or gold('relief', '#FFD75A'), ink or V('#6B3A06', .35)
     q = lambda a, c: (x + a * s, y, z + c * s)
     S.ball((.6 * s, .13 * s, .53 * s), b, q(0, -.17))

@@ -40,16 +40,16 @@ jobs:
             ARGS+=("-Pandroid.injected.signing.store.file=$RUNNER_TEMP/upload.p12" "-Pandroid.injected.signing.store.type=PKCS12" "-Pandroid.injected.signing.store.password=$PASS" "-Pandroid.injected.signing.key.alias=upload" "-Pandroid.injected.signing.key.password=$PASS")
           fi
           (cd android && ./gradlew "${ARGS[@]}"); rm -f "$RUNNER_TEMP/upload.p12"
-          cp android/app/build/outputs/bundle/release/app-release.aab healthkeeper.aab; ls -l healthkeeper.aab
+          cp android/app/build/outputs/bundle/release/app-release.aab harukkini.aab; ls -l harukkini.aab
       - name: 권한과 버전 확인
         run: |
           curl -fsSL -o bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
-          java -jar bt.jar dump manifest --bundle=healthkeeper.aab > manifest.xml
+          java -jar bt.jar dump manifest --bundle=harukkini.aab > manifest.xml
           grep -oE 'versionCode="[^"]+"|versionName="[^"]+"|targetSdkVersion="[^"]+"|package="[^"]+"|uses-permission[^>]*name="[^"]+"|debuggable="[^"]+"' manifest.xml | sort -u
           # 스토어에 알리지 않은 권한이 다른 패키지를 따라 들어오면 여기서 멈춘다
           if grep -E 'uses-permission[^>]*(RECORD_AUDIO|SYSTEM_ALERT_WINDOW|EXACT_ALARM|ACCESS_(FINE|COARSE)_LOCATION|READ_CONTACTS|QUERY_ALL_PACKAGES|READ_MEDIA)' manifest.xml; then echo '쓰지 않는 권한이 들어 있어요'; exit 1; fi
           for w in Eat Quick; do grep -q "widget\.$w\"" manifest.xml || { echo "위젯 ${w}이 없어요"; exit 1; }; done
-          keytool -printcert -jarfile healthkeeper.aab | grep -E 'Owner|Valid' || true
+          keytool -printcert -jarfile harukkini.aab | grep -E 'Owner|Valid' || true
       - if: env.SIGNED == '1'
         uses: actions/upload-artifact@v4
-        with: { name: healthkeeper-store, path: healthkeeper.aab, retention-days: 30, compression-level: 0 }
+        with: { name: harukkini-store, path: harukkini.aab, retention-days: 30, compression-level: 0 }

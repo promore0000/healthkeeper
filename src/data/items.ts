@@ -34,7 +34,7 @@ export const GIFTS = ['w_window', 'm_rug'];
 export const has = (owned: string[], id: string) => owned.includes(id) || BY.get(id)?.price === 0;
 export const SHELVES: { id: string; name: string; test: (i: Item) => boolean }[] = [
   { id: 'furniture', name: '가구', test: i => i.place === 'floor' || i.place === 'mat' }, { id: 'small', name: '소품', test: i => i.place === 'small' || i.place === 'wall' },
-  { id: 'wear', name: '옷', test: i => i.kind === 'wear' }, { id: 'color', name: '키피 색', test: i => i.kind === 'color' }, { id: 'wall', name: '벽지', test: i => i.kind === 'wall' }, { id: 'floor', name: '바닥', test: i => i.kind === 'floor' },
+  { id: 'wear', name: '옷', test: i => i.kind === 'wear' }, { id: 'color', name: '캐릭터 색', test: i => i.kind === 'color' }, { id: 'wall', name: '벽지', test: i => i.kind === 'wall' }, { id: 'floor', name: '바닥', test: i => i.kind === 'floor' },
 ];
 export const SPOT: Record<WearSpot, string> = { head: '머리', face: '얼굴', body: '몸', hand: '손' };
 
@@ -90,7 +90,7 @@ export function moveItem(from: Placed[], next: Placed, ratio: Ratio = own): Plac
 }
 /** 새 물건을 처음 놓는 자리. 이미 있는 것과 되도록 겹치지 않는 곳을 고른다 */
 export function spotFor(id: string, items: Placed[], ratio: Ratio = own): Placed {
-  const place = itemOf(id)?.place; const ys = place === 'wall' ? [0.27, 0.17, 0.42] : place === 'mat' ? [0.87, 0.76] : place === 'small' ? [0.97, 0.72] : [0.69, 0.75, 0.81]; const xs = [0.2, 0.8, 0.14, 0.86, 0.35, 0.65, 0.5]; // 한가운데는 키피 자리라 마지막에 본다
+  const place = itemOf(id)?.place; const ys = place === 'wall' ? [0.27, 0.17, 0.42] : place === 'mat' ? [0.87, 0.76] : place === 'small' ? [0.97, 0.72] : [0.69, 0.75, 0.81]; const xs = [0.2, 0.8, 0.14, 0.86, 0.35, 0.65, 0.5]; // 한가운데는 하루 자리라 마지막에 본다
   let best: Placed = { id, x: 0.5, y: ys[0] }, low = Infinity; const now = boxes(items, ratio).filter(o => (o.item.place === 'mat') === (place === 'mat'));
   for (const y of ys) for (const x of xs) {
     const p = settle({ id, x, y }, items, ratio), b = boxOf(p, -1, ratio)!;
@@ -101,5 +101,5 @@ export function spotFor(id: string, items: Placed[], ratio: Ratio = own): Placed
   return best;
 }
 export const GIFT_ROOM: Placed[] = [{ id: 'w_window', x: 0.68, y: 0.25 }, { id: 'm_rug', x: 0.5, y: 0.89 }];
-/** 같은 물건은 하나만 놓는다. 너무 많으면 느려지고 키피가 안 보인다 */
+/** 같은 물건은 하나만 놓는다. 너무 많으면 느려지고 하루가 안 보인다 */
 export const MAX_PLACED = 24;

@@ -20,7 +20,7 @@ export function Ai() {
   const [guess, setGuess] = useState<string[]>([]); const [size, setSize] = useState<Eaten | null>(null); const sure = (k: string) => setGuess(g => g.filter(x => x !== k));
   const [by, setBy] = useState<'photo' | 'text'>(meal ? r.by ?? 'photo' : 'text'); const kg = weightOn(st, r.date); const { width, height } = useWindowDimensions();
   useEffect(() => { wakeServer(); }, []); // 사진을 고르거나 적는 동안 서버를 깨워 둔다
-  const photo = async (from: 'camera' | 'library') => { try { const p = await pickPhoto(from); if (p === 'denied') return void alert('카메라를 쓸 수 없어요', '휴대폰 설정에서 헬스키퍼의 카메라 권한을 켜주세요.'); if (p) { removePhoto(pic?.saved); setPic(p); } } catch { toast('사진을 불러오지 못했어요'); } };
+  const photo = async (from: 'camera' | 'library') => { try { const p = await pickPhoto(from); if (p === 'denied') return void alert('카메라를 쓸 수 없어요', '휴대폰 설정에서 하루끼니의 카메라 권한을 켜주세요.'); if (p) { removePhoto(pic?.saved); setPic(p); } } catch { toast('사진을 불러오지 못했어요'); } };
   const go = async (again = false) => {
     if (!(await askConsent())) return; setBusy(true);
     try {

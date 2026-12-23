@@ -1,5 +1,5 @@
 import type { ArtName } from '../../ui/art'; import type { Hard, Meal, Slot } from '../../lib/types';
-/** 먹은 비율에 맞는 키피 모습 */
+/** 먹은 비율에 맞는 하루 모습 */
 export const keepyFor = (r: number): ArtName => (r <= 0 ? 'hungry' : r < 0.8 ? 'eat' : r <= 1.12 ? 'full' : 'over');
 /** 시간과 기록에 맞춘 한마디. 적게 먹은 것을 칭찬하거나 많이 먹은 것을 나무라지 않는다 */
 export function say(r: number, hour: number, today: boolean, day: Partial<Record<Slot, Meal>>, hard?: Hard): string {

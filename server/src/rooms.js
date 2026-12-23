@@ -5,7 +5,7 @@ export const MAX_ROOMS = 5, MAX_PEOPLE = 20, CAPS = { days: 1, minutes: 90, step
 const MODES = ['each', 'team', 'coop']; const COLORS = ['yellow', 'orange', 'pink', 'sky', 'mint', 'lilac', 'white', 'navy'];
 // 헷갈리는 0, O, 1, I, L은 쓰지 않는다. 31의 6제곱이라 하루 30번으로는 맞힐 수 없다
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; const newCode = () => Array.from({ length: 6 }, () => ABC[randomInt(ABC.length)]).join('');
-const BAD = /씨발|시발|씨벌|병신|개새|좆|보지|자지|섹스|야동|창녀|한남|한녀|김치녀|자살|자해|먹토|씹뱉|뼈말라|프로아나|개말라|굶|무쫄|카톡|카카오톡|오픈채팅|오픈톡|텔레그램|라인\s*id|토토|바카라|카지노|대출|조건만남|운영자|관리자|고객센터|헬스키퍼|https?:|www\.|\.com|\.kr|@|\d{2,3}[\s.-]?\d{3,4}[\s.-]?\d{4}/i;
+const BAD = /씨발|시발|씨벌|병신|개새|좆|보지|자지|섹스|야동|창녀|한남|한녀|김치녀|자살|자해|먹토|씹뱉|뼈말라|프로아나|개말라|굶|무쫄|카톡|카카오톡|오픈채팅|오픈톡|텔레그램|라인\s*id|토토|바카라|카지노|대출|조건만남|운영자|관리자|고객센터|하루 ?끼니|헬스키퍼|https?:|www\.|\.com|\.kr|@|\d{2,3}[\s.-]?\d{3,4}[\s.-]?\d{4}/i;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i; const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const kst = (n = 0, now = Date.now()) => new Date(now + 9 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
 const plus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -109,7 +109,7 @@ export async function createRooms(db, { now = () => Date.now() } = {}) {
     /** hide 별명이나 방 이름을 지운다, ban 별명을 지우고 함께하기를 못 쓰게 한다, keep 그대로 둔다 */
     async moderate(id, action) {
       const x = await one('select room, target from room_reports where id = $1', [id]); if (!x) return false; const isRoom = x.target === 'room';
-      if (action !== 'keep') { if (isRoom) await q(`update rooms set name = '모임방' where id = $1`, [x.room]); else await q(`update room_members set nick = '키피' || substr(id::text, 1, 4) where who = $1`, [x.target]); }
+      if (action !== 'keep') { if (isRoom) await q(`update rooms set name = '모임방' where id = $1`, [x.room]); else await q(`update room_members set nick = '하루' || substr(id::text, 1, 4) where who = $1`, [x.target]); }
       if (action === 'ban' && !isRoom) { await q('insert into share_bans (author) values ($1) on conflict do nothing', [x.target]); for (const r of await q('select room from room_members where who = $1', [x.target])) await api.leave(x.target, r.room); }
       await q('update room_reports set done = true where target = $1 and room = $2', [x.target, x.room]);
       // 운영자가 문제없다고 본 별명은 신고 수로 다시 가려지지 않게 한다. 신고한 사람에게는 계속 가린다

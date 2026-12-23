@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 /** 먹은 기록은 늘 맨 위에 있어서 여기에 없다 */
-export const PARTS = { goal: '키피네 집과 미션', water: '물', burn: '운동', body: '몸무게', mood: '컨디션과 영양제', night: '단식' } as const;
+export const PARTS = { goal: '하루네 집과 미션', water: '물', burn: '운동', body: '몸무게', mood: '컨디션과 영양제', night: '단식' } as const;
 export type Part = keyof typeof PARTS;
 export const FIRST: Part[] = ['water', 'goal', 'burn', 'body', 'mood', 'night'];
 interface Layout { order: Part[] | null; hide: Part[]; save: (order: Part[] | null, hide: Part[]) => void }

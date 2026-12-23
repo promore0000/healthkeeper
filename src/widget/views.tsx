@@ -15,14 +15,14 @@ const root = { width: 'match_parent', height: 'match_parent', borderRadius: 26 }
 /** 처음 설정을 하기 전 */
 function Start({ width, height }: { width: number; height: number }) {
   const wide = width > 230; const art = Math.min(wide ? 118 : 92, height * (wide ? 0.8 : 0.52));
-  return <FlexWidget clickAction="OPEN_APP" accessibilityLabel="헬스키퍼 열고 시작하기" style={{ ...root, backgroundColor: ORANGE, padding: 14, flexDirection: wide ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', flexGap: wide ? 12 : 4 }}><ImageWidget image={HI} imageWidth={art} imageHeight={art} /><FlexWidget style={{ alignItems: wide ? 'flex-start' : 'center' }}><TextWidget text="오늘부터 기록해요" maxLines={1} allowFontScaling={false} style={{ fontFamily: FAT, fontSize: wide ? Math.min(22, (width - art - 44) / 7.6) : Math.min(16, (width - 28) / 7.6), color: INK }} /><TextWidget text="눌러서 시작하기" maxLines={1} allowFontScaling={false} style={{ fontFamily: SEMI, fontSize: 13, color: BROWN }} /></FlexWidget></FlexWidget>;
+  return <FlexWidget clickAction="OPEN_APP" accessibilityLabel="하루끼니 열고 시작하기" style={{ ...root, backgroundColor: ORANGE, padding: 14, flexDirection: wide ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', flexGap: wide ? 12 : 4 }}><ImageWidget image={HI} imageWidth={art} imageHeight={art} /><FlexWidget style={{ alignItems: wide ? 'flex-start' : 'center' }}><TextWidget text="오늘부터 기록해요" maxLines={1} allowFontScaling={false} style={{ fontFamily: FAT, fontSize: wide ? Math.min(22, (width - art - 44) / 7.6) : Math.min(16, (width - 28) / 7.6), color: INK }} /><TextWidget text="눌러서 시작하기" maxLines={1} allowFontScaling={false} style={{ fontFamily: SEMI, fontSize: 13, color: BROWN }} /></FlexWidget></FlexWidget>;
 }
 const said = (d: WidgetData) => `오늘 먹은 양 ${n(d.kcal)}킬로칼로리, 목표 ${n(d.goal)}킬로칼로리`;
 /** 작은 위젯(2x2): 오늘 먹은 양과 목표 */
 export function EatWidget({ d, width, height }: ViewProps) {
   if (!d.ready) return <Start width={width} height={height} />;
   const art = Math.min(82, height - 128, width * 0.5); const num = n(d.kcal); const size = Math.min(42, (width - 28) / (num.length * 0.6), height * 0.26);
-  return <FlexWidget clickAction={d.logged ? 'OPEN_APP' : 'OPEN_URI'} clickActionData={d.logged ? undefined : { uri: 'healthkeeper://food' }} accessibilityLabel={d.logged ? said(d) : '오늘 먹은 것 기록하기'} style={{ ...root, backgroundColor: ORANGE, paddingHorizontal: 14, paddingVertical: 13, justifyContent: 'space-between' }}>
+  return <FlexWidget clickAction={d.logged ? 'OPEN_APP' : 'OPEN_URI'} clickActionData={d.logged ? undefined : { uri: 'harukkini://food' }} accessibilityLabel={d.logged ? said(d) : '오늘 먹은 것 기록하기'} style={{ ...root, backgroundColor: ORANGE, paddingHorizontal: 14, paddingVertical: 13, justifyContent: 'space-between' }}>
     <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'flex-start' }}><FlexWidget style={{ flex: 1, width: 0 }}><TextWidget text={art >= 44 ? '오늘\n먹은 양' : '오늘 먹은 양'} maxLines={2} allowFontScaling={false} style={{ fontFamily: BOLD, fontSize: 14, color: BROWN }} /></FlexWidget>{art >= 44 && <ImageWidget image={EAT} imageWidth={art} imageHeight={art} />}</FlexWidget>
     <FlexWidget style={{ width: 'match_parent', flexGap: 5 }}>
       <TextWidget text={d.logged ? num : '첫 끼를 남겨요'} maxLines={1} allowFontScaling={false} style={{ fontFamily: FAT, fontSize: d.logged ? size : Math.min(21, (width - 28) / 6.4), color: d.logged ? WHITE : INK }} />
@@ -44,6 +44,6 @@ export function QuickWidget({ d, width, height }: ViewProps) {
         {!low && <TextWidget text="물" maxLines={1} allowFontScaling={false} style={{ fontFamily: BOLD, fontSize: 13, color: NAVY }} />}
         <TextWidget text={`${low ? '물 ' : ''}${n(d.water)}ml`} maxLines={1} allowFontScaling={false} style={{ fontFamily: FAT, fontSize: low ? 14 : slim ? 19 : 23, color: INK }} />
         {!low && <Track v={d.water / d.waterGoal} color={BLUE} bg={WHITE} h={6} />}</FlexWidget></FlexWidget>
-    <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', flexGap: 8 }}><Quick d={CAM} text="사진" uri="healthkeeper://photo" say="사진으로 식단 기록하기" /><Quick d={FIND} text="검색" uri="healthkeeper://food" say="음식 이름으로 찾아 기록하기" /><Quick d={DROP} text={slim ? '한 잔' : '물 한 잔'} bg={INK} c={WHITE} say={`물 ${CUP}밀리리터 더하기`} /></FlexWidget>
+    <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', flexGap: 8 }}><Quick d={CAM} text="사진" uri="harukkini://photo" say="사진으로 식단 기록하기" /><Quick d={FIND} text="검색" uri="harukkini://food" say="음식 이름으로 찾아 기록하기" /><Quick d={DROP} text={slim ? '한 잔' : '물 한 잔'} bg={INK} c={WHITE} say={`물 ${CUP}밀리리터 더하기`} /></FlexWidget>
   </FlexWidget>;
 }
