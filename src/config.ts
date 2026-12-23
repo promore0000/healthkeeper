@@ -1,9 +1,13 @@
 import { Platform } from 'react-native';
 /** 비밀 키는 앱에 넣지 않는다. 아래 값은 모두 공개되어도 되는 값이다. */
-/** 웹 버전은 서버가 화면까지 함께 제공하므로 같은 주소를 쓴다 */
-const sameOrigin = process.env.EXPO_PUBLIC_WEB === '1' && Platform.OS === 'web' ? globalThis.location?.origin ?? '' : '';
+const SERVER = 'https://healthkeeper-bknw.onrender.com';
+/** 웹 화면은 쉬지 않는 정적 사이트에서 바로 뜨고, 음식 검색과 AI만 서버에 묻는다. 서버가 직접 보여 준 화면(옛 주소, 내 컴퓨터)이면 같은 주소를 쓴다 */
+export const serverFor = (origin: string) => (/^https:/.test(origin) ? SERVER : origin);
+const sameOrigin = process.env.EXPO_PUBLIC_WEB === '1' && Platform.OS === 'web' ? serverFor(globalThis.location?.origin ?? '') : '';
 export const config = {
   api: (process.env.EXPO_PUBLIC_API_URL || sameOrigin).replace(/\/$/, ''),
+  /** 약관, 개인정보, 고객 지원 페이지가 있는 곳 */
+  site: 'https://harukkini.onrender.com',
   /** 무료 하루 횟수. 앱이 켜질 때 서버의 FREE_LIMIT 값으로 바뀐다 */
   free: Number(process.env.EXPO_PUBLIC_FREE_LIMIT ?? 3),
   sample: process.env.EXPO_PUBLIC_WEB === '1' || process.env.EXPO_PUBLIC_DEMO === '1',

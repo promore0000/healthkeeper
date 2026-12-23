@@ -1,7 +1,7 @@
 // 검색에 필요한 것: 소개 페이지(/about/), 사이트맵, 로봇 안내, 미리보기 그림. web.mjs가 부른다
 import { mkdirSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-export const SITE = 'https://healthkeeper-bknw.onrender.com';
+export const SITE = 'https://harukkini.onrender.com';
 export const TITLE = '하루끼니 - 식단·운동·칼로리 기록 다이어트 앱';
 export const DESC = '음식 34만여 개를 검색하거나 사진, 바코드로 식단을 기록하고 칼로리와 탄단지를 확인하세요. 운동, 몸무게, 물, 단식 기록까지 광고와 가입 없이 무료로 시작해요.';
 const { google, googleFile, naver } = JSON.parse(readFileSync('scripts/search.json', 'utf8'));

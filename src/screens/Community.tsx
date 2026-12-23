@@ -47,7 +47,7 @@ function Join({ onDone, onSkip, edit }: { onDone: () => void; onSkip?: () => voi
     {err ? <T v="sub" c={C.fireText} accessibilityLiveRegion="polite" style={{ fontWeight: '600' }}>{err}</T> : <T v="sub">같은 별명이 있을 수 있어서 뒤에 네 자리 번호가 붙어요.</T>}
     {!edit && <><Rules /><T v="sub">{privacy()}</T></>}
     <View style={{ gap: 4 }}><Btn title={edit ? '이 별명으로 바꾸기' : '규칙에 동의하고 시작하기'} busy={busy} off={[...n].length < 2} onPress={go} />{onSkip && <Btn title="먼저 둘러볼게요" kind="soft" style={{ backgroundColor: 'transparent' }} onPress={onSkip} />}</View>
-    {!edit && <Pressable accessibilityRole="link" onPress={() => Linking.openURL(config.api + '/terms')} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'center', marginTop: -14 }}><T v="sub" style={{ textDecorationLine: 'underline' }}>이용약관 전체 보기</T></Pressable>}
+    {!edit && <Pressable accessibilityRole="link" onPress={() => Linking.openURL(config.site + '/terms')} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'center', marginTop: -14 }}><T v="sub" style={{ textDecorationLine: 'underline' }}>이용약관 전체 보기</T></Pressable>}
   </>;
 }
 /** 글쓰기, 댓글, 응원 전에 별명과 동의가 있는지 본다 */

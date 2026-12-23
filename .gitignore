@@ -45,3 +45,6 @@ dist-preview/
 server/node_modules/
 dist-web/
 __pycache__
+server/public/privacy/
+server/public/terms/
+server/public/support/
