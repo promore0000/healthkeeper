@@ -1,0 +1,45 @@
+# 시험용 Android 앱(APK)을 만들고, 에뮬레이터에서 켜지는지 확인한다. 스토어에 올리는 파일은 아니다.
+name: Android 시험용 앱
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android-test.yml', 'app.json', 'package.json']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_API_URL: https://healthkeeper-bknw.onrender.com
+      EXPO_PUBLIC_AI: gemini
+      EXPO_PUBLIC_FREE_LIMIT: '10'
+      EXPO_PUBLIC_PLUS_AI: ${{ vars.EXPO_PUBLIC_PLUS_AI }}
+      EXPO_PUBLIC_RC_ANDROID_KEY: ${{ vars.EXPO_PUBLIC_RC_ANDROID_KEY }}
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild -p android --no-install
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --console=plain
+        working-directory: android
+      - run: cp android/app/build/outputs/apk/release/app-release.apk healthkeeper-test.apk && ls -l healthkeeper-test.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: healthkeeper-test, path: healthkeeper-test.apk, retention-days: 14, compression-level: 0 }
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash scripts/android-smoke.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: smoke, path: smoke/, if-no-files-found: ignore, retention-days: 14 }
