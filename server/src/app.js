@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { checkSchema, checkSystem, coachPublic, coachSchema, coachSystem, mealSchema, mealSystem, reportSchema, reportSystem, workoutSchema, workoutSystem } from './prompts.js';
 import { clip, mealText, shapeCoach, shapeMeal, shapeReport, shapeWorkout } from './shape.js';
 import { page } from './pages.js';
+import { KINDS } from './foodbank.js';
 
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,7 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Gemini 무료 API를 쓸 수 없는 지역: EEA, 스위스, 영국
 const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB'.split(' '));
 /** ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
-export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', aiPlus = null, shared = null, adminKey = '' }) {
+export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', aiPlus = null, shared = null, bank = null, adminKey = '' }) {
   const L = { free: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
   let day = today(); let used = new Map(); let total = 0; let plusTotal = 0;
   const bump = (k, max) => { const n = used.get(k) ?? 0; if (n >= max) return false; used.set(k, n + 1); return true; };
@@ -107,14 +108,21 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     if (tries.size > 5000) tries.clear(); tries.set(ip, { n: open ? 1 : t.n + 1, until: open ? Date.now() + 3600e3 : t.until }); res.status(401).json({ error: '관리자 키가 맞지 않아요.' });
   };
   const adminFile = f => (_q, res) => res.set({ 'cache-control': 'no-cache', 'x-robots-tag': 'noindex', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" }).sendFile(fileURLToPath(new URL('../admin/' + f, import.meta.url)));
-  app.get('/admin', adminFile('index.html')); app.get('/admin/app.js', adminFile('app.js'));
+  app.get('/admin', adminFile('index.html')); app.get('/admin/app.js', adminFile('app.js')); app.get('/admin/csv.js', adminFile('csv.js'));
   app.get('/admin/api/summary', admin, safe(async (_q, res) => { roll(); res.json({ ...await shared.adminSummary(), ai: { used: total, limit: L.total, on: aiReady, users: [...used.keys()].filter(k => UUID.test(k)).length, days: await shared.usage() } }); }));
   app.get('/admin/api/items', admin, safe(async (req, res) => { const v = req.query.view; if (!['reported', 'hidden', 'all'].includes(v)) return res.sendStatus(400); res.json({ items: await shared.adminList(v, clip(req.query.q, 30)) }); }));
   app.get('/admin/api/items/:id/photo', admin, safe(async (req, res) => { const p = UUID.test(req.params.id) ? await shared.adminPhoto(req.params.id) : null; p ? res.type('jpeg').send(p) : res.sendStatus(404); }));
   app.post('/admin/api/items/:id/:action', admin, safe(async (req, res) => { if (!UUID.test(req.params.id) || !['delete', 'restore', 'hide'].includes(req.params.action)) return res.sendStatus(404); await shared.moderate(req.params.id, req.params.action); res.json({ ok: true }); }));
   app.post('/admin/api/authors/:author/:action', admin, safe(async (req, res) => { if (!/^[0-9a-f]{20}$/.test(req.params.author) || !['ban', 'unban'].includes(req.params.action)) return res.sendStatus(404); await shared.ban(req.params.author, req.params.action === 'ban'); res.json({ ok: true }); }));
 
-  const seen = new Map();
+  const seen = new Map(); const kindOk = k => KINDS.includes(k);
+  app.get('/admin/api/foods', admin, safe(async (_q, res) => { bank ? res.json({ sets: await bank.status() }) : res.status(503).json({ error: '음식 저장소가 연결되지 않았어요.' }); }));
+  app.post('/admin/api/foods', admin, safe(async (req, res) => {
+    const { kind, run, rows, done } = req.body ?? {}; if (!bank) return res.status(503).json({ error: '음식 저장소가 연결되지 않았어요.' });
+    if (!kindOk(kind) || !Number.isSafeInteger(run) || run <= 0) return res.status(400).json({ error: '잘못된 요청이에요.' });
+    if (done) { const r = await bank.finish(kind, run); seen.clear(); return r.ok ? res.json(r) : res.status(409).json({ error: '들어온 음식이 예전보다 너무 적어서 예전 자료를 지우지 않았어요. 파일을 확인해 주세요.' }); }
+    if (!Array.isArray(rows) || rows.length > 3000) return res.status(400).json({ error: '잘못된 요청이에요.' }); res.json({ n: await bank.put(kind, run, rows) });
+  }));
   app.get('/v1/foods', async (req, res) => {
     const q = clip(req.query.q, 30); if (q.length < 2) return res.json({ foods: [] });
     if (seen.has(q)) return res.json({ foods: seen.get(q) });

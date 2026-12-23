@@ -4,8 +4,8 @@ try { key = localStorage.getItem('hk-admin') ?? ''; } catch { /* 저장소를 �
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null && k !== false)); return e; };
 const say = t => { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { $('msg').hidden = true; }, 2600); };
 const lock = t => { key = ''; try { localStorage.removeItem('hk-admin'); } catch { /* */ } $('app').hidden = true; $('login').hidden = false; $('list').replaceChildren(); $('err').textContent = t ?? ''; };
-async function call(path, method = 'GET', blob) {
-  let r; try { r = await fetch('/admin/api/' + path, { method, headers: { 'x-admin-key': key } }); } catch { throw new Error('인터넷 연결을 확인해 주세요.'); }
+async function call(path, method = 'GET', blob, body) {
+  let r; try { r = await fetch('/admin/api/' + path, { method, headers: { 'x-admin-key': key, ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) }); } catch { throw new Error('인터넷 연결을 확인해 주세요.'); }
   if (blob && r.ok) return r.blob(); const j = await r.json().catch(() => ({})); if (r.status === 401) { lock(j.error); throw new Error(j.error); }
   if (!r.ok) throw new Error(j.error ?? '잠시 후 다시 시도해 주세요.'); return j;
 }
@@ -37,8 +37,30 @@ function card(x) {
 }
 const sum = (x, k) => Math.round(x.foods.reduce((a, f) => a + f[k], 0));
 const EMPTY = { reported: '처리할 신고가 없어요.', hidden: '숨긴 기록이 없어요.', all: '아직 공유된 식단이 없어요.', bans: '공유를 제한한 사람이 없어요.' };
+// ---- 음식 자료 ----
+const KIND = { D: ['음식', '밥, 국, 반찬, 외식 메뉴', '15100070'], P: ['가공식품', '라면, 과자, 음료, 즉석식품', '15100066'], R: ['원재료', '과일, 채소, 고기, 생선', '15100065'] }; let busy = false;
+async function putFoods(file, bar, note) {
+  if (!/\.csv$/i.test(file.name)) throw new Error('CSV 파일을 골라주세요.');
+  const run = Date.now(), wait = { D: [], P: [], R: [] }, got = { D: 0, P: 0, R: 0 }; let read = 0;
+  const send = async body => { for (let i = 0; ; i++) try { return await call('foods', 'POST', false, body); } catch (e) { if (i >= 3 || !key || body.done) throw e; await new Promise(r => setTimeout(r, 1500 * (i + 1))); } };
+  const flush = async (k, min) => { while (wait[k].length > min) { got[k] += (await send({ kind: k, run, rows: wait[k].splice(0, 2000) })).n; note.textContent = `${read.toLocaleString()}개를 읽고 ${Object.values(got).reduce((a, b) => a + b, 0).toLocaleString()}개를 넣었어요. 이 화면을 켜 두세요.`; } };
+  await readFoods(file, async (rows, part) => { for (const r of rows) { read++; wait[r[0][0]]?.push(r); } for (const k of 'DPR') await flush(k, 1999); bar.value = part; });
+  if (!read) throw new Error('이 파일에서 음식을 찾지 못했어요.'); for (const k of 'DPR') await flush(k, 0);
+  const out = []; for (const k of 'DPR') if (got[k]) out.push(`${KIND[k][0]} ${(await send({ kind: k, run, done: true })).n.toLocaleString()}개`);
+  if (!out.length) throw new Error('쓸 수 있는 음식이 없었어요. 파일을 확인해 주세요.'); return out.join(', ');
+}
+function foodCards(sets) {
+  const total = sets.reduce((a, x) => a + x.n, 0), pick = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true }), bar = el('progress', { max: 1, value: 0, hidden: true }), note = el('p', { className: 'sub', textContent: '파일이 크면 10분 넘게 걸려요. 같은 파일을 다시 넣어도 겹치지 않아요.' });
+  bar.setAttribute('aria-label', '넣는 중'); const btn = el('button', { type: 'button', className: 'main', textContent: 'CSV 파일 넣기', onclick: () => pick.click() });
+  pick.onchange = async () => { const f = pick.files[0]; if (!f || busy) return; busy = true; btn.disabled = true; bar.hidden = false; try { const t = await putFoods(f, bar, note); busy = false; say(`${t}를 넣었어요`); await load(); } catch (e) { busy = false; btn.disabled = false; bar.hidden = true; pick.value = ''; note.textContent = e.message; } };
+  return [el('article', {}, el('h2', { textContent: total ? `검색되는 음식 ${total.toLocaleString()}개` : '아직 넣은 음식 자료가 없어요' }), el('ul', {}, ...sets.map(x => el('li', {}, el('span', { textContent: KIND[x.kind][0] }), el('span', { textContent: x.n ? `${x.n.toLocaleString()}개, ${ago(x.at)}` : '없음' })))), pick, btn, bar, note),
+    el('article', {}, el('h2', { textContent: '파일 받는 곳' }), el('p', { className: 'sub', textContent: '식약처 자료예요. 무료이고 이용허락범위 제한이 없어요.' }), el('ul', {}, ...Object.values(KIND).map(([n, d, id]) => el('li', {}, el('a', { href: `https://www.data.go.kr/data/${id}/standard.do`, target: '_blank', rel: 'noreferrer', textContent: n }), el('span', { className: 'sub', textContent: d })))),
+      el('ol', { className: 'sub' }, el('li', { style: 'display:list-item;border:0;padding:0', textContent: '페이지에서 “파일데이터 식품의약품안전처_통합식품영양성분정보”를 눌러요.' }), el('li', { style: 'display:list-item;border:0;padding:0', textContent: '창 아래쪽의 데이터 다운로드 CSV를 눌러 받아요.' }), el('li', { style: 'display:list-item;border:0;padding:0', textContent: '받은 파일을 위의 버튼으로 넣어요.' })))];
+}
 async function load() {
-  const mine = ++turn; for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.v === view); $('q').hidden = view === 'bans';
+  if (busy) return;
+  const mine = ++turn; for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.v === view); $('q').hidden = view === 'bans' || view === 'foods';
+  if (view === 'foods') { const [, f] = await Promise.all([summary(), call('foods')]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; $('list').replaceChildren(...foodCards(f.sets)); } return; }
   const q = $('q').value.trim(); const [s, r] = await Promise.all([summary(), view === 'bans' ? null : call(`items?view=${view}&q=${encodeURIComponent(q)}`)]); if (mine !== turn) return;
   urls.forEach(URL.revokeObjectURL); urls = [];
   const kids = view === 'bans' ? s.bans.map(b => el('article', {}, el('div', {}, el('h2', { textContent: `공유한 사람 ${b.author.slice(0, 6)}` }), el('p', { className: 'sub', textContent: `${ago(b.created)} 제한. 풀어도 숨긴 기록은 숨김에 남아요.` })), act('제한 풀기', '', '', async () => { await call(`authors/${b.author}/unban`, 'POST'); say('제한을 풀었어요'); }))) : r.items.map(card);
@@ -46,7 +68,7 @@ async function load() {
 }
 const start = async () => { try { await load(); $('login').hidden = true; $('app').hidden = false; return true; } catch (e) { $('err').textContent = e.message; return false; } };
 $('login').onsubmit = async e => { e.preventDefault(); key = $('key').value.trim(); if (!/^[\x21-\x7e]+$/.test(key)) { $('err').textContent = '관리자 키가 맞지 않아요.'; return; } $('err').textContent = '확인하고 있어요…'; if (await start()) { $('key').value = ''; $('err').textContent = ''; try { localStorage.setItem('hk-admin', key); } catch { /* */ } } };
-$('out').onclick = () => lock(); document.querySelector('nav').onclick = e => { const v = e.target.dataset.v; if (v) { view = v; load().catch(x => say(x.message)); } };
+$('out').onclick = () => lock(); document.querySelector('nav').onclick = e => { const v = e.target.dataset.v; if (v && busy) say('음식 자료를 넣는 중이에요.'); else if (v) { view = v; load().catch(x => say(x.message)); } };
 let wait; $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(() => load().catch(x => say(x.message)), 350); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && key && !$('app').hidden) load().catch(() => {}); });
 if (key) start();

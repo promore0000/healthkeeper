@@ -111,17 +111,22 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange: 
   return <View style={{ minHeight: 58, borderRadius: 29, paddingLeft: 18, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: on ? C.white : C.soft, borderWidth: 2, borderColor: on ? C.ink : C.soft }}><Icon name="search" color={C.ink} width={2.4} /><TextInput accessibilityLabel={placeholder} placeholder={placeholder} placeholderTextColor={C.faint} value={value} onChangeText={onChange} onFocus={() => setOn(true)} onBlur={() => setOn(false)} returnKeyType="search" autoCorrect={false} autoComplete="off" maxLength={40} style={[{ flex: 1, minWidth: 0, minHeight: 50, paddingVertical: 0, fontFamily: FONT, fontSize: 18, fontWeight: '600', color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />{!!value && <IconBtn name="x" label="검색어 지우기" color={C.sub} onPress={() => onChange('')} />}</View>;
 }
 export type MyFoodStart = Stack['MyFood'] & { name?: string };
+/** 식약처 자료에서 찾기. 입력을 멈추면 서버에 묻는다 */
+function usePublic(q: string) {
+  const key = q.trim(); const [pub, setPub] = useState<Food[]>([]); const [wait, setWait] = useState(false);
+  useEffect(() => { setPub([]); const ask = key.length > 1; setWait(ask); if (!ask) return; let on = true; const t = setTimeout(() => api.foods(key).then(f => { if (on) setPub(f); }).catch(() => {}).finally(() => { if (on) setWait(false); }), 300); return () => { on = false; clearTimeout(t); }; }, [key]);
+  return { pub, wait };
+}
 type Tab = 'find' | 'shared' | 'mine' | 'saved';
 export function AddFood() {
-  const { slot, date } = useRoute<RouteProp<Stack, 'AddFood'>>().params; const nav = useNav(); const st = useStore(); const i = useSafeAreaInsets(); const [tab, setTab] = useState<Tab>('find'); const [q, setQ] = useState(''); const [pub, setPub] = useState<Food[]>([]); const [wait, setWait] = useState(false); const [tray, setTray] = useState(false); const [del, setDel] = useState(false); const key = q.trim();
-  useEffect(() => { setPub([]); const on2 = key.length > 1; setWait(on2); if (!on2) return; let on = true; const t = setTimeout(() => api.foods(key).then(f => { if (on) setPub(f); }).catch(() => {}).finally(() => { if (on) setWait(false); }), 400); return () => { on = false; clearTimeout(t); }; }, [key]);
+  const { slot, date } = useRoute<RouteProp<Stack, 'AddFood'>>().params; const nav = useNav(); const st = useStore(); const i = useSafeAreaInsets(); const [tab, setTab] = useState<Tab>('find'); const [q, setQ] = useState(''); const { pub, wait } = usePublic(q); const [tray, setTray] = useState(false); const [del, setDel] = useState(false); const key = q.trim();
   // 담을 때마다 최근 목록의 순서가 바뀌면 손가락 아래의 줄이 움직이므로, 들어올 때의 목록을 그대로 둔다
   const [recent] = useState(st.recent); const now = st.meals[date]?.[slot]?.foods ?? []; const [before] = useState(() => now.map(f => f.key)); const added = now.filter(f => !before.includes(f.key));
   const sh = useShared(q, tab === 'shared' || (tab === 'find' && key.length > 1)); const open = (f: Food) => nav.navigate('Amount', { slot, date, food: f }); const add = (f: Food[]) => st.addFoods(date, slot, f);
   const times = (f: Food) => added.filter(x => x.id === f.id).length; const timesOf = (fs: Eaten[]) => fs.length ? Math.floor(Math.min(...fs.map(f => times(f) / fs.filter(x => x.id === f.id).length))) : 0;
   const list = key ? [...searchFoods(q, st.myFoods), ...pub] : recent.length ? recent : searchFoods('밥').slice(0, 8);
   const mine = st.myFoods.filter(f => f.name.replace(/\s/g, '').includes(key.replace(/\s/g, ''))); const saved = st.saved.filter(m => m.name.replace(/\s/g, '').includes(key.replace(/\s/g, '')));
-  const item = (f: Food, k: number, a: Food[]) => <FoodRow key={f.id + k} last={k === a.length - 1} title={f.name} sub={`${f.brand ? f.brand + ', ' : ''}${f.source === 'recipe' ? '레시피, ' : ''}${f.serving}`} kcal={f.kcal} onPress={() => open(f)} end={del ? <IconBtn name="trash" label={`${f.name} 지우기`} color={C.fireText} bg={C.fireSoft} onPress={async () => { if (await confirm({ title: `${f.name}을(를) 지울까요?`, body: '이미 기록한 식사는 그대로 남아요.', ok: '지우기', danger: true })) st.set({ myFoods: useStore.getState().myFoods.filter(x => x.id !== f.id) }); }} /> : <AddDot n={times(f)} label={f.name} onPress={() => add([f])} />} />;
+  const item = (f: Food, k: number, a: Food[]) => <FoodRow key={f.id + k} last={k === a.length - 1} title={f.name} sub={`${f.brand ? f.brand + ', ' : ''}${f.source === 'recipe' ? '레시피, ' : ''}${f.serving}${f.source === 'public' ? ', 식약처' : ''}`} kcal={f.kcal} onPress={() => open(f)} end={del ? <IconBtn name="trash" label={`${f.name} 지우기`} color={C.fireText} bg={C.fireSoft} onPress={async () => { if (await confirm({ title: `${f.name}을(를) 지울까요?`, body: '이미 기록한 식사는 그대로 남아요.', ok: '지우기', danger: true })) st.set({ myFoods: useStore.getState().myFoods.filter(x => x.id !== f.id) }); }} /> : <AddDot n={times(f)} label={f.name} onPress={() => add([f])} />} />;
   const make = (mode: 'food' | 'recipe', name?: string) => { const p: MyFoodStart = { slot, date, mode, name }; nav.navigate('MyFood', p); }; const write = () => { const p: AiStart = { kind: 'meal', slot, date, by: 'text', text: key }; nav.navigate('Ai', p); };
   const edit = <Pressable accessibilityRole="button" onPress={() => setDel(!del)} style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 16 }}><T v="sub" c={del ? C.ink : C.sub} style={{ fontWeight: '700' }}>{del ? '완료' : '편집'}</T></Pressable>;
   const wrap = { width: '100%' as const, maxWidth: 620, alignSelf: 'center' as const, paddingHorizontal: 20 };
@@ -135,7 +140,7 @@ export function AddFood() {
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={[wrap, { gap: 16, paddingTop: 8, paddingBottom: 28 + (added.length ? 0 : i.bottom) }]}>
         {tab === 'find' && <>
           {!key && <Ways slot={slot} date={date} />}
-          {list.length ? <Section top title={key ? '검색 결과' : recent.length ? '최근 먹은 음식' : '자주 찾는 음식'}><View style={{ marginTop: -8 }}>{list.map(item)}</View><T v="tiny">이름을 누르면 양을 정하고, +를 누르면 1인분을 바로 담아요. 영양 정보는 참고값이에요.</T></Section>
+          {list.length ? <Section top title={key ? '검색 결과' : recent.length ? '최근 먹은 음식' : '자주 찾는 음식'}><View style={{ marginTop: -8 }}>{list.map(item)}</View><T v="tiny">이름을 누르면 양을 정하고, +를 누르면 적힌 양을 바로 담아요. 영양 정보는 참고값이에요.{pub.length > 0 && ' 식약처 표시는 식품의약품안전처 공개 자료예요.'}</T></Section>
             : wait ? <View style={{ paddingVertical: 56 }}><ActivityIndicator color={C.ink} accessibilityLabel="찾는 중" /></View>
             : <Blank art="empty" title="아직 없는 음식이에요" text={`'${key}' 대신 다른 이름으로 찾거나\n아래에서 바로 기록해 보세요.`}><Btn title="AI로 계산하기" icon="spark" onPress={write} /><Btn title="직접 등록하기" icon="pen" kind="soft" onPress={() => make('food', key)} /></Blank>}
           {key.length > 1 && !!sh.items?.length && <Section title="다른 사람이 공유한 기록" action="모두 보기" onAction={() => setTab('shared')}><SharedList {...sh} q={q} slot={slot} date={date} limit={3} /></Section>}
@@ -169,7 +174,7 @@ export function MyFood() {
     st.set({ myFoods: [food, ...st.myFoods] }); st.addFoods(date, slot, [food]); toast('등록하고 식사에 추가했어요'); nav.popTo('Meal', { slot, date });
   };
   const num = (k: keyof typeof typed, l: string, u: string) => <Field style={k === 'kcal' ? undefined : { flex: 1 }} label={l} unit={u} keyboardType="decimal-pad" placeholder="0" value={f[k]} onChangeText={v => setF({ ...f, [k]: v })} />;
-  const found = q.trim() ? searchFoods(q, [], 6) : []; const off = !f.name.trim() || (recipe ? !parts.length : !typed.kcal);
+  const { pub } = usePublic(recipe ? q : ''); const found = q.trim() ? [...searchFoods(q, [], 4), ...pub].slice(0, 12) : []; const off = !f.name.trim() || (recipe ? !parts.length : !typed.kcal);
   return (
     <Screen title={recipe ? '무슨 요리를\n만들었어요?' : '어떤 음식을\n등록할까요?'} footer={<Btn title="등록하고 추가" off={off} onPress={save} />}>
       <Field label={recipe ? '요리 이름' : '음식 이름'} placeholder={recipe ? '예) 엄마표 카레' : '예) 단백질 쿠키'} value={f.name} maxLength={30} onChangeText={name => setF({ ...f, name })} />
