@@ -111,6 +111,15 @@
                     "weight": 800
                   }
                 ]
+              },
+              {
+                "fontFamily": "Bagel Fat One",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/BagelFatOne-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
               }
             ]
           },
@@ -119,7 +128,8 @@
               "./assets/fonts/Pretendard-Regular.otf",
               "./assets/fonts/Pretendard-SemiBold.otf",
               "./assets/fonts/Pretendard-Bold.otf",
-              "./assets/fonts/Pretendard-ExtraBold.otf"
+              "./assets/fonts/Pretendard-ExtraBold.otf",
+              "./assets/fonts/BagelFatOne-Regular.ttf"
             ]
           }
         }
