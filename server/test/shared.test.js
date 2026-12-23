@@ -30,5 +30,11 @@ test('내 것만 지울 수 있고, 하루 횟수를 넘으면 막는다', async
   const [x] = await find(U(1), '왕뚜껑'); assert.equal((await go('DELETE', '/v1/shared/' + x.id, U(2))).status, 404); assert.equal((await go('DELETE', '/v1/shared', U(1))).status, 200); assert.equal((await find(U(2), '왕뚜껑')).length, 0); assert.equal((await find(U(2), "%")).length, 0);
   let last; for (let i = 0; i < 6; i++) last = await go('POST', '/v1/shared', U(10), { title: '반복' + i, foods: [food] }); assert.equal(last.status, 429);
 });
+test('AI 답변을 신고하고 운영자가 확인한다', async () => {
+  const k = { 'x-admin-key': 'k'.repeat(16) }; assert.equal((await go('POST', '/v1/ai-report', U(30), { kind: 'x', reason: 'a', text: 'b' })).status, 400); assert.equal((await go('POST', '/v1/ai-report', 'x', { kind: 'coach', reason: 'a', text: 'b' })).status, 401);
+  assert.equal((await go('POST', '/v1/ai-report', U(30), { kind: 'coach', reason: '사실과 달라요', text: '이상한 답' })).status, 200); const items = (await go('GET', '/admin/api/ai', '', undefined, k)).body.items; assert.equal(items.length, 1); assert.equal(items[0].body, '이상한 답'); assert.ok(!JSON.stringify(items).includes(U(30)));
+  assert.equal((await go('GET', '/admin/api/ai', '')).status, 401); assert.equal((await go('GET', '/admin/api/summary', '', undefined, k)).body.flags, 1); await go('POST', `/admin/api/ai/${items[0].id}/done`, '', undefined, k); assert.equal((await go('GET', '/admin/api/ai', '', undefined, k)).body.items.length, 0);
+});
 test('관리자 키를 10번 틀리면 막는다', async () => { let last; for (let i = 0; i < 12; i++) last = await go('GET', '/admin/api/summary', '', undefined, { 'x-admin-key': 'no' }); assert.equal(last.status, 429); assert.equal((await go('GET', '/admin/api/summary', '', undefined, { 'x-admin-key': 'k'.repeat(16) })).status, 429); const p = await fetch(base + '/admin', { headers: { connection: 'close' } }); assert.equal(p.status, 200); assert.match(p.headers.get('content-security-policy'), /script-src 'self'/); await p.text(); });
 test('AI 사용량은 하루 합계로만 쌓는다', async () => { const s = await createShared(new PGlite()); for (let i = 0; i < 2; i++) await s.addUsage({ model: 'm', paid: false, tin: 100, tout: 50 }); assert.deepEqual(await s.usage(), [{ model: 'm', calls: 2, tin: 200, tout: 100, days: 1 }]); });
+

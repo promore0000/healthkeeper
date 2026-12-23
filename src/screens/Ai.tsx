@@ -1,3 +1,4 @@
+import { FlagAi } from '../ui/Flag';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Platform, useWindowDimensions, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
@@ -41,6 +42,7 @@ export function Ai() {
         {foods && <><Section top title={`찾은 음식 ${foods.length}개`}><View style={{ marginTop: -8 }}>{foods.map((f, i) => <Line key={f.key} last={i === foods.length - 1} title={f.name} brand={f.brand} sub={f.serving} kcal={f.kcal * f.qty} value={`×${f.qty}`} onDown={() => setFoods(foods.flatMap(x => (x.key !== f.key ? [x] : x.qty <= 0.5 ? [] : [{ ...x, qty: x.qty - 0.5 }])))} onUp={() => setFoods(foods.map(x => (x.key === f.key ? { ...x, qty: x.qty + 0.5 } : x)))} />)}{!foods.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>
           <Section title="언제 드셨어요?"><Seg items={SLOTS} value={slot} onChange={setSlot} /></Section>
           <Section title="다르게 나왔나요?"><Field accessibilityLabel="다르게 나온 점" value={fix} onChangeText={setFix} maxLength={200} placeholder="예) 샐러드가 아니라 버섯 국수예요" /><Btn title="고쳐서 다시 분석" kind="soft" icon="spark" off={!fix.trim()} onPress={() => go(true)} /></Section></>}
+        <FlagAi kind="meal" text={`${note} / ${(foods ?? works ?? []).map(x => x.name).join(', ')}`} />
         {works && <Section top title={`찾은 운동 ${works.length}개`}><View style={{ marginTop: -8 }}>{works.map((w, i) => { const min = (n: number) => setWorks(works.map((x, k) => (k === i ? { ...x, minutes: n } : x))); return <Line key={i} last={i === works.length - 1} title={w.name} kcal={burn(w.met, kg, w.minutes)} value={`${w.minutes}분`} onX={() => setWorks(works.filter((_, k) => k !== i))} onDown={() => min(Math.max(1, w.minutes - 5))} onUp={() => min(Math.min(600, w.minutes === 1 ? 5 : w.minutes + 5))} />; })}{!works.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>}
       </Screen>
     );

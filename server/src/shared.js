@@ -12,6 +12,7 @@ export async function createShared(db) {
     `create table if not exists share_marks (share uuid not null references shares(id) on delete cascade, who text not null, kind text not null, reason text, created timestamptz not null default now(), primary key (share, who, kind))`,
     `create table if not exists share_bans (author text primary key, created timestamptz not null default now())`,
     `create table if not exists ai_usage (day date not null, model text not null, paid boolean not null, calls int not null default 0, tin bigint not null default 0, tout bigint not null default 0, primary key (day, model, paid))`,
+    `create table if not exists ai_reports (id uuid primary key, kind text not null, reason text not null, body text not null, created timestamptz not null default now())`,
   ]) await db.query(q);
   const out = me => r => ({ id: r.id, title: r.title, foods: r.foods, photo: r.photo, uses: r.uses, mine: r.author === me, author: r.author });
   const COLS = 'id, author, title, foods, (photo is not null) as photo, uses';
@@ -49,7 +50,11 @@ export async function createShared(db) {
     async remove(user, id) { return (await db.query('delete from shares where id = $1 and author = $2 returning id', [id, authorOf(user)])).rows.length > 0; },
     async removeAll(user) { const me = authorOf(user); await db.query('delete from shares where author = $1', [me]); await db.query('delete from share_marks where who = $1', [me]); },
     async banned(user) { return (await db.query('select 1 from share_bans where author = $1', [authorOf(user)])).rows.length > 0; },
+    /** AI 답변 신고. 누가 보냈는지는 남기지 않고 90일이 지나면 지운다 */
+    async flagAi({ kind, reason, text }) { await db.query('insert into ai_reports (id, kind, reason, body) values ($1,$2,$3,$4)', [randomUUID(), kind, reason, text]); await db.query(`delete from ai_reports where created < now() - interval '90 days'`); },
     // ---- 운영자용 ----
+    async aiReports() { return (await db.query('select id, kind, reason, body, created from ai_reports order by created desc limit 200')).rows; },
+    async clearAi(id) { await db.query('delete from ai_reports where id = $1', [id]); },
     async adminList(view, q) {
       const where = { reported: `exists (select 1 from share_marks m where m.share = shares.id and m.kind = 'report')`, hidden: 'hidden', all: 'true' }[view];
       const r = await db.query(`select ${COLS}, hidden, created, exists (select 1 from share_bans b where b.author = shares.author) as banned,
@@ -59,7 +64,7 @@ export async function createShared(db) {
       return r.rows;
     },
     async adminSummary() {
-      const r = await db.query(`select (select count(*)::int from shares) as total, (select count(*)::int from shares where created > now() - interval '24 hours') as fresh, (select count(*)::int from shares where hidden) as hidden,
+      const r = await db.query(`select (select count(*)::int from shares) as total, (select count(*)::int from shares where created > now() - interval '24 hours') as fresh, (select count(*)::int from shares where hidden) as hidden, (select count(*)::int from ai_reports) as flags,
         (select count(distinct share)::int from share_marks where kind = 'report') as reported, (select count(distinct share)::int from share_marks where kind = 'report' and created < now() - interval '24 hours') as late, pg_database_size(current_database())::float8 as bytes`);
       return { ...r.rows[0], bans: (await db.query('select author, created from share_bans order by created desc limit 200')).rows };
     },

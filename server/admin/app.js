@@ -14,7 +14,7 @@ const ago = t => { const m = Math.max(0, Math.floor((Date.now() - new Date(t)) /
 const PRICE = { 'gemini-3.5-flash-lite': [0.3, 2.5], 'gemini-3.1-flash-lite': [0.25, 1.5], 'gemini-3.5-flash': [1.5, 9] };
 const costText = d => { const n = d.reduce((a, x) => a + x.calls, 0); if (!n) return 'AI 비용은 사용 기록이 쌓이면 보여요.'; const won = d.reduce((a, x) => { const [i, o] = PRICE[x.model] ?? [1.5, 9]; return a + (x.tin * i + x.tout * o) / 1e6 * 1500; }, 0); return `최근 14일 AI ${n.toLocaleString()}번. 유료로 치면 한 번에 약 ${(won / n).toFixed(1)}원, 모두 약 ${Math.round(won).toLocaleString()}원`; };
 async function summary() {
-  const s = await call('summary'); $('n').textContent = s.reported ? `확인할 신고 ${s.reported}건` : '확인할 신고가 없어요'; $('late').textContent = s.late ? `${s.late}건은 24시간이 지났어요. 먼저 처리해 주세요.` : s.reported ? '24시간 안에 처리해 주세요.' : '새 신고가 들어오면 여기에 보여요.';
+  const s = await call('summary'); const all = s.reported + s.flags; $('n').textContent = all ? `확인할 신고 ${all}건` : '확인할 신고가 없어요'; document.querySelector('[data-v=ai]').textContent = s.flags ? `AI ${s.flags}` : 'AI'; $('late').textContent = s.late ? `${s.late}건은 24시간이 지났어요. 먼저 처리해 주세요.` : s.reported ? '24시간 안에 처리해 주세요.' : s.flags ? 'AI 답변 신고예요. AI 탭에서 확인해 주세요.' : '새 신고가 들어오면 여기에 보여요.';
   $('total').textContent = `${s.total.toLocaleString()}개`; $('ai').textContent = s.ai.on ? `${s.ai.used} / ${s.ai.limit}번` : '꺼짐'; $('cost').textContent = costText(s.ai.days); $('size').textContent = `${(s.bytes / 1048576).toFixed(0)}MB`; return s;
 }
 /** 되돌리기 어려운 버튼은 두 번 눌러야 실행된다 */
@@ -59,7 +59,8 @@ function foodCards(sets) {
 }
 async function load() {
   if (busy) return;
-  const mine = ++turn; for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.v === view); $('q').hidden = view === 'bans' || view === 'foods';
+  const mine = ++turn; for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.v === view); $('q').hidden = ['bans', 'foods', 'ai'].includes(view);
+  if (view === 'ai') { const [, r] = await Promise.all([summary(), call('ai')]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; $('list').replaceChildren(...(r.items.length ? r.items.map(x => el('article', {}, el('div', {}, el('h2', { textContent: x.reason }), el('p', { className: 'sub', textContent: `${{ coach: '코치 답변', meal: '음식·운동 분석', report: '주간 분석' }[x.kind]}, ${ago(x.created)}` })), el('p', { textContent: x.body, style: 'white-space:pre-wrap;overflow-wrap:anywhere' }), act('확인했어요', '', 'main', async () => { await call(`ai/${x.id}/done`, 'POST'); say('처리했어요'); }))) : [el('p', { className: 'empty', textContent: '신고된 AI 답변이 없어요.' })])); } return; }
   if (view === 'foods') { const [, f] = await Promise.all([summary(), call('foods')]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; $('list').replaceChildren(...foodCards(f.sets)); } return; }
   const q = $('q').value.trim(); const [s, r] = await Promise.all([summary(), view === 'bans' ? null : call(`items?view=${view}&q=${encodeURIComponent(q)}`)]); if (mine !== turn) return;
   urls.forEach(URL.revokeObjectURL); urls = [];

@@ -4,7 +4,7 @@ import { useIsFocused } from '@react-navigation/native'; import { StatusBar } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { config } from '../config'; import { aiContext, askConsent, canPersonal, meNow } from '../lib/ai'; import { fit, portion, slotAt } from '../lib/fit'; import { ymd } from '../lib/date'; import { loseBlock } from '../lib/nutrition'; import { burn } from '../data/exercises'; import { SLOTS, type ChatMsg, type Slot } from '../lib/types';
 import { uid, useStore, weightOn } from '../store'; import { api } from '../services/api'; import { useNav } from '../nav'; import { aiError } from './Ai';
-import { Block, Btn, Bubble, Chip, Chips, confirm, D, DeepCard, IconBtn, T, tap, toast } from '../ui/kit'; import { Icon } from '../ui/Icon'; import { Art } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { C, FONT, TONE } from '../ui/theme';
+import { Block, Btn, Bubble, Chip, Chips, confirm, D, DeepCard, IconBtn, T, tap, toast } from '../ui/kit'; import { FlagAi } from '../ui/Flag'; import { Icon } from '../ui/Icon'; import { Art } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { C, FONT, TONE } from '../ui/theme';
 const KO = Platform.OS === 'web' ? ({ wordBreak: 'keep-all', overflowWrap: 'anywhere' } as object) : null;
 /** 먹색 위에서 한 단계 더 밝은 면. 내 말풍선과 카드 안 버튼에 쓴다 */
 const LIFT = '#43464D'; const ON_YELLOW = '#5A4100';
@@ -18,6 +18,7 @@ const P = (p: React.ComponentProps<typeof T>) => <T selectable {...p} style={[{ 
 /** 답변: 핵심, 내 기록에 맞춘 양, 바로 기록, 자세한 내용 순서 */
 function Reply({ m }: { m: ChatMsg }) {
   const r = m.reply; const st = useStore(); const [done, setDone] = useState<string[]>([]);
+  if (m.hidden) return <P c={TONE.dark.sub}>신고한 답변이라 가렸어요.</P>;
   if (!r) return <P style={{ fontSize: 17 }}>{m.text}</P>;
   const slot = slotName(); const date = ymd(); const kg = weightOn(st, date);
   return (
@@ -57,10 +58,10 @@ export function Coach() {
     const last = chat[chat.length - 1]; if (!last) return; const t = setTimeout(() => { if (last.role === 'assistant' && !busy) ref.current?.scrollTo({ y: Math.max(0, askY.current - 12), animated: true }); else ref.current?.scrollToEnd({ animated: true }); }, 60); return () => clearTimeout(t); }, [chat.length, busy, live]);
   const send = async (q: string) => {
     const text = q.trim(); if (!text || busy || !(await askConsent())) return; setV(''); setBusy(true); const mine = { id: uid(), role: 'user' as const, text, at: Date.now() }; const log = [...useStore.getState().chat, mine].slice(-100); set({ chat: log });
-    try { const r = await api.coach(log.slice(-12).map(m => ({ role: m.role, text: m.text })), aiContext(), setLive); const me = meNow(); set({ chat: [...useStore.getState().chat, { id: uid(), role: 'assistant', text: r.text, at: Date.now(), reply: r, fit: me && r.topic ? fit(r, me) : null }] }); }
+    try { const r = await api.coach(log.filter(m => !('hidden' in m && m.hidden)).slice(-12).map(m => ({ role: m.role, text: m.text })), aiContext(), setLive); const me = meNow(); set({ chat: [...useStore.getState().chat, { id: uid(), role: 'assistant', text: r.text, at: Date.now(), reply: r, fit: me && r.topic ? fit(r, me) : null }] }); }
     catch (e) { set({ chat: useStore.getState().chat.filter(m => m.id !== mine.id) }); setV(text); setBusy(false); setLive(''); await aiError(e, nav); } finally { setBusy(false); setLive(''); }
   };
-  const lastAsk = [...chat].reverse().find(m => m.role === 'user')?.id; const next = chat[chat.length - 1]?.reply?.next ?? []; const empty = !chat.length; const ready = !!v.trim() && !busy;
+  const lastAsk = [...chat].reverse().find(m => m.role === 'user')?.id; const next = (chat[chat.length - 1]?.hidden ? null : chat[chat.length - 1]?.reply?.next) ?? []; const empty = !chat.length; const ready = !!v.trim() && !busy;
   const input = <View style={{ backgroundColor: TONE.dark.deep, borderRadius: 32, minHeight: 64, paddingLeft: 22, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}><TextInput accessibilityLabel="코치에게 보낼 메시지" multiline maxLength={500} placeholder="궁금한 것을 적어보세요" placeholderTextColor={TONE.dark.sub} value={v} onChangeText={setV} style={[{ fontFamily: FONT, flex: 1, minWidth: 0, fontSize: 17, lineHeight: 24, color: C.white, maxHeight: 120, paddingVertical: 20 }, Platform.OS === 'web' && ({ outlineStyle: 'none', height: 64 } as object)]} /><View style={{ alignSelf: 'flex-end', paddingBottom: 8 }}><Pressable accessibilityRole="button" accessibilityLabel="보내기" aria-disabled={!ready} onPress={() => { if (!ready) return; tap(); send(v); }} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: ready ? C.yellow : LIFT, opacity: pressed ? 0.8 : 1 })}><Icon name="send" size={23} color={ready ? C.ink : TONE.dark.sub} width={2.6} /></Pressable></View></View>;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={bar} style={{ flex: 1, backgroundColor: TONE.dark.bg }}>{focus && <StatusBar style="light" />}
@@ -71,7 +72,7 @@ export function Coach() {
           <T v="sub" style={{ marginTop: 14, marginHorizontal: 6 }}>{!canPersonal() ? '내 목표와 오늘 기록에 맞춘 양도 함께 보여드려요. 이름, 연락처, 병력 같은 개인정보는 적지 마세요.' : '내 목표와 최근 7일 기록을 보고 답해드려요.'}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 22 }}>{ASK(canPersonal(), profile?.hard).map((a, x) => <Pressable key={a} accessibilityRole="button" onPress={() => { tap(); send(a); }} style={({ pressed }) => ({ minHeight: 52, justifyContent: 'center', borderRadius: 26, paddingHorizontal: 20, backgroundColor: x ? TONE.dark.deep : C.white, opacity: pressed ? 0.75 : 1 })}><T v="strong" c={x ? C.white : C.ink}>{a}</T></Pressable>)}</View>
         </Block> : <Block tone="dark" style={{ paddingTop: 18, paddingBottom: 20, gap: 22 }}>
-          {chat.map(m => m.role === 'user' ? <View key={m.id} onLayout={e => { if (m.id === lastAsk) askY.current = e.nativeEvent.layout.y; }} style={{ alignSelf: 'flex-end', maxWidth: '86%', marginTop: 10, backgroundColor: LIFT, borderRadius: 24, borderBottomRightRadius: 6, paddingHorizontal: 19, paddingVertical: 13 }}><P style={{ fontSize: 17 }}>{m.text}</P></View> : <Reply key={m.id} m={m} />)}
+          {chat.map(m => m.role === 'user' ? <View key={m.id} onLayout={e => { if (m.id === lastAsk) askY.current = e.nativeEvent.layout.y; }} style={{ alignSelf: 'flex-end', maxWidth: '86%', marginTop: 10, backgroundColor: LIFT, borderRadius: 24, borderBottomRightRadius: 6, paddingHorizontal: 19, paddingVertical: 13 }}><P style={{ fontSize: 17 }}>{m.text}</P></View> : <View key={m.id} style={{ gap: 6 }}><Reply m={m} />{!m.hidden && !m.demo && <FlagAi kind="coach" text={m.text} onDone={() => set({ chat: useStore.getState().chat.map(x => (x.id === m.id ? { ...x, hidden: true } : x)) })} />}</View>)}
           {!busy && !!next.length && <View style={{ gap: 12, marginTop: 6 }}><T v="sub">이어서 물어보기</T><Chips wrap>{next.map(a => <Chip key={a} label={a} onPress={() => send(a)} />)}</Chips></View>}
           {busy && <View accessibilityLiveRegion="polite" accessibilityLabel="답변을 쓰고 있어요" style={{ flexDirection: 'row', alignItems: live ? 'flex-start' : 'center', gap: 14 }}><Art name="think" size={live ? 56 : 96} bob /><View style={{ flex: 1 }}>{live ? <P>{live}</P> : <D size={20}>생각하고 있어요…</D>}</View></View>}
           <T v="tiny">{config.freeAi ? 'AI 답변은 틀릴 수 있어요. 개인정보는 적지 마세요.' : 'AI 답변은 틀릴 수 있어요. 건강 문제는 의료진과 상의하세요.'}</T>

@@ -75,6 +75,11 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   };
   const safe = f => async (req, res) => { try { await f(req, res); } catch (e) { console.error('shared', e?.message); if (!res.headersSent) res.status(500).json({ error: '잠시 후 다시 시도해 주세요.' }); } };
   const roll = () => { if (day !== today()) { day = today(); used = new Map(); total = 0; plusTotal = 0; } };
+  app.post('/v1/ai-report', who, safe(async (req, res) => {
+    const b = req.body ?? {}, text = clip(b.text, 2000), reason = clip(b.reason, 60); if (!['coach', 'meal', 'report'].includes(b.kind) || !text || !reason) return res.status(400).json({ error: '잘못된 요청이에요.' });
+    roll(); if (!bump('flag:' + req.user, 20) || !bump('fip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16), 60)) return res.status(429).json({ error: '오늘은 더 신고할 수 없어요.' });
+    await shared.flagAi({ kind: b.kind, reason, text }); res.json({ ok: true });
+  }));
   app.get('/v1/shared', who, safe(async (req, res) => res.json({ items: await shared.find(req.user, clip(req.query.q, 30)) })));
   app.post('/v1/shared', who, safe(async (req, res) => {
     const b = req.body ?? {}; const v = shared.check(b); if (typeof v === 'string') return res.status(400).json({ error: v });
@@ -113,6 +118,8 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   app.get('/admin/api/items', admin, safe(async (req, res) => { const v = req.query.view; if (!['reported', 'hidden', 'all'].includes(v)) return res.sendStatus(400); res.json({ items: await shared.adminList(v, clip(req.query.q, 30)) }); }));
   app.get('/admin/api/items/:id/photo', admin, safe(async (req, res) => { const p = UUID.test(req.params.id) ? await shared.adminPhoto(req.params.id) : null; p ? res.type('jpeg').send(p) : res.sendStatus(404); }));
   app.post('/admin/api/items/:id/:action', admin, safe(async (req, res) => { if (!UUID.test(req.params.id) || !['delete', 'restore', 'hide'].includes(req.params.action)) return res.sendStatus(404); await shared.moderate(req.params.id, req.params.action); res.json({ ok: true }); }));
+  app.get('/admin/api/ai', admin, safe(async (_q, res) => { res.json({ items: await shared.aiReports() }); }));
+  app.post('/admin/api/ai/:id/done', admin, safe(async (req, res) => { if (!UUID.test(req.params.id)) return res.sendStatus(404); await shared.clearAi(req.params.id); res.json({ ok: true }); }));
   app.post('/admin/api/authors/:author/:action', admin, safe(async (req, res) => { if (!/^[0-9a-f]{20}$/.test(req.params.author) || !['ban', 'unban'].includes(req.params.action)) return res.sendStatus(404); await shared.ban(req.params.author, req.params.action === 'ban'); res.json({ ok: true }); }));
 
   const seen = new Map(); const kindOk = k => KINDS.includes(k);

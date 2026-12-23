@@ -24,6 +24,7 @@ export const api = {
   meal: (p: { text?: string; image?: string; before?: string }) => call<{ foods: AiFood[]; note: string }>('/v1/meal', p),
   workout: (text: string) => call<{ items: AiWorkout[] }>('/v1/workout', { text }),
   coach: (messages: Pick<ChatMsg, 'role' | 'text'>[], context: string, onText?: (t: string) => void) => call<CoachReply>('/v1/coach', { messages, context }, onText),
+  flag: (p: { kind: string; reason: string; text: string }) => call<{ ok: boolean }>('/v1/ai-report', p),
   report: (context: string) => call<Omit<AiReport, 'week'>>('/v1/report', { context }),
   foods: async (q: string): Promise<Food[]> => (config.demo || !config.api ? [] : (await call<{ foods: Food[] }>('/v1/foods?q=' + encodeURIComponent(q))).foods),
 };
