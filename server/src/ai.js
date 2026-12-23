@@ -10,7 +10,7 @@ export function claude({ key, model = 'claude-haiku-5-5' }) {
 }
 const part = c => (c.type === 'image' ? { inlineData: { mimeType: c.source.media_type, data: c.source.data } } : { text: c.text });
 /** 무료 한도가 모델마다 따로라서, 한도를 넘었거나 없는 모델이면 다음 모델로 넘어간다 */
-export function gemini({ key, models, fetcher = fetch, limit = 16000 }) {
+export function gemini({ key, models, fetcher = fetch, limit = 16000, pause = 1200 }) {
   const rest = new Map(); // 느리거나 한도를 넘은 모델은 잠시 건너뛴다
   return async ({ system, messages, schema, maxTokens, fast }) => {
     const body = JSON.stringify({
@@ -21,10 +21,13 @@ export function gemini({ key, models, fetcher = fetch, limit = 16000 }) {
     });
     let busy = true, last = ''; const isLite = m => (m.includes('lite') ? 0 : 1);
     // 대화는 빠른 모델부터, 사진은 정확한 모델부터
-    const order = fast ? [...models].sort((a, b) => isLite(a) - isLite(b)) : models; const awake = order.filter(m => (rest.get(m) ?? 0) < Date.now());
-    for (const model of awake.length ? awake : order) {
+    const order = fast ? [...models].sort((a, b) => isLite(a) - isLite(b)) : models; const now = Date.now(); const awake = order.filter(m => (rest.get(m) ?? 0) < now); const gone = m => (rest.get(m) ?? 0) > now + 3600e3;
+    // 쉬는 모델도 마지막에는 불러보고, 그래도 안 되면 처음 모델을 한 번 더 부른다
+    const line = [...awake, ...order.filter(m => !awake.includes(m) && !gone(m))]; if (line.length) line.push(line[0]); const start = Date.now(); let i = 0;
+    for (const model of line.length ? line : order) {
+      if (Date.now() - start > 24000) break; if (++i === line.length && i > 1) await new Promise(ok => setTimeout(ok, pause));
       const t0 = Date.now();
-      let r; try { r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body, signal: AbortSignal.timeout(fast ? Math.min(limit, 9000) : limit) }); } catch (e) { busy = false; last = `${model} ${e.message}`; rest.set(model, Date.now() + 10 * 60e3); console.warn('gemini 느림:', last); continue; }
+      let r; try { r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body, signal: AbortSignal.timeout(fast ? Math.min(limit, 9000) : limit) }); } catch (e) { busy = false; last = `${model} ${e.message}`; rest.set(model, Date.now() + 2 * 60e3); console.warn('gemini 느림:', last); continue; }
       if (r.ok) {
         const c = (await r.json()).candidates?.[0]; const t = (c?.content?.parts ?? []).filter(p => p.text && !p.thought).map(p => p.text).join('');
         if (!t || (schema && c.finishReason !== 'STOP')) throw new Error(`gemini ${model}: ${c?.finishReason ?? 'empty'}`); console.log('gemini', model, Date.now() - t0 + 'ms'); return t;
