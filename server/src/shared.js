@@ -11,10 +11,14 @@ export async function createShared(db) {
     `create index if not exists shares_author on shares(author)`,
     `create table if not exists share_marks (share uuid not null references shares(id) on delete cascade, who text not null, kind text not null, reason text, created timestamptz not null default now(), primary key (share, who, kind))`,
     `create table if not exists share_bans (author text primary key, created timestamptz not null default now())`,
+    `create table if not exists ai_usage (day date not null, model text not null, paid boolean not null, calls int not null default 0, tin bigint not null default 0, tout bigint not null default 0, primary key (day, model, paid))`,
   ]) await db.query(q);
   const out = me => r => ({ id: r.id, title: r.title, foods: r.foods, photo: r.photo, uses: r.uses, mine: r.author === me, author: r.author });
   const COLS = 'id, author, title, foods, (photo is not null) as photo, uses';
   return {
+    /** AI 비용을 어림하기 위한 하루 합계. 누가 무엇을 물었는지는 남기지 않는다 */
+    async addUsage({ model, paid, tin, tout }) { await db.query(`insert into ai_usage (day, model, paid, calls, tin, tout) values ((now() at time zone 'Asia/Seoul')::date, $1, $2, 1, $3, $4) on conflict (day, model, paid) do update set calls = ai_usage.calls + 1, tin = ai_usage.tin + excluded.tin, tout = ai_usage.tout + excluded.tout`, [model, paid, tin, tout]); },
+    async usage() { return (await db.query(`select model, sum(calls)::int as calls, sum(tin)::float8 as tin, sum(tout)::float8 as tout, count(distinct day)::int as days from ai_usage where day > (now() at time zone 'Asia/Seoul')::date - 14 group by model order by calls desc`)).rows; },
     /** 문제가 있으면 문자열로 이유를, 없으면 저장할 값을 돌려준다 */
     check(b) {
       const title = clip(b.title, 40); const foods = shapeMeal({ foods: b.foods }).foods.map(({ guess: _g, ...f }) => f);

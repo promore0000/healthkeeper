@@ -6,7 +6,7 @@ import { ymd } from './src/lib/date'; import { canFast } from './src/lib/nutriti
 import { useStore, weightOn } from './src/store'; import type { Stack as P } from './src/nav';
 import { initPurchases } from './src/services/purchases'; import { syncNotifications } from './src/services/notify'; import { syncHealth } from './src/services/healthSync';
 import { Onboarding } from './src/screens/Onboarding'; import { Today } from './src/screens/Today'; import { AddFood, MealScreen, MyFood } from './src/screens/Food'; import { Amount } from './src/screens/Amount'; import { Shared, ShareMeal } from './src/screens/Share'; import { Ai } from './src/screens/Ai'; import { Fasting, Weight, WorkoutScreen } from './src/screens/Body'; import { Diary, DiaryEdit } from './src/screens/Diary'; import { Coach } from './src/screens/Coach'; import { Report, Stats } from './src/screens/Stats'; import { Me, Plus, ProfileEdit, Reminders, Supplements } from './src/screens/Me';
-import { Host } from './src/ui/kit'; import { Icon, type IconName } from './src/ui/Icon'; import { C } from './src/ui/theme';
+import { loadLimits } from './src/services/api'; import { Host } from './src/ui/kit'; import { Icon, type IconName } from './src/ui/Icon'; import { C } from './src/ui/theme';
 const Tab = createBottomTabNavigator(); const Stack = createNativeStackNavigator<P>();
 const TABS: [string, IconName, React.ComponentType][] = [['오늘', 'today', Today], ['일기', 'diary', Diary], ['코치', 'coach', Coach], ['통계', 'stats', Stats], ['내 정보', 'me', Me]];
 function Tabs() { const { bottom } = useSafeAreaInsets(); return <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.green, tabBarInactiveTintColor: '#6F847C', tabBarHideOnKeyboard: true, tabBarLabelPosition: 'below-icon', tabBarLabelStyle: { fontSize: 12, fontWeight: '600' }, tabBarStyle: { backgroundColor: C.card, borderTopColor: C.line, height: 68 + bottom, paddingTop: 5, paddingBottom: bottom + 5 } }}>{TABS.map(([n, i, S]) => <Tab.Screen key={n} name={n} component={S} options={{ tabBarIcon: ({ color, focused }) => <Icon name={i} color={color} width={focused ? 2.6 : 2} /> }} />)}</Tab.Navigator>; }
@@ -22,7 +22,7 @@ export default function App() {
   const [ready, setReady] = useState(useStore.persist.hasHydrated()); const has = useStore(s => !!s.profile);
   useEffect(() => useStore.persist.onFinishHydration(() => setReady(true)), []);
   useEffect(() => {
-    if (!ready) return; initPurchases(); wake(); syncNotifications();
+    if (!ready) return; initPurchases(); loadLimits(); wake(); syncNotifications();
     const a = AppState.addEventListener('change', x => { if (x === 'active') wake(); });
     const u = useStore.subscribe((n, o) => { if (n.reminders !== o.reminders || n.schedule !== o.schedule || n.fast !== o.fast) syncNotifications(); if (n.schedule !== o.schedule) wake(); });
     return () => { a.remove(); u(); };

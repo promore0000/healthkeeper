@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 const sameOrigin = process.env.EXPO_PUBLIC_WEB === '1' && Platform.OS === 'web' ? globalThis.location?.origin ?? '' : '';
 export const config = {
   api: (process.env.EXPO_PUBLIC_API_URL || sameOrigin).replace(/\/$/, ''),
-  /** 무료 하루 횟수. 서버의 FREE_LIMIT과 같아야 한다 */
+  /** 무료 하루 횟수. 앱이 켜질 때 서버의 FREE_LIMIT 값으로 바뀐다 */
   free: Number(process.env.EXPO_PUBLIC_FREE_LIMIT ?? 3),
   sample: process.env.EXPO_PUBLIC_WEB === '1' || process.env.EXPO_PUBLIC_DEMO === '1',
   rcIos: process.env.EXPO_PUBLIC_RC_IOS_KEY ?? '',

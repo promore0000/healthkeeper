@@ -3,12 +3,14 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createShared } from './shared.js';
 import { createApp } from './app.js';
-const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, PLUS_LIMIT = '30', RC_SECRET_KEY, FOOD_API_KEY, FOOD_API_URL, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3' } = process.env;
+const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, GEMINI_PAID_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', PLUS_LIMIT = '30', RC_SECRET_KEY, FOOD_API_KEY, FOOD_API_URL, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3' } = process.env;
 const provider = GEMINI_API_KEY ? 'gemini' : ANTHROPIC_API_KEY ? 'claude' : AI_PROVIDER; const aiReady = !!(GEMINI_API_KEY || ANTHROPIC_API_KEY);
 if (!aiReady) console.warn('AI 키가 없어 AI 기능이 꺼져 있습니다.');
-const ai = GEMINI_API_KEY ? gemini({ key: GEMINI_API_KEY, models: GEMINI_MODELS.split(',').map(x => x.trim()).filter(Boolean) }) : claude({ key: ANTHROPIC_API_KEY || 'missing', model: MODEL });
+let shared = null;
+const track = paid => u => shared?.addUsage({ ...u, paid }).catch(e => console.error('usage', e.message));
+const ai = GEMINI_API_KEY ? gemini({ onUsage: track(false), key: GEMINI_API_KEY, models: GEMINI_MODELS.split(',').map(x => x.trim()).filter(Boolean) }) : claude({ key: ANTHROPIC_API_KEY || 'missing', model: MODEL });
 // 결제를 연결한 별도 Google 프로젝트의 키. 이 키로 보낸 내용은 Google의 제품 개선에 쓰이지 않는다
-const aiPlus = GEMINI_PAID_KEY ? gemini({ key: GEMINI_PAID_KEY, models: GEMINI_MODELS.split(',').map(x => x.trim()).filter(Boolean) }) : null;
+const aiPlus = GEMINI_PAID_KEY ? gemini({ onUsage: track(true), key: GEMINI_PAID_KEY, models: GEMINI_PAID_MODELS.split(',').map(x => x.trim()).filter(Boolean) }) : null;
 if (RC_SECRET_KEY && !aiPlus) console.warn('GEMINI_PAID_KEY가 없어 Plus도 무료 AI를 씁니다.');
 const cache = new Map();
 const isPlus = async id => {
@@ -25,7 +27,6 @@ const foods = async q => {
   const j = await (await fetch(u, { signal: AbortSignal.timeout(8000) })).json(); const n = v => Number(String(v ?? '').replace(/,/g, '')) || 0;
   return (j.body?.items ?? []).map(i => ({ id: 'p' + i.FOOD_CD, name: i.FOOD_NM_KR, brand: i.MAKER_NM || undefined, serving: i.SERVING_SIZE || '100g', kcal: n(i.AMT_NUM1), protein: n(i.AMT_NUM3), fat: n(i.AMT_NUM4), carb: n(i.AMT_NUM6), sugar: n(i.AMT_NUM7), sodium: n(i.AMT_NUM13), source: 'public' })).filter(f => f.name && f.kcal);
 };
-let shared = null;
 if (DATABASE_URL) {
   const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, connectionTimeoutMillis: 10000 }); pool.on('error', e => console.error('db', e.message));
   // 무료 저장소는 쉬고 있다가 깨어나느라 첫 연결이 늦을 수 있어 다시 시도한다

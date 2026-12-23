@@ -19,7 +19,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   app.set('trust proxy', 1); app.disable('x-powered-by');
   app.use((req, res, next) => { res.set({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,x-user-id', 'x-content-type-options': 'nosniff' }); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
   app.use(express.json({ limit: '4mb' }));
-  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, shared: !!shared, plus: !!aiPlus }));
+  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, shared: !!shared, plus: !!aiPlus, limits: { free: L.free, plus: L.plus } }));
   for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, provider, !!aiPlus)));
 
   if (webDir) app.use(express.static(webDir, { setHeaders: (res, p) => res.set('cache-control', p.endsWith('index.html') ? 'no-cache' : 'public, max-age=86400') }));
@@ -108,7 +108,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   };
   const adminFile = f => (_q, res) => res.set({ 'cache-control': 'no-cache', 'x-robots-tag': 'noindex', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" }).sendFile(fileURLToPath(new URL('../admin/' + f, import.meta.url)));
   app.get('/admin', adminFile('index.html')); app.get('/admin/app.js', adminFile('app.js'));
-  app.get('/admin/api/summary', admin, safe(async (_q, res) => { roll(); res.json({ ...await shared.adminSummary(), ai: { used: total, limit: L.total, on: aiReady } }); }));
+  app.get('/admin/api/summary', admin, safe(async (_q, res) => { roll(); res.json({ ...await shared.adminSummary(), ai: { used: total, limit: L.total, on: aiReady, users: [...used.keys()].filter(k => UUID.test(k)).length, days: await shared.usage() } }); }));
   app.get('/admin/api/items', admin, safe(async (req, res) => { const v = req.query.view; if (!['reported', 'hidden', 'all'].includes(v)) return res.sendStatus(400); res.json({ items: await shared.adminList(v, clip(req.query.q, 30)) }); }));
   app.get('/admin/api/items/:id/photo', admin, safe(async (req, res) => { const p = UUID.test(req.params.id) ? await shared.adminPhoto(req.params.id) : null; p ? res.type('jpeg').send(p) : res.sendStatus(404); }));
   app.post('/admin/api/items/:id/:action', admin, safe(async (req, res) => { if (!UUID.test(req.params.id) || !['delete', 'restore', 'hide'].includes(req.params.action)) return res.sendStatus(404); await shared.moderate(req.params.id, req.params.action); res.json({ ok: true }); }));

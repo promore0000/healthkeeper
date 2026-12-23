@@ -27,3 +27,8 @@ export const api = {
   report: (context: string) => call<Omit<AiReport, 'week'>>('/v1/report', { context }),
   foods: async (q: string): Promise<Food[]> => (config.demo || !config.api ? [] : (await call<{ foods: Food[] }>('/v1/foods?q=' + encodeURIComponent(q))).foods),
 };
+/** 하루 횟수는 서버 설정을 따른다. 실패하면 앱에 든 값을 쓴다 */
+export async function loadLimits() {
+  if (config.demo || !config.api) return;
+  try { const l = (await (await fetch(config.api + '/health')).json()).limits; if (l?.free > 0) config.free = l.free; if (l?.plus > 0) config.plusLimit = l.plus; } catch { /* 오프라인 */ }
+}
