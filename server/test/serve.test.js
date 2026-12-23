@@ -20,3 +20,7 @@ test('저장소가 없거나 늦어도 서버는 먼저 열린다', async () => 
   const port = 38000 + Math.floor(Math.random() * 2000), p = spawn(process.execPath, [fileURLToPath(new URL('../src/index.js', import.meta.url))], { env: { ...process.env, PORT: String(port), DATABASE_URL: 'postgres://x@127.0.0.1:1/x', ADMIN_KEY: 'k'.repeat(16) }, stdio: 'ignore' });
   try { let r; const t = Date.now(); while (Date.now() - t < 10000) { r = await fetch(`http://127.0.0.1:${port}/health`).catch(() => null); if (r) break; await new Promise(x => setTimeout(x, 100)); } assert.equal(r?.status, 200); assert.equal((await r.json()).shared, false); assert.equal((await fetch(`http://127.0.0.1:${port}/privacy`)).status, 200); } finally { p.kill(); }
 });
+test('검색 로봇이 읽을 파일과 소개 페이지가 있다', async () => {
+  const { readFileSync } = await import('node:fs'); const pub = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
+  assert.match(pub('robots.txt'), /Disallow: \/admin/); assert.match(pub('sitemap.xml'), /<loc>https:\/\/[^<]+\/about\/<\/loc>/); assert.match(pub('index.html'), /<h1>헬스키퍼<\/h1>/); assert.match(pub('about/index.html'), /rel="canonical"/); assert.doesNotMatch(pub('index.html'), /noindex/);
+});
