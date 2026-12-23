@@ -1,0 +1,51 @@
+# Google Play에 올리는 파일(AAB)을 만든다. 저장소 비밀값 ANDROID_UPLOAD_KEY가 있으면 서명까지 한다.
+# ANDROID_UPLOAD_KEY = "비밀번호:base64로 바꾼 PKCS12 키 파일" (별칭 upload)
+name: 스토어용 Android 앱
+on:
+  workflow_dispatch:
+    inputs:
+      free: { description: '무료 AI 하루 횟수 (비공개 테스트 10, 정식 출시 3)', default: '10' }
+permissions:
+  contents: read
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_API_URL: https://healthkeeper-bknw.onrender.com
+      EXPO_PUBLIC_AI: gemini
+      EXPO_PUBLIC_FREE_LIMIT: ${{ inputs.free }}
+      EXPO_PUBLIC_PLUS_AI: ${{ vars.EXPO_PUBLIC_PLUS_AI }}
+      EXPO_PUBLIC_RC_ANDROID_KEY: ${{ vars.EXPO_PUBLIC_RC_ANDROID_KEY }}
+      CI: '1'
+      SIGNED: ${{ secrets.ANDROID_UPLOAD_KEY != '' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx tsc --noEmit && npx vitest run --dir tests
+      # 올릴 때마다 번호가 커져야 한다
+      - run: node -e "const f=require('fs'),a=JSON.parse(f.readFileSync('app.json'));a.expo.android.versionCode=100+Number(process.env.GITHUB_RUN_NUMBER);f.writeFileSync('app.json',JSON.stringify(a,null,2))"
+      - run: npx expo prebuild -p android --no-install
+      - name: 만들기
+        env:
+          KEY: ${{ secrets.ANDROID_UPLOAD_KEY }}
+        run: |
+          ARGS=(bundleRelease --no-daemon --console=plain)
+          if [ -n "$KEY" ]; then
+            PASS="${KEY%%:*}"; echo "::add-mask::$PASS"; umask 077; printf '%s' "${KEY#*:}" | base64 -d > "$RUNNER_TEMP/upload.p12"
+            ARGS+=("-Pandroid.injected.signing.store.file=$RUNNER_TEMP/upload.p12" "-Pandroid.injected.signing.store.type=PKCS12" "-Pandroid.injected.signing.store.password=$PASS" "-Pandroid.injected.signing.key.alias=upload" "-Pandroid.injected.signing.key.password=$PASS")
+          fi
+          (cd android && ./gradlew "${ARGS[@]}"); rm -f "$RUNNER_TEMP/upload.p12"
+          cp android/app/build/outputs/bundle/release/app-release.aab healthkeeper.aab; ls -l healthkeeper.aab
+      - name: 권한과 버전 확인
+        run: |
+          curl -fsSL -o bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar bt.jar dump manifest --bundle=healthkeeper.aab | grep -oE 'versionCode="[^"]+"|versionName="[^"]+"|targetSdkVersion="[^"]+"|package="[^"]+"|uses-permission[^>]*name="[^"]+"|debuggable="[^"]+"' | sort -u
+          keytool -printcert -jarfile healthkeeper.aab | grep -E 'Owner|Valid' || true
+      - if: env.SIGNED == '1'
+        uses: actions/upload-artifact@v4
+        with: { name: healthkeeper-store, path: healthkeeper.aab, retention-days: 30, compression-level: 0 }
