@@ -56,7 +56,8 @@ sleep 8; dump "함께"; adb exec-out screencap -p > smoke/4.png; alive "함께";
 # 위젯이 쓰는 주소로 화면이 열리는지 함께 본다
 open() { adb shell am start -W -a android.intent.action.VIEW -d "healthkeeper://$1" $P >/dev/null; sleep 6; dump "$1"; adb exec-out screencap -p > "smoke/link-$1.png"; alive "$1"; has "$2" || { echo "$1 화면이 열리지 않아요"; exit 1; }; }
 open room "꾸미기|옷장|상점"; open food "검색|찾기|이름"; open workout "어떤 운동을"
-adb shell dumpsys appwidget | grep -q "$P/.widget.Quick" && adb shell dumpsys appwidget | grep -q "$P/.widget.Eat" || { echo "홈 화면 위젯이 등록되지 않았어요"; exit 1; }
+# 이름은 com.healthkeeper.diet/com.healthkeeper.diet.widget.Quick처럼 길게 나온다
+adb shell dumpsys appwidget > smoke/widgets.txt; for w in Eat Quick; do grep -qE "$P/($P)?\.widget\.$w" smoke/widgets.txt || { echo "홈 화면 위젯 $w가 등록되지 않았어요"; grep -n "healthkeeper" smoke/widgets.txt | head; exit 1; }; done
 adb logcat -d > smoke/logcat.txt; grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|error)" smoke/logcat.txt | tail -20 | cut -c1-400
 grep -q "FATAL EXCEPTION" smoke/logcat.txt && { echo "앱이 꺼진 기록이 있어요"; exit 1; }
 echo "함께, 마이룸, 기록 화면과 위젯이 모두 열려요"

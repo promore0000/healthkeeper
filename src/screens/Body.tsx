@@ -74,7 +74,7 @@ export function Fasting() {
       <View style={{ alignItems: 'center' }}>
         <Gauge v={fast ? progress(fast, now) : 0} size={size} fill={N.mark} track={N.deep} thick={0.1} label={fast ? `목표의 ${Math.round(progress(fast, now) * 100)}퍼센트` : undefined}><Art name={done ? 'cheer' : 'sleep'} size={size * 0.54} bob style={{ marginBottom: -size * 0.04 }} /></Gauge>
         <T v="strong" style={{ marginTop: 20 }}>{fast ? (done ? '목표를 채웠어요' : '남은 시간') : '목표 시간'}</T>
-        <D size={small ? 58 : 74} accessibilityRole={fast ? 'timer' : undefined} numberOfLines={1}>{fast ? hms(done ? now - fast.start : endsAt(fast) - now) : `${hours}시간`}</D>
+        <D size={small ? 58 : 74} accessibilityRole={fast ? 'timer' : undefined} numberOfLines={1}>{fast ? (done ? `${Math.round((endsAt(fast) - fast.start) / 36e5)}시간` : hms(endsAt(fast) - now)) : `${hours}시간`}</D>
         {fast && <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', marginTop: 8 }}><T v="strong" c={N.sub}>{`${day(fast.start)} 시작`}</T><T v="strong" c={N.sub}>{`${day(endsAt(fast))} 끝`}</T></View>}
       </View>
       <Btn title={fast ? (done ? '단식 마치기' : '지금 끝내기') : '단식 시작하기'} onPress={async () => { if (!fast) { st.startFast({ start: Date.now(), hours }); askNotify(); return; } if (done || await confirm({ title: '단식을 끝낼까요?', body: '배가 많이 고프거나 어지럽다면 언제든 끝내도 괜찮아요.', ok: '끝내기' })) st.endFast(); }} />

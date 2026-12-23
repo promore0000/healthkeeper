@@ -7,7 +7,7 @@ import { trouble, useStore, weightOn } from './src/store'; import type { Stack a
 import { initPurchases } from './src/services/purchases'; import { syncNotifications } from './src/services/notify'; import { syncHealth } from './src/services/healthSync';
 import { Onboarding } from './src/screens/Onboarding'; import { Today } from './src/screens/Today'; import { AddFood, MealScreen, MyFood } from './src/screens/Food'; import { Amount } from './src/screens/Amount'; import { Shared, ShareMeal } from './src/screens/Share'; import { Ai } from './src/screens/Ai'; import { Fasting, Weight, WorkoutScreen } from './src/screens/Body'; import { Diary, DiaryEdit } from './src/screens/Diary'; import { Coach } from './src/screens/Coach'; import { Report, Stats } from './src/screens/Stats'; import { Me, Plus, ProfileEdit, Reminders, Supplements } from './src/screens/Me';
 import { Scan } from './src/screens/Scan'; import { Label } from './src/screens/Label'; import { Suggest } from './src/screens/Suggest'; import { JoinRoom, Room, Together } from './src/screens/Together'; import { Badges } from './src/screens/Badges'; import { Lift } from './src/screens/Lift'; import { Community, Post, WritePost } from './src/screens/Community'; import { MyRoom } from './src/screens/MyRoom'; import { Shop } from './src/screens/Shop';
-import { checkGrowth, growthChanged, newsLine } from './src/lib/growth'; import { syncRooms } from './src/services/rooms'; import { wakeServer } from './src/services/foods'; import { updateWidget } from './src/widget'; import { linking } from './src/widget/links'; import { LoadFailed } from './src/ui/LoadFailed';
+import { checkGrowth, growthChanged, missionsNow, newsLine } from './src/lib/growth'; import { syncRooms } from './src/services/rooms'; import { wakeServer } from './src/services/foods'; import { updateWidget } from './src/widget'; import { linking } from './src/widget/links'; import { LoadFailed } from './src/ui/LoadFailed';
 import { loadLimits } from './src/services/api'; import { Host, toast } from './src/ui/kit'; import { TabIcon } from './src/ui/Icon'; import { C, FONT } from './src/ui/theme';
 const Tab = createBottomTabNavigator(); const Stack = createNativeStackNavigator<P>();
 const TABS: [string, 'today' | 'coach' | 'stats' | 'together' | 'me', React.ComponentType][] = [['오늘', 'today', Today], ['통계', 'stats', Stats], ['코치', 'coach', Coach], ['함께', 'together', Community], ['내 정보', 'me', Me]];
@@ -28,7 +28,7 @@ function grow() {
   clearTimeout(growing); growing = setTimeout(() => {
     const s = useStore.getState(); if (!s.profile) return; const r = checkGrowth(s); if (!r) return;
     s.set(r.patch); // 한 끼마다 뜨면 다른 알림을 덮는다. 배지와 미션처럼 드문 일만 알린다
-    if (s.rewardsOn && r.news.some(n => n.type !== 'coin')) { const t = newsLine(r.news); if (t) toast(t); }
+    if (s.rewardsOn && r.news.some(n => n.type !== 'coin')) { const t = newsLine(r.news); const m = r.news.find(n => n.type === 'mission'); const late = !!m && m.type === 'mission' && missionsNow(useStore.getState()).some(x => x.id === m.id && x.waiting); if (t) toast(late ? `${t}. 코인은 내일 들어와요` : t, true); }
   }, 400);
 }
 export default function App() {

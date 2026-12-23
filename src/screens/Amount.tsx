@@ -3,7 +3,7 @@ import { Dimensions, Platform, Pressable, TextInput, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { fromQty, measure, okQty, toQty, units, type Unit } from '../lib/amount'; import { parseNum } from '../lib/nutrition'; import type { Eaten, Food } from '../lib/types';
 import { uid, useStore } from '../store'; import { useNav, type Stack } from '../nav'; import { FoodHero, MacroLine, Star } from './Food'; import { lastEaten, usualQty } from '../lib/quick';
-import { Btn, Chip, Chips, Field, IconBtn, s as S, Screen, Seg, T, toast, Toggle } from '../ui/kit'; import { Icon } from '../ui/Icon'; import { C, DISPLAY } from '../ui/theme';
+import { Btn, Chip, Chips, Field, IconBtn, s as S, Screen, Seg, T, toast, Toggle } from '../ui/kit'; import { FlagAi } from '../ui/Flag'; import { Icon } from '../ui/Icon'; import { C, DISPLAY } from '../ui/theme';
 const KEYS = [['kcal', '열량', 'kcal'], ['carb', '탄수화물', 'g'], ['protein', '단백질', 'g'], ['fat', '지방', 'g'], ['sugar', '당류', 'g'], ['sodium', '나트륨', 'mg']] as const;
 const STEP: Record<Unit, number> = { g: 10, qty: 0.5, kcal: 10 };
 const PART: [number, string][] = [[1 / 2, '1/2'], [1 / 3, '1/3'], [1 / 4, '1/4'], [2 / 3, '2/3']];
@@ -46,6 +46,7 @@ export function Amount() {
       {low && line}
       <View style={{ gap: 14, borderTopWidth: 1, borderTopColor: C.line, marginTop: 4 }}><Pressable accessibilityRole="button" aria-expanded={edit} onPress={() => setEdit(!edit)} style={[S.between, { minHeight: 72, gap: 10 }]}><View style={{ flex: 1 }}><T v="strong">영양 정보 직접 고치기</T><T v="sub">포장지에 적힌 값과 다를 때 쓰세요</T></View><View style={{ transform: [{ rotate: edit ? '-90deg' : '90deg' }] }}><Icon name="next" size={20} color={C.sub} width={2.2} /></View></Pressable>
         {edit && <><Field label="회사나 가게 이름" value={f.brand ?? ''} maxLength={30} onChangeText={brand => setF({ ...f, brand })} /><Field label="1회 분량" value={f.serving} maxLength={30} onChangeText={serving => { const nf = { ...f, serving }; setF(nf); if (u === 'g') { setU('qty'); setV(String(Math.round(q * 100) / 100 || 1)); } }} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{KEYS.map(([k, l, un]) => <Field key={k} style={{ flexBasis: '46%', flexGrow: 1 }} label={l} unit={un} keyboardType="decimal-pad" value={draft[k] ?? String(Math.round(f[k] * 10) / 10)} onChangeText={t => setNut(k, t)} />)}</View><View style={[S.between, { minHeight: 48 }]}><T v="strong">내 음식에도 저장</T><Toggle label="내 음식에도 저장" on={keep} onPress={() => setKeep(!keep)} /></View></>}</View>
+      {['basic', 'public'].includes(food.source) && !f.credit?.includes('Open') && <FlagAi kind="food" text={`음식 값: ${food.name} / ${food.brand ?? '-'} / ${food.serving} / ${food.kcal}kcal, 탄 ${food.carb} 단 ${food.protein} 지 ${food.fat}`} />}
     </Screen>
   );
 }

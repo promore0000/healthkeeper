@@ -81,7 +81,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   const safe = f => async (req, res) => { try { await f(req, res); } catch (e) { console.error('shared', e?.message); if (!res.headersSent) res.status(500).json({ error: '잠시 후 다시 시도해 주세요.' }); } };
   const roll = () => { if (day !== today()) { day = today(); used = new Map(); total = 0; plusTotal = 0; } };
   app.post('/v1/ai-report', who, safe(async (req, res) => {
-    const b = req.body ?? {}, text = clip(b.text, 2000), reason = clip(b.reason, 60); if (!['coach', 'meal', 'report'].includes(b.kind) || !text || !reason) return res.status(400).json({ error: '잘못된 요청이에요.' });
+    const b = req.body ?? {}, text = clip(b.text, 2000), reason = clip(b.reason, 60); if (!['coach', 'meal', 'report', 'food'].includes(b.kind) || !text || !reason) return res.status(400).json({ error: '잘못된 요청이에요.' });
     roll(); if (!bump('flag:' + req.user, 20) || !bump('fip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16), 60)) return res.status(429).json({ error: '오늘은 더 신고할 수 없어요.' });
     await shared.flagAi({ kind: b.kind, reason, text }); res.json({ ok: true });
   }));
@@ -129,7 +129,9 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
 
   /** 하루에 max번까지만 허락한다. 사람과 접속 주소를 함께 센다 */
   const limit = (name, max) => (req, res, next) => { roll(); const ip = createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); const id = UUID.test(req.get('x-user-id') ?? '') ? req.get('x-user-id') : ip; bump(`${name}ip:${ip}`, max * 5) && bump(`${name}:${id}`, max) ? next() : res.status(429).json({ error: '오늘은 더 할 수 없어요. 내일 다시 해주세요.' }); };
-  const deps = { who, safe, admin, clip, limit, ai, aiReady, guard, run, bank }; mountBarcode(app, { ...deps, store: barcode }); mountRooms(app, { ...deps, store: rooms }); mountSuggest(app, { ...deps, store: suggest }); mountCommunity(app, { ...deps, store: community });
+  /** 커뮤니티 확인도 하루 전체 한도에 넣고, 무료 AI를 쓸 수 없는 지역은 거른다 */
+  const mayAi = req => { roll(); if ((provider === 'gemini' && NO_FREE.has(req.get('cf-ipcountry') ?? '')) || total >= L.total) return false; total++; return true; };
+  const deps = { who, safe, admin, clip, limit, ai, aiReady, mayAi, guard, run, bank }; mountBarcode(app, { ...deps, store: barcode }); mountRooms(app, { ...deps, store: rooms }); mountSuggest(app, { ...deps, store: suggest }); mountCommunity(app, { ...deps, store: community });
 
   const seen = new Map(); const kindOk = k => KINDS.includes(k);
   app.get('/admin/api/foods', admin, safe(async (_q, res) => { bank ? res.json({ sets: await bank.status() }) : res.status(503).json({ error: '음식 저장소가 연결되지 않았어요.' }); }));

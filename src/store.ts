@@ -20,7 +20,7 @@ interface Data {
   reminders: Reminder[]; chat: ChatMsg[]; reports: AiReport[]; aiConsent: boolean; healthOn: boolean; plus: boolean; shareOk: boolean; freeAiConsent: boolean; plusAiConsent: boolean | null; blocked: string[];
   /** 즐겨찾는 음식 */ favs: Food[]; rooms: RoomRef[]; routines: Routine[]; /** 배지 이름 → 받은 날 */ badges: Record<string, string>; /** 연속 기록을 지켜 준 날(하루 쉼) */ rests: string[]; /** 끝낸 주간 미션 */ missions: Record<string, string>;
   /** 커뮤니티와 배틀에서 쓰는 별명 */ nick: string; communityOk: boolean; coins: Coin[]; owned: string[]; room: MyRoomState;
-  /** 코인·미션·축하 표시를 볼지 */ rewardsOn: boolean; /** 추천에서 뺄 음식 */ avoid: string[];
+  /** 코인·미션·축하 표시를 볼지 */ rewardsOn: boolean; /** 추천에서 뺄 음식 */ avoid: string[]; /** 건강 앱에서 가져왔다가 지운 운동 번호와 몸무게 날짜. 다시 가져오지 않는다 */ gone: string[];
 }
 const fresh = (): Data => ({
   userId: uid(), profile: null, date: ymd(), meals: {}, workouts: [], weights: {}, water: {}, steps: {},
@@ -29,13 +29,14 @@ const fresh = (): Data => ({
   reminders: [
     { id: 'weight', label: '몸무게 재기', hour: 7, minute: 30, on: false }, { id: 'water', label: '물 마시기', hour: 14, minute: 0, on: false }, { id: 'move', label: '운동하기', hour: 19, minute: 0, on: false },
   ],
-  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true, avoid: [],
+  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true, avoid: [], gone: [],
 });
 interface Actions {
   set: (p: Partial<Data>) => void;
   meal: (date: string, slot: Slot, f: (m: Meal) => Meal) => void;
   addFoods: (date: string, slot: Slot, foods: Food[], qty?: number) => void;
   setWeight: (date: string, kg: number | null) => void;
+  dropWorkout: (id: string) => void;
   addWater: (date: string, ml: number) => void;
   toggleTaken: (date: string, id: string) => void;
   setDiary: (date: string, d: Diary | null) => void;
@@ -67,7 +68,8 @@ export const useStore = create<Store>()(persist((set, get) => ({
     get().meal(date, slot, m => ({ ...m, time: m.time ?? (date === ymd() ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` : undefined), foods: [...m.foods, ...foods.map(f => ({ ...f, key: uid(), qty: (f as Eaten).qty ?? qty }))] }));
     set(s => ({ recent: [...foods.map(f => { const { key: _k, qty: _q, ...r } = f as Eaten; return r as Food; }), ...s.recent].filter((f, i, a) => a.findIndex(x => x.name === f.name && x.brand === f.brand) === i).slice(0, 20) }));
   },
-  setWeight: (date, kg) => set(s => { const w = { ...s.weights }; if (kg) w[date] = kg; else delete w[date]; return { weights: w }; }),
+  setWeight: (date, kg) => set(s => { const w = { ...s.weights }; const k = 'w:' + date, gone = s.gone.filter(x => x !== k); if (kg) w[date] = kg; else { delete w[date]; if (s.healthOn) gone.push(k); } return { weights: w, gone: gone.slice(-500) }; }),
+  dropWorkout: id => set(s => ({ workouts: s.workouts.filter(w => w.id !== id), gone: /^h[ck]-/.test(id) ? [...s.gone, id].slice(-500) : s.gone })),
   addWater: (date, ml) => set(s => ({ water: { ...s.water, [date]: Math.min(6000, Math.max(0, (s.water[date] ?? 0) + ml)) } })),
   toggleTaken: (date, id) => set(s => { const t = s.taken[date] ?? []; return { taken: { ...s.taken, [date]: t.includes(id) ? t.filter(x => x !== id) : [...t, id] } }; }),
   setDiary: (date, d) => set(s => { const n = { ...s.diary }; if (d && Object.values(d).some(Boolean)) n[date] = d; else delete n[date]; return { diary: n }; }),
@@ -82,7 +84,7 @@ export const useStore = create<Store>()(persist((set, get) => ({
   // v1 미리보기에 저장된 고정 답변과 그 질문을 지운다
   migrate: (old, v) => { const d = old as Data; if (v < 2) { if (d.chat?.some(m => m.demo)) d.chat = []; d.reports = (d.reports ?? []).filter(r => !r.demo); } return d as Store; },
   storage: disk,
-  partialize: ({ date: _d, set: _s, meal: _m, addFoods: _a, setWeight: _w, addWater: _wa, toggleTaken: _t, setDiary: _di, startFast: _sf, endFast: _e, earn: _ea, spend: _sp, reset: _r, ...d }) => d as Store,
+  partialize: ({ date: _d, set: _s, meal: _m, addFoods: _a, setWeight: _w, dropWorkout: _dw, addWater: _wa, toggleTaken: _t, setDiary: _di, startFast: _sf, endFast: _e, earn: _ea, spend: _sp, reset: _r, ...d }) => d as Store,
 }));
 
 /** 내보낸 파일에서 되살릴 수 있는 값만 고른다. 우리 파일이 아니면 null */

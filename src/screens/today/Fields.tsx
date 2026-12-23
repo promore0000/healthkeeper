@@ -1,22 +1,32 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { addDays, hm, hms, parse, range, ymd } from '../../lib/date'; import { canFast, loseBlock } from '../../lib/nutrition'; import { endsAt, progress } from '../../lib/fasting';
-import { dayStat, useStore, waterGoalOn, weightOn } from '../../store'; import { useNav } from '../../nav'; import { useNow } from '../useNow';
-import { Block, Btn, Chip, confirm, Count, D, T, tap } from '../../ui/kit'; import { Art, Gauge } from '../../ui/fx'; import { Icon } from '../../ui/Icon'; import { Keepy } from '../../ui/Keepy'; import { C, TONE } from '../../ui/theme';
+import { dayStat, useStore, waterGoalOn, weightOn } from '../../store'; import { useNav } from '../../nav'; import type { Workout } from '../../lib/types'; import { useNow } from '../useNow';
+import { Block, Btn, Chip, confirm, Count, D, Field, Sheet, Stepper, T, tap, toast } from '../../ui/kit'; import { Art, Gauge } from '../../ui/fx'; import { Icon } from '../../ui/Icon'; import { Keepy } from '../../ui/Keepy'; import { C, TONE } from '../../ui/theme';
 import { Line, Round, Water, won } from './parts';
 export interface FieldProps { date: string; today: boolean; wide: number; win: number }
 /** 운동을 많이 적은 날에도 다음 칸이 멀어지지 않게 먼저 보여주는 줄 수 */
 const FEW = 3;
+/** 시간을 고치면 열량도 같은 비율로 바꾼다. 열량만 따로 고칠 수도 있다 */
+function WorkoutEdit({ w, onDone }: { w: Workout; onDone: () => void }) {
+  const [min, setMin] = useState(String(w.minutes)); const [kcal, setKcal] = useState(String(w.kcal)); const n = Math.round(Number(min) || 0), k = Math.round(Number(kcal) || 0); const ok = n >= 0 && n <= 600 && k >= 0 && k <= 9999 && (n > 0 || !!w.sets);
+  const time = (t: string) => { setMin(t); const v = Number(t); if (w.minutes > 0 && v >= 0) setKcal(String(Math.round(w.kcal * v / w.minutes))); };
+  return <><Stepper label="운동 시간" value={`${n}분`} onDown={() => time(String(Math.max(5, n - 5)))} onUp={() => time(String(Math.min(600, n + 5)))} />
+    <View style={{ flexDirection: 'row', gap: 10 }}><Field style={{ flex: 1 }} label="시간" unit="분" keyboardType="number-pad" maxLength={3} value={min} onChangeText={time} /><Field style={{ flex: 1 }} label="소모 열량" unit="kcal" keyboardType="number-pad" maxLength={4} value={kcal} onChangeText={setKcal} /></View>
+    {!!w.sets?.length && <T v="sub">무게와 횟수는 그대로 두고 시간과 열량만 바꿔요.</T>}
+    <View style={{ flexDirection: 'row', gap: 8 }}><Btn title="지우기" kind="soft" style={{ flex: 1 }} onPress={async () => { onDone(); if (await confirm({ title: '이 운동을 지울까요?', body: w.name, ok: '지우기', danger: true })) useStore.getState().dropWorkout(w.id); }} /><Btn title="저장" off={!ok} style={{ flex: 1.5 }} onPress={() => { useStore.setState(s => ({ workouts: s.workouts.map(x => (x.id === w.id ? { ...x, minutes: n, kcal: k } : x)) })); onDone(); toast('운동을 고쳤어요'); }} /></View></>;
+}
 export function Burn({ date, today, wide }: FieldProps) {
-  const [all, setAll] = useState(false);   const nav = useNav(); const st = useStore(); const works = st.workouts.filter(w => w.date === date); const kcal = dayStat(st, date).burned; const steps = st.steps[date]; const art = Math.min(230, wide * 0.5);
+  const [all, setAll] = useState(false); const [edit, setEdit] = useState<Workout | null>(null); const [open, setOpen] = useState(false); const nav = useNav(); const st = useStore(); const works = st.workouts.filter(w => w.date === date); const kcal = dayStat(st, date).burned; const steps = st.steps[date]; const art = Math.min(230, wide * 0.5);
   return <Block round tone="burn" style={{ paddingTop: 34, paddingBottom: 62, gap: 0 }}>
     <View style={{ minHeight: art * 0.86, justifyContent: 'center' }}><View style={{ position: 'absolute', right: -14, top: -18 }}><Art name={works.length ? 'run' : 'walk'} size={art} bob /></View>
       <T v="strong">{today ? '오늘 태운 열량' : '이날 태운 열량'}</T><Count to={kcal} size={wide < 360 ? 54 : 68} from={0} c={TONE.burn.mark} style={{ maxWidth: wide - 40 - art * 0.62 }} /><D size={21} style={{ marginTop: -6 }}>kcal</D></View>
     <View style={{ marginTop: 14 }}>
-      {(all || works.length <= FEW + 1 ? works : works.slice(0, FEW)).map(x => <Line key={x.id} title={x.name} sub={x.memo || (x.minutes ? `${x.minutes}분` : undefined)} right={x.kcal ? `${won(x.kcal)}kcal` : undefined} label={`${x.name}, 눌러서 지우기`} onPress={async () => { if (await confirm({ title: '이 운동을 지울까요?', body: x.name, ok: '지우기', danger: true })) st.set({ workouts: useStore.getState().workouts.filter(y => y.id !== x.id) }); }} />)}
+      {(all || works.length <= FEW + 1 ? works : works.slice(0, FEW)).map(x => <Line key={x.id} title={x.name} sub={x.memo || (x.minutes ? `${x.minutes}분` : undefined)} right={x.kcal ? `${won(x.kcal)}kcal` : undefined} label={`${x.name}, 눌러서 고치기`} onPress={() => { setEdit(x); setOpen(true); }} />)}
       {!all && works.length > FEW + 1 && <Line title={`${works.length - FEW}개 더 보기`} right={<Icon name="plus" size={20} color={TONE.burn.sub} width={2.4} />} label={`운동 ${works.length - FEW}개 더 보기`} onPress={() => setAll(true)} />}
       <Line last title={steps ? `${won(steps)}걸음` : works.length ? '걸음 수' : today ? '오늘은 어떤 운동을 했나요?' : '이날은 어떤 운동을 했나요?'} sub={steps ? '건강 앱에서 가져왔어요' : works.length ? '건강 앱을 연결하면 보여드려요' : '시간만 적어도 소모량을 계산해요'} right={steps ? <Art name="o_shoe" size={44} /> : undefined} /></View>
     <Btn title="운동 기록하기" icon="plus" kind="tone" style={{ marginTop: 14 }} onPress={() => nav.navigate('Workout', { date })} />
+    <Sheet open={open} onClose={() => setOpen(false)} title={edit?.name}>{edit && <WorkoutEdit key={edit.id} w={edit} onDone={() => setOpen(false)} />}</Sheet>
   </Block>;
 }
 export function Drink({ date, today, wide, win }: FieldProps) {

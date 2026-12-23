@@ -141,18 +141,19 @@ export function Wheel({ items, value, onChange, label, unit, width = 120, rows =
 export const Empty = ({ text, art }: { text: string; art?: ArtName }) => <View style={{ paddingVertical: 18, alignItems: art ? 'center' : undefined, gap: 8 }}>{art && <Art name={art} size={140} />}<T v="sub" style={art ? { textAlign: 'center' } : null}>{text}</T></View>;
 
 interface Ask { title: string; body?: string; ok?: string; danger?: boolean; only?: boolean; done: (y: boolean) => void }
-const useHost = create<{ ask: Ask | null; toast: string }>(() => ({ ask: null, toast: '' }));
+const useHost = create<{ ask: Ask | null; toast: string; high: boolean }>(() => ({ ask: null, toast: '', high: false }));
 export const confirm = (a: Omit<Ask, 'done'>) => new Promise<boolean>(done => useHost.setState({ ask: { ...a, done } }));
 export const alert = (title: string, body?: string) => confirm({ title, body, only: true });
-export const toast = (t: string) => useHost.setState({ toast: t });
+/** high: 아래쪽의 되돌리기 줄을 가리지 않게 위에 띄운다 */
+export const toast = (t: string, high = false) => useHost.setState({ toast: t, high });
 export function Host() {
-  const { ask, toast: t } = useHost(); const i = useSafeAreaInsets(); const [show, setShow] = useState('');
+  const { ask, toast: t, high } = useHost(); const i = useSafeAreaInsets(); const [show, setShow] = useState('');
   useEffect(() => { if (!t) return; setShow(t); useHost.setState({ toast: '' }); }, [t]);
   useEffect(() => { if (!show) return; const x = setTimeout(() => setShow(''), 2200); return () => clearTimeout(x); }, [show]);
   const end = (y: boolean) => { useHost.setState({ ask: null }); ask?.done(y); };
   return <>
     <Modal visible={!!ask} transparent animationType="fade" onRequestClose={() => end(false)}><View style={s.dim}><View accessibilityViewIsModal style={s.dialog}><T v="h2">{ask?.title}</T>{!!ask?.body && <ScrollView style={{ maxHeight: 340, flexGrow: 0 }}><T v="body" c={C.sub}>{ask.body}</T></ScrollView>}<View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>{!ask?.only && <Btn title="취소" kind="soft" onPress={() => end(false)} style={{ flex: 1, paddingHorizontal: 10 }} />}<Btn title={ask?.ok ?? '확인'} kind={ask?.danger ? 'fire' : 'main'} onPress={() => end(true)} style={{ flex: ask?.only ? 1 : 1.5, paddingHorizontal: 10 }} /></View></View></View></Modal>
-    {!!show && <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.toast, { bottom: i.bottom + 92 }]}><T v="strong" c={C.white} style={{ fontSize: 15 }}>{show}</T></View>}
+    {!!show && <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.toast, high ? { top: i.top + 62 } : { bottom: i.bottom + 92 }]}><T v="strong" c={C.white} style={{ fontSize: 15 }}>{show}</T></View>}
   </>;
 }
 export const s = StyleSheet.create({
