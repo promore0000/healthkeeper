@@ -8,6 +8,8 @@ const size = v => { const m = String(v ?? '').replace(/,/g, '').match(/(\d+(?:\.
 export const maker = v => none(v).replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|농업회사법인|농업회사|\(재\)/g, ' ')
   .replace(/\s+/g, ' ').trim().replace(/\s+(제?\s?\d+\s?공장|\S*(공장|사업장))$/, '').trim(); // "빙그레 논산공장"은 "빙그레"로 보여준다
 export const title = v => { const [a, ...b] = none(v).replace(/\s+/g, ' ').split('_').map(x => x.trim()).filter(Boolean); return a ? (b.length ? `${a}(${b.join(', ')})` : a) : ''; };
+/** "홍합류_참담치(홍합)_육_생것_수입_평균" → "참담치(홍합), 육, 생것, 수입" */
+export const rawTitle = v => { const p = none(v).split('_').map(x => x.trim()).filter(x => x && !/^(해당\s*없음|대표|평균)$/.test(x)); if (p.length > 1 && /류$/.test(p[0])) p.shift(); return p.join(', '); };
 const one = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
 /** 한 번에 먹는 양. 낱개로 파는 작은 포장은 1개로, 큰 포장은 1회 섭취참고량으로 본다 */
 export function portion(kind, base, ref, whole, brand) {
@@ -19,17 +21,17 @@ export function portion(kind, base, ref, whole, brand) {
 /** row: [식품코드, 식품명, 식품기원코드, 기준량, 열량, 탄수화물, 단백질, 지방, 당류, 나트륨, 1회 분량, 식품중량, 업체명] */
 export function shapeRow(kind, row) {
   if (!Array.isArray(row)) return null; const [, rawName, origin, rawBase, kcal, carb, protein, fat, sugar, sodium, ref, whole, rawBrand] = row;
-  const name = clip(title(rawName), 60), brand = clip(maker(rawBrand), 30), base = size(rawBase) ?? { n: 100, u: 'g' }, k = num(kcal); if (!norm(name) || k === null) return null;
+  const name = clip(kind[0] === 'R' ? rawTitle(rawName) : title(rawName), 60), brand = clip(maker(rawBrand), 30), base = size(rawBase) ?? { n: 100, u: 'g' }, k = num(kcal); if (!norm(name) || k === null) return null;
   const c = num(carb) ?? 0, p = num(protein) ?? 0, f = num(fat) ?? 0; const per = 100 / base.n;
   // 자료의 입력 실수를 거른다: 기름(100g에 900kcal)보다 높거나, 단백질과 지방만으로도 적힌 열량을 넘는 것(당알코올이 든 음식은 탄수화물과 맞지 않아 빼고 본다)
   if (k * per > 910 || (c + p + f) * per > 105 || p * 4 + f * 9 > k * 1.3 + 30 * base.n / 100) return null;
   const s = portion(kind, base, ref, whole, brand), x = s.n / base.n; const serving = `${s.t ? s.t + ' ' : ''}${one(s.n, 1)}${s.u}`;
-  const nkey = norm(name), bkey = norm(brand); const rank = kind === 'D' ? (brand ? 4 : { 3: 0, 1: 1, 4: 2 }[String(origin).trim()] ?? 3) : kind === 'R' ? 5 : 6;
+  const nkey = norm(name), bkey = norm(brand); const rank = kind === 'D' ? (brand ? 4 : { 3: 0, 1: 1, 4: 2 }[String(origin).trim()] ?? 3) : kind[0] === 'R' ? 5 : 6;
   return { id: createHash('sha256').update(`${kind}|${rank}|${nkey}|${bkey}|${serving}`).digest('hex').slice(0, 14), kind, rank, name, brand, nkey, skey: `${bkey}${nkey}${bkey}`, serving, kcal: one(k * x, 0), carb: one(c * x, 1), protein: one(p * x, 1), fat: one(f * x, 1), sugar: one((num(sugar) ?? 0) * x, 1), sodium: one((num(sodium) ?? 0) * x, 0) };
 }
 const COLS = ['id', 'kind', 'rank', 'name', 'brand', 'nkey', 'skey', 'serving', 'kcal', 'carb', 'protein', 'fat', 'sugar', 'sodium'];
 const TYPES = ['text', 'text', 'smallint', 'text', 'text', 'text', 'text', 'text', 'real', 'real', 'real', 'real', 'real', 'real'];
-export const KINDS = ['D', 'P', 'R'];
+export const KINDS = ['D', 'P', 'RA', 'RS']; // 음식, 가공식품, 원재료(농축산물), 원재료(수산물)
 export async function createFoodbank(db) {
   await db.query(`create table if not exists foods (id text primary key, kind text not null, rank smallint not null, name text not null, brand text not null, nkey text not null, skey text not null, serving text not null, kcal real not null, carb real not null, protein real not null, fat real not null, sugar real not null, sodium real not null, run bigint not null)`);
   await db.query('create index if not exists foods_nkey on foods (nkey text_pattern_ops)');

@@ -21,11 +21,17 @@ test('관리자만 넣고, 넣은 음식을 찾는다', async () => {
 });
 test('새 자료로 바꾸고, 잘린 파일은 막는다', async () => {
   assert.equal((await adm({ kind: 'D', run: 2, done: true })).status, 409); await adm({ kind: 'D', run: 2, rows: [D('D3', '김치찌개', '3', '100g', '65', '400g')] }); assert.equal((await adm({ kind: 'D', run: 2, done: true })).body.n, 1); assert.equal((await find('김치찌개'))[0].kcal, 260); assert.equal((await find('돼지고기')).length, 0);
-  const { sets } = (await adm()).body; assert.deepEqual(sets.map(x => x.n), [1, 2, 0]);
+  const { sets } = (await adm()).body; assert.deepEqual(sets.map(x => x.n), [1, 2, 0, 0]);
+});
+test('원재료 두 파일은 서로 지우지 않는다', async () => {
+  const R = (code, name) => [code, name, '', '100g', '80', '3', '12', '2', '0', '200', '', '', '', '국립수산과학원(표준수산물성분표)']; assert.equal(shapeRow('RS', R('R2', '홍합류_참담치(홍합)_육_생것_수입_평균')).name, '참담치(홍합), 육, 생것, 수입');
+  assert.equal(rawKind('농촌진흥청_국립식량과학원_통합식품영양성분정보.csv', [R('R2', 'x')]), 'RA'); assert.equal(rawKind('해양수산부_국립수산과학원.csv'.normalize('NFD'), []), 'RS'); assert.equal(rawKind('data.csv', [R('R2', 'x')]), 'RS'); assert.equal(rawKind('data.csv', []), 'RA');
+  await adm({ kind: 'RA', run: 5, rows: [R('R1', '사과_부사_생것')] }); assert.equal((await adm({ kind: 'RA', run: 5, done: true })).status, 200); await adm({ kind: 'RS', run: 6, rows: [R('R2', '홍합류_참담치(홍합)_육_생것')] }); assert.equal((await adm({ kind: 'RS', run: 6, done: true })).status, 200);
+  assert.equal((await find('사과'))[0].name, '사과, 부사, 생것'); assert.equal((await find('홍합 생것')).length, 1); assert.deepEqual((await adm()).body.sets.map(x => x.n), [1, 2, 1, 1]);
 });
 test('CSV를 조각내어 읽어도 칸이 어긋나지 않는다', async () => {
   const head = '식품코드,식품명,식품기원코드,영양성분함량기준량,에너지(kcal),수분(g),단백질(g),지방(g),탄수화물(g),당류(g),나트륨(mg),1인(회)분량 참고량,식품중량,업체명\r\n'; const body = 'D1,"국, ""매운"" 국",1,100g,50,80,3,2,5,1,300,250g,해당없음,\r\nD2,김밥,3,100g,180,50,6,5,28,2,400,230g,,가게';
   const euc = Uint8Array.from([0xbd, 0xc4, 0xc7, 0xb0, 0xc4, 0xda, 0xb5, 0xe5]); assert.equal(new TextDecoder('euc-kr').decode(euc), '식품코드');
-  for (const n of [1, 7, 64, 1 << 20]) { const got = []; await readFoods(new Blob(['\ufeff' + head + body]), async r => { got.push(...r); }, n); assert.equal(got.length, 2); assert.equal(got[0][1], '국, "매운" 국'); assert.deepEqual(got[1], ['D2', '김밥', '3', '100g', '180', '28', '6', '5', '2', '400', '230g', '', '가게']); }
+  for (const n of [1, 7, 64, 1 << 20]) { const got = []; await readFoods(new Blob(['\ufeff' + head + body]), async r => { got.push(...r); }, n); assert.equal(got.length, 2); assert.equal(got[0][1], '국, "매운" 국'); assert.deepEqual(got[1], ['D2', '김밥', '3', '100g', '180', '28', '6', '5', '2', '400', '230g', '', '가게', '']); }
   await assert.rejects(readFoods(new Blob(['이름,나이\n가,1']), async () => {}), /파일이 아니에요/);
 });

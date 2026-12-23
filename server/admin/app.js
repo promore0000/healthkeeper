@@ -38,21 +38,21 @@ function card(x) {
 const sum = (x, k) => Math.round(x.foods.reduce((a, f) => a + f[k], 0));
 const EMPTY = { reported: '처리할 신고가 없어요.', hidden: '숨긴 기록이 없어요.', all: '아직 공유된 식단이 없어요.', bans: '공유를 제한한 사람이 없어요.' };
 // ---- 음식 자료 ----
-const KIND = { D: ['음식', '밥, 국, 반찬, 외식 메뉴', '15100070'], P: ['가공식품', '라면, 과자, 음료, 즉석식품', '15100066'], R: ['원재료', '과일, 채소, 고기, 생선', '15100065'] }; let busy = false;
+const KIND = { D: ['음식', '밥, 국, 반찬, 외식 메뉴', '15100070'], P: ['가공식품', '라면, 과자, 음료, 즉석식품', '15100066'], RA: ['원재료(농축산물)', '과일, 채소, 고기', '15100065'], RS: ['원재료(수산물)', '생선, 조개, 해조류', '15100065'] }; const SETS = Object.keys(KIND); let busy = false;
 async function putFoods(file, bar, note) {
   if (!/\.csv$/i.test(file.name)) throw new Error('CSV 파일을 골라주세요.');
-  const run = Date.now(), wait = { D: [], P: [], R: [] }, got = { D: 0, P: 0, R: 0 }; let read = 0;
+  const run = Date.now(), wait = { D: [], P: [], RA: [], RS: [] }, got = { D: 0, P: 0, RA: 0, RS: 0 }; let read = 0, raw = '';
   const send = async body => { for (let i = 0; ; i++) try { return await call('foods', 'POST', false, body); } catch (e) { if (i >= 3 || !key || body.done) throw e; await new Promise(r => setTimeout(r, 1500 * (i + 1))); } };
   const flush = async (k, min) => { while (wait[k].length > min) { got[k] += (await send({ kind: k, run, rows: wait[k].splice(0, 2000) })).n; note.textContent = `${read.toLocaleString()}개를 읽고 ${Object.values(got).reduce((a, b) => a + b, 0).toLocaleString()}개를 넣었어요. 이 화면을 켜 두세요.`; } };
-  await readFoods(file, async (rows, part) => { for (const r of rows) { read++; wait[r[0][0]]?.push(r); } for (const k of 'DPR') await flush(k, 1999); bar.value = part; });
-  if (!read) throw new Error('이 파일에서 음식을 찾지 못했어요.'); for (const k of 'DPR') await flush(k, 0);
-  const out = []; for (const k of 'DPR') if (got[k]) out.push(`${KIND[k][0]} ${(await send({ kind: k, run, done: true })).n.toLocaleString()}개`);
+  await readFoods(file, async (rows, part) => { for (const r of rows) { read++; if (r[0][0] === 'R') wait[raw ||= rawKind(file.name, rows)].push(r); else wait[r[0][0]]?.push(r); } for (const k of SETS) await flush(k, 1999); bar.value = part; });
+  if (!read) throw new Error('이 파일에서 음식을 찾지 못했어요.'); for (const k of SETS) await flush(k, 0);
+  const out = []; for (const k of SETS) if (got[k]) out.push(`${KIND[k][0]} ${(await send({ kind: k, run, done: true })).n.toLocaleString()}개`);
   if (!out.length) throw new Error('쓸 수 있는 음식이 없었어요. 파일을 확인해 주세요.'); return out.join(', ');
 }
 function foodCards(sets) {
-  const total = sets.reduce((a, x) => a + x.n, 0), pick = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true }), bar = el('progress', { max: 1, value: 0, hidden: true }), note = el('p', { className: 'sub', textContent: '파일이 크면 10분 넘게 걸려요. 같은 파일을 다시 넣어도 겹치지 않아요.' });
+  const total = sets.reduce((a, x) => a + x.n, 0), pick = el('input', { type: 'file', accept: '.csv,text/csv', multiple: true, hidden: true }), bar = el('progress', { max: 1, value: 0, hidden: true }), note = el('p', { className: 'sub', textContent: '파일이 크면 10분 넘게 걸려요. 여러 파일을 한 번에 골라도 되고, 같은 파일을 다시 넣어도 겹치지 않아요.' });
   bar.setAttribute('aria-label', '넣는 중'); const btn = el('button', { type: 'button', className: 'main', textContent: 'CSV 파일 넣기', onclick: () => pick.click() });
-  pick.onchange = async () => { const f = pick.files[0]; if (!f || busy) return; busy = true; btn.disabled = true; bar.hidden = false; try { const t = await putFoods(f, bar, note); busy = false; say(`${t}를 넣었어요`); await load(); } catch (e) { busy = false; btn.disabled = false; bar.hidden = true; pick.value = ''; note.textContent = e.message; } };
+  pick.onchange = async () => { const all = [...pick.files]; if (!all.length || busy) return; busy = true; btn.disabled = true; bar.hidden = false; try { const t = []; for (const [i, f] of all.entries()) { btn.textContent = all.length > 1 ? `${all.length}개 중 ${i + 1}번째 넣는 중` : '넣는 중'; t.push(await putFoods(f, bar, note)); } busy = false; say(`${t.join(', ')}를 넣었어요`); await load(); } catch (e) { busy = false; btn.disabled = false; btn.textContent = 'CSV 파일 넣기'; bar.hidden = true; pick.value = ''; note.textContent = e.message; } };
   return [el('article', {}, el('h2', { textContent: total ? `검색되는 음식 ${total.toLocaleString()}개` : '아직 넣은 음식 자료가 없어요' }), el('ul', {}, ...sets.map(x => el('li', {}, el('span', { textContent: KIND[x.kind][0] }), el('span', { textContent: x.n ? `${x.n.toLocaleString()}개, ${ago(x.at)}` : '없음' })))), pick, btn, bar, note),
     el('article', {}, el('h2', { textContent: '파일 받는 곳' }), el('p', { className: 'sub', textContent: '식약처 자료예요. 무료이고 이용허락범위 제한이 없어요.' }), el('ul', {}, ...Object.values(KIND).map(([n, d, id]) => el('li', {}, el('a', { href: `https://www.data.go.kr/data/${id}/standard.do`, target: '_blank', rel: 'noreferrer', textContent: n }), el('span', { className: 'sub', textContent: d })))),
       el('ol', { className: 'sub' }, el('li', { style: 'display:list-item;border:0;padding:0', textContent: '페이지에서 “파일데이터 식품의약품안전처_통합식품영양성분정보”를 눌러요.' }), el('li', { style: 'display:list-item;border:0;padding:0', textContent: '창 아래쪽의 데이터 다운로드 CSV를 눌러 받아요.' }), el('li', { style: 'display:list-item;border:0;padding:0', textContent: '받은 파일을 위의 버튼으로 넣어요.' })))];
