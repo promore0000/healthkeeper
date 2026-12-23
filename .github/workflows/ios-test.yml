@@ -1,0 +1,47 @@
+# iPhone 앱이 만들어지고, 시뮬레이터에서 켜져 화면이 넘어가는지 확인한다. Apple 개발자 계정 없이 돌아가며, 스토어에 올리는 파일은 아니다.
+name: iPhone 시험용 앱
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ios-test.yml', 'scripts/ios-smoke.yaml', 'app.json', 'package.json', 'index.ts']
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_API_URL: https://healthkeeper-bknw.onrender.com
+      EXPO_PUBLIC_AI: gemini
+      EXPO_PUBLIC_FREE_LIMIT: '10'
+      CI: '1'
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: 가장 새로운 Xcode 고르기
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version; xcrun simctl list runtimes | grep iOS
+      - run: npm ci
+      - run: npx expo prebuild -p ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: 만들기
+        run: |
+          set -o pipefail; cd ios; W=$(ls -d *.xcworkspace | head -1); S="${W%.xcworkspace}"; echo "$W"
+          xcodebuild -workspace "$W" -scheme "$S" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E 'error:|❌|fatal' "$RUNNER_TEMP/build.log" | sort -u | head -40; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+          A=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1); ditto "$A" "$RUNNER_TEMP/harukkini.app"; du -sh "$A"; plutil -p "$A/Info.plist" | grep -E 'CFBundleDisplayName|CFBundleIdentifier|MinimumOS|UsageDescription'
+      - name: 시뮬레이터에서 켜 보기
+        run: |
+          mkdir -p smoke; U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b; xcrun simctl install "$U" "$RUNNER_TEMP/harukkini.app"
+          xcrun simctl launch "$U" com.harukkini.app; sleep 20; xcrun simctl io "$U" screenshot smoke/0-open.png
+          xcrun simctl spawn "$U" launchctl list | grep com.harukkini.app || { echo '앱이 꺼졌어요'; ls ~/Library/Logs/DiagnosticReports | tail; cp ~/Library/Logs/DiagnosticReports/*.ips smoke/ 2>/dev/null; exit 1; }
+          curl -fsSL https://get.maestro.mobile.dev | bash; cd smoke; "$HOME/.maestro/bin/maestro" --device "$U" test ../scripts/ios-smoke.yaml
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ios-smoke, path: smoke/, if-no-files-found: ignore, retention-days: 14 }
