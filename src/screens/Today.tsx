@@ -30,8 +30,8 @@ export function Today() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <Keepy size={148} mood={mood} body={C.glass} liquid={C.fire} level={eaten / g.kcal} face={C.ink} />
-          <View style={{ flex: 1, gap: 2 }}><T c={C.glass}>{left >= 0 ? '더 먹을 수 있어요' : '목표를 넘었어요'}</T><T v="big" c={C.white} adjustsFontSizeToFit numberOfLines={1}>{Math.abs(left).toLocaleString()}<T c={C.glass} style={{ fontSize: 17 }}> kcal</T></T>
-            <T v="sub" c={C.glass}>{`먹은 양 ${eaten.toLocaleString()} / ${g.kcal.toLocaleString()}`}</T><T v="sub" c={C.glass}>{`운동 소모 ${d.burned.toLocaleString()}kcal`}</T></View>
+          <View style={{ flex: 1, gap: 2 }}><T c={C.glass}>먹은 양</T><T v="big" c={C.white} adjustsFontSizeToFit numberOfLines={1}>{eaten.toLocaleString()}<T c={C.glass} style={{ fontSize: 17, letterSpacing: 0 }}>{` / ${g.kcal.toLocaleString()}kcal`}</T></T>
+            <T v="sub" c={C.glass}>{left >= 0 ? `${left.toLocaleString()}kcal 더 먹을 수 있어요` : `목표보다 ${(-left).toLocaleString()}kcal 더 먹었어요`}</T><T v="sub" c={C.glass}>{`운동 소모 ${d.burned.toLocaleString()}kcal`}</T></View>
         </View>
         <View style={{ flexDirection: 'row', gap: 14 }}>{(['carb', 'protein', 'fat'] as const).map((k, n) => <View key={k} style={{ flex: 1, gap: 6 }}><View style={S.between}><T v="tiny" c={C.white} style={{ fontWeight: '600' }}>{MACRO[k].name}</T><T v="tiny" c={C.glass}>{pct[n]}%</T></View><Bar v={d.intake[k] / g[k]} color={MACRO[k].color} bg={C.greenUp} /><T v="tiny" c={C.glass}>{Math.round(d.intake[k])} / {g[k]}g</T></View>)}</View>
       </View></View>
