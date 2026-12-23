@@ -21,4 +21,4 @@ test('Plus는 유료 AI를 쓰고, 동의해서 보낸 기록만 본다', async 
   assert.equal((await post('/v1/coach', { messages, context: '체중 62.3kg' })).status, 200); assert.match(paid[0].system, /62\.3/); await post('/v1/coach', { messages, context: '' }); assert.match(paid[1].system, /볼 수 없다/); assert.equal((await post('/v1/report', { context: '체중 62.3kg' })).status, 200);
   assert.equal((await post('/v1/coach', { messages, context: 'x' }, me.replace(/9$/, '1'))).status, 429); assert.equal(free.length, 0); const t = await (await fetch(base + '/privacy')).text(); assert.match(t, /Gemini 유료 API/); s.close(); s.closeAllConnections();
 });
-test('모두 붐비면 처음 모델을 한 번 더 부른다', async () => { const seen = []; assert.equal(await run([no(503), no(503), ok('됐다')], seen)({ system: '', messages: msg, maxTokens: 9 }), '됐다'); assert.equal(seen.length, 3); assert.ok(seen[2][0].includes('/a:')); });
+test('모두 붐비면 처음 모델을 한 번 더 부른다', async () => { const seen = []; assert.equal(await run([no(503), no(503), no(503), ok('됐다')], seen)({ system: '', messages: msg, maxTokens: 9 }), '됐다'); assert.deepEqual(seen.map(x => x[0].match(/models\/(.)/)[1]), ['a', 'a', 'b', 'a']); });

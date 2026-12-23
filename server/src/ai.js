@@ -23,7 +23,7 @@ export function gemini({ key, models, fetcher = fetch, limit = 16000, pause = 12
     // 대화는 빠른 모델부터, 사진은 정확한 모델부터
     const order = fast ? [...models].sort((a, b) => isLite(a) - isLite(b)) : models; const now = Date.now(); const awake = order.filter(m => (rest.get(m) ?? 0) < now); const gone = m => (rest.get(m) ?? 0) > now + 3600e3;
     // 쉬는 모델도 마지막에는 불러보고, 그래도 안 되면 처음 모델을 한 번 더 부른다
-    const line = [...awake, ...order.filter(m => !awake.includes(m) && !gone(m))]; if (line.length) line.push(line[0]); const start = Date.now(); let i = 0;
+    const line = [...awake, ...order.filter(m => !awake.includes(m) && !gone(m))]; const top = line[0]; if (top) line.push(top); const start = Date.now(); let i = 0;
     for (const model of line.length ? line : order) {
       if (Date.now() - start > 24000) break; if (++i === line.length && i > 1) await new Promise(ok => setTimeout(ok, pause));
       const t0 = Date.now();
@@ -34,6 +34,8 @@ export function gemini({ key, models, fetcher = fetch, limit = 16000, pause = 12
       }
       last = `${model} ${r.status} ${(await r.text()).slice(0, 200)}`; if (r.status !== 429) busy = false; else rest.set(model, Date.now() + 60e3); if (r.status === 404) rest.set(model, Date.now() + 24 * 3600e3); console.warn('gemini 넘김:', last.slice(0, 160).replace(/\s+/g, ' '));
       if (![404, 429, 500, 503].includes(r.status)) break;
+      // 붐빔은 금방 풀리는 때가 많아, 느린 모델로 가기 전에 빠른 모델을 바로 한 번 더 부른다
+      if (r.status === 503 && model === top && i === 1) { line.splice(1, 0, top); await new Promise(ok => setTimeout(ok, pause)); }
     }
     throw Object.assign(new Error(last), { busy });
   };
