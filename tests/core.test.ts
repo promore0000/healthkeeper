@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bmr, canFast, floorKcal, loseBlock, goalNote, macroPct, minHealthyWeight, sum, target, weightGuide } from '../src/lib/nutrition';
+import { bmr, canFast, floorKcal, loseBlock, goalNote, macroPct, minHealthyWeight, sum, target, tdee, weightGuide, weeksToGoal, goalDefault, noRoom, bmi } from '../src/lib/nutrition';
 import { FOODS, searchFoods } from '../src/data/foods';
 import { burn, EXERCISES } from '../src/data/exercises';
 import { MAX_HOURS, PLANS, scheduled, shouldAutoStart } from '../src/lib/fasting';
@@ -69,4 +69,19 @@ describe('코치 답변을 나에게 맞추기', () => {
   it('기록에 따라 단백질과 나트륨을 알려준다', () => { const l = ask([food()], me({ eaten: { ...Z, kcal: 900, protein: 30, sodium: 1200 }, done: ['breakfast', 'lunch'] })).lines.join(); expect(l).toContain('65g'); expect(l).toContain('2,700mg'); });
   it('감량이 막힌 사람에게는 줄이라고 하지 않고, 힘든 이야기에는 숫자를 붙이지 않는다', () => { const f = ask([food({ kcal: 1200 })], me({ p: { ...P, care: true } })); expect(f.qty).toBe(1); expect(f.lines.join()).not.toContain('덜어'); expect(fit({ topic: 'none', foods: [], workouts: [] }, me())).toBeNull(); expect(fit({ topic: 'weight', foods: [], workouts: [] }, me({ p: { ...P, care: true } }))).toBeNull(); });
   it('여러 메뉴 중 맞는 것을 고른다', () => { const f = ask([food({ name: '라면', kcal: 1100, protein: 10 }), food({ name: '두부 비빔밥', vegan: true })], me({ p: { ...P, diet: 'vegan' } })); expect(f.best).toBe(1); expect(f.lines[0]).toContain('두부 비빔밥이'); expect(josa('샐러드', '이', '가')).toBe('샐러드가'); expect(slotAt(19)).toBe('dinner'); });
+});
+describe('목표까지 걸리는 시간', () => {
+  it('하루 열량 차이로 어림한다', () => {
+    const w = weeksToGoal(P)!; const gap = (kg: number) => tdee(P, kg) - target(P, kg).kcal; expect(w).toBe(Math.ceil(6 * 7700 / ((gap(62) + gap(56)) / 2) / 7)); expect(w).toBeGreaterThan(10); expect(w).toBeLessThan(30);
+    expect(Math.abs(weeksToGoal({ ...P, goal: 'gain', goalWeight: 65 })! - 3 * 7700 / 300 / 7)).toBeLessThan(1.5); // 목표 열량을 10 단위로 맞춰 조금 달라진다
+  });
+  it('유지, 막힌 감량, 방향이 다른 목표, 차이가 거의 없으면 null', () => {
+    expect(weeksToGoal({ ...P, goal: 'keep', goalWeight: 62 })).toBeNull(); expect(weeksToGoal({ ...P, care: true })).toBeNull(); expect(weeksToGoal({ ...P, age: 18 })).toBeNull(); expect(weeksToGoal({ ...P, goalWeight: 70 })).toBeNull(); expect(weeksToGoal({ ...P, goalWeight: 62 })).toBeNull();
+    expect(weeksToGoal({ ...P, age: 80, height: 145, startWeight: 45, goalWeight: 42, activity: 'low' })).toBeNull();
+  });
+  it('목표 제안은 건강한 최소 체중 아래로 가지 않는다', () => {
+    for (let cm = 140; cm <= 200; cm += 3) for (let kg = 35; kg < 150; kg += 1.3) { const k = Math.round(kg * 10) / 10;
+      if (bmi(k, cm) >= 18.5 && !noRoom(k, cm)) { const g = goalDefault('lose', k, cm); expect(g).toBeLessThan(k); expect(g).toBeGreaterThanOrEqual(minHealthyWeight(cm)); }
+      const u = goalDefault('gain', k, cm); expect(u).toBeGreaterThan(k); expect(u).toBeGreaterThanOrEqual(minHealthyWeight(cm)); }
+  });
 });

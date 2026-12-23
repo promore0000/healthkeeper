@@ -23,11 +23,11 @@ export function T({ v = 'body', c, style, ...p }: TextProps & { v?: keyof typeof
 }
 /** 두툼한 글꼴. 색 면의 제목, 말풍선, 큰 숫자에 쓴다 */
 export function D({ size = 26, c, style, ...p }: TextProps & { size?: number; c?: string; style?: StyleProp<TextStyle> }) {
-  const t = useTone(); return <Text maxFontSizeMultiplier={1.25} {...p} style={[{ fontFamily: DISPLAY, fontWeight: '400', fontSize: size, lineHeight: Math.round(size * 1.28), letterSpacing: -size * 0.01, color: c ?? t.on }, KEEP, style]} />;
+  const t = useTone(); return <Text maxFontSizeMultiplier={1.25} {...p} style={[{ fontFamily: DISPLAY, fontWeight: '400', fontSize: size, lineHeight: Math.round(size * (size > 40 ? 1.2 : 1.32)), letterSpacing: -size * 0.01, color: c ?? t.on }, KEEP, style]} />;
 }
 /** 바뀔 때 숫자가 굴러가는 큰 숫자 */
 export function Count({ to, size = 64, digits = 0, unit, c, style, from }: { to: number; size?: number; digits?: number; unit?: string; c?: string; style?: StyleProp<TextStyle>; from?: number }) {
-  const v = useTween(to, 700, from); return <D size={size} c={c} style={style} accessibilityLabel={`${to.toLocaleString('ko-KR', { maximumFractionDigits: digits })}${unit ?? ''}`} numberOfLines={1} adjustsFontSizeToFit>{v.toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits })}{!!unit && <D size={size * 0.42} c={c}>{` ${unit}`}</D>}</D>;
+  const v = useTween(to, 700, from); return <D size={size} c={c} style={style} accessibilityLabel={`${to.toLocaleString('ko-KR', { maximumFractionDigits: digits })}${unit ?? ''}`} {...(Platform.OS === 'web' ? null : { numberOfLines: 1, adjustsFontSizeToFit: true })}>{v.toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits })}{!!unit && <D size={size * 0.42} c={c}>{` ${unit}`}</D>}</D>;
 }
 /** 화면에서 가장 큰 숫자 */
 export const Num = ({ size = 56, children, ...p }: TextProps & { size?: number }) => <D size={size} {...p}>{children}</D>;
@@ -58,7 +58,7 @@ export const Chips = ({ children, wrap }: { children: React.ReactNode; wrap?: bo
 /** 알약 안에서 하나를 고른다. tabs를 켜면 내용이 바뀌는 큰 글자 탭이 된다 */
 export function Seg<K extends string | number>({ items, value, onChange, tabs }: { items: { id: K; name: string }[]; value: K; onChange: (k: K) => void; tabs?: boolean }) {
   const t = useTone(); const p = t === TONE.plain; const thumb = p || t.on !== C.white ? C.white : t.on;
-  return <View accessibilityRole={tabs ? 'tablist' : 'radiogroup'} style={tabs ? { flexDirection: 'row', gap: 18 } : [s.seg, { backgroundColor: p ? C.soft : t.deep }]}>{items.map(i => { const on = value === i.id; return <Pressable key={i.id} accessibilityRole={tabs ? 'tab' : 'radio'} aria-selected={tabs ? on : undefined} aria-checked={tabs ? undefined : on} onPress={() => { tap(); onChange(i.id); }} style={tabs ? { minHeight: 44, justifyContent: 'center' } : [s.segIn, on && { backgroundColor: thumb }]}><T v="strong" c={tabs ? (on ? t.on : t.sub) : on ? C.ink : p ? C.sub : t.sub} style={{ fontSize: tabs ? 18 : 15, fontWeight: on ? '700' : '600', opacity: tabs && !on ? 0.75 : 1 }} numberOfLines={1}>{i.name}</T></Pressable>; })}</View>;
+  return <View accessibilityRole={tabs ? 'tablist' : 'radiogroup'} style={tabs ? { flexDirection: 'row', gap: 18 } : [s.seg, { backgroundColor: p ? C.soft : t.deep }]}>{items.map(i => { const on = value === i.id; return <Pressable key={i.id} accessibilityRole={tabs ? 'tab' : 'radio'} aria-selected={tabs ? on : undefined} aria-checked={tabs ? undefined : on} onPress={() => { tap(); onChange(i.id); }} style={tabs ? { minHeight: 44, justifyContent: 'center' } : [s.segIn, on && { backgroundColor: thumb }]}><T v="strong" c={tabs ? (on ? t.on : t.sub) : on ? C.ink : p ? C.sub : t.sub} style={{ fontSize: tabs ? 18 : 15, fontWeight: on ? '700' : '600' }} numberOfLines={1}>{i.name}</T></Pressable>; })}</View>;
 }
 /** 내용 묶음. 바탕색을 주면 안내 상자가 되고, 아니면 테두리 없이 흐른다 */
 export const Card = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ gap: 12 }, StyleSheet.flatten(style)?.backgroundColor ? s.note : null, style]}>{children}</View>;
@@ -72,8 +72,8 @@ export function Row({ title, sub, right, onPress, last, danger, checked }: { che
   return onPress ? <Pressable accessibilityRole={checked === undefined ? 'button' : 'checkbox'} aria-checked={checked} onPress={onPress} style={({ pressed }) => [st, pressed && { opacity: 0.55 }]}>{inner}</Pressable> : <View style={st}>{inner}</View>;
 }
 export function Field({ label, unit, style, ...p }: TextInputProps & { label?: string; unit?: string }) {
-  const [on, setOn] = useState(false);
-  return <View style={[{ gap: 6 }, style as ViewStyle]}>{label && <T v="sub" c={C.ink} style={{ fontWeight: '600' }}>{label}</T>}<View style={[s.field, on && { borderColor: C.ink, backgroundColor: C.white }, p.multiline && { alignItems: 'flex-start', minHeight: 120, paddingVertical: 14 }]}><TextInput accessibilityLabel={label ?? p.placeholder} autoComplete="off" placeholderTextColor={C.faint} {...p} onFocus={e => { setOn(true); p.onFocus?.(e); }} onBlur={e => { setOn(false); p.onBlur?.(e); }} style={[{ fontFamily: FONT, flex: 1, minWidth: 0, fontSize: 17, color: C.ink, paddingVertical: 0 }, p.multiline && { minHeight: 86, textAlignVertical: 'top', lineHeight: 24 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />{unit && <T v="sub" c={C.sub} style={{ fontWeight: '600' }}>{unit}</T>}</View></View>;
+  const [on, setOn] = useState(false); const t = useTone();
+  return <View style={[{ gap: 6 }, style as ViewStyle]}>{label && <T v="sub" c={t.on} style={{ fontWeight: '600' }}>{label}</T>}<View style={[s.field, on && { borderColor: C.ink, backgroundColor: C.white }, p.multiline && { alignItems: 'flex-start', minHeight: 120, paddingVertical: 14 }]}><TextInput accessibilityLabel={label ?? p.placeholder} autoComplete="off" placeholderTextColor={C.faint} {...p} onFocus={e => { setOn(true); p.onFocus?.(e); }} onBlur={e => { setOn(false); p.onBlur?.(e); }} style={[{ fontFamily: FONT, flex: 1, minWidth: 0, fontSize: 17, color: C.ink, paddingVertical: 0 }, p.multiline && { minHeight: 86, textAlignVertical: 'top', lineHeight: 24 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />{unit && <T v="sub" c={C.sub} style={{ fontWeight: '600' }}>{unit}</T>}</View></View>;
 }
 export const Bar = ({ v, color = C.ink, bg = C.soft2, h = 8 }: { v: number; color?: string; bg?: string; h?: number }) => <View style={{ height: h, borderRadius: h, backgroundColor: bg, overflow: 'hidden' }}><View style={{ width: `${Math.min(100, Math.max(0, v * 100))}%`, height: h, borderRadius: h, backgroundColor: color }} /></View>;
 export function Stepper({ value, onDown, onUp, label }: { value: string; onDown: () => void; onUp: () => void; label: string }) {
@@ -83,14 +83,15 @@ export function Stepper({ value, onDown, onUp, label }: { value: string; onDown:
 function TimeBox({ value, max, unit, onChange }: { value: number; max: number; unit: string; onChange: (n: number) => void }) {
   const [txt, setTxt] = useState<string | null>(null); const step = (d: number) => { setTxt(null); onChange((value + d + max + 1) % (max + 1)); };
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><IconBtn name="minus" label={`${unit} 줄이기`} onPress={() => step(-1)} bg={C.soft} />
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 66, height: 44, borderRadius: 14, borderWidth: 1.5, borderColor: txt === null ? C.soft2 : C.ink }}><TextInput accessibilityLabel={`${unit} 직접 입력`} keyboardType="number-pad" inputMode="numeric" maxLength={2} selectTextOnFocus value={txt ?? String(value)} onFocus={() => setTxt(String(value))} onBlur={() => setTxt(null)} onSubmitEditing={() => setTxt(null)} onChangeText={t => { const d = t.replace(/\D/g, ''); setTxt(d); if (d && Number(d) <= max) onChange(Number(d)); }} style={[{ fontFamily: FONT, width: 30, height: 42, padding: 0, textAlign: 'right', fontSize: 16, fontWeight: '600', color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} /><T v="strong" style={{ paddingLeft: 2 }}>{unit}</T></View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 66, height: 44, borderRadius: 14, borderWidth: 1.5, backgroundColor: C.white, borderColor: txt === null ? C.soft2 : C.ink }}><TextInput accessibilityLabel={`${unit} 직접 입력`} keyboardType="number-pad" inputMode="numeric" maxLength={2} selectTextOnFocus value={txt ?? String(value)} onFocus={() => setTxt(String(value))} onBlur={() => setTxt(null)} onSubmitEditing={() => setTxt(null)} onChangeText={t => { const d = t.replace(/\D/g, ''); setTxt(d); if (d && Number(d) <= max) onChange(Number(d)); }} style={[{ fontFamily: FONT, width: 30, height: 42, padding: 0, textAlign: 'right', fontSize: 16, fontWeight: '600', color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} /><T v="strong" c={C.ink} style={{ paddingLeft: 2 }}>{unit}</T></View>
     <IconBtn name="plus" label={`${unit} 늘리기`} onPress={() => step(1)} bg={C.soft} /></View>;
 }
 export function TimePick({ hour, minute, onChange, noMinute }: { hour: number; minute: number; onChange: (h: number, m: number) => void; noMinute?: boolean }) {
   return <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}><TimeBox unit="시" value={hour} max={23} onChange={h => onChange(h, minute)} />{!noMinute && <TimeBox unit="분" value={minute} max={59} onChange={m => onChange(hour, m)} />}</View>;
 }
 export function Toggle({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
-  return <Pressable accessibilityRole="switch" accessibilityLabel={label} aria-checked={on} hitSlop={10} onPress={() => { tap(); onPress(); }} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: on ? C.ink : C.off }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white, marginLeft: on ? 20 : 0 }} /></Pressable>;
+  const t = useTone(); const dark = t.on === C.white;
+  return <Pressable accessibilityRole="switch" accessibilityLabel={label} aria-checked={on} hitSlop={10} onPress={() => { tap(); onPress(); }} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: on ? (dark ? t.mark : C.ink) : dark ? t.deep : '#8A9098' }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: on && dark ? C.ink : C.white, marginLeft: on ? 20 : 0 }} /></Pressable>;
 }
 /** 온보딩은 내비게이션 밖에서 그려지므로 훅을 따로 둔다 */
 function Back() { const nav = useNavigation(); return <IconBtn name="back" label="뒤로" onPress={() => nav.goBack()} />; }
@@ -150,7 +151,7 @@ export function Host() {
   useEffect(() => { if (!show) return; const x = setTimeout(() => setShow(''), 2200); return () => clearTimeout(x); }, [show]);
   const end = (y: boolean) => { useHost.setState({ ask: null }); ask?.done(y); };
   return <>
-    <Modal visible={!!ask} transparent animationType="fade" onRequestClose={() => end(false)}><View style={s.dim}><View accessibilityViewIsModal style={s.dialog}><T v="h2">{ask?.title}</T>{!!ask?.body && <ScrollView style={{ maxHeight: 340, flexGrow: 0 }}><T v="body" c={C.sub}>{ask.body}</T></ScrollView>}<View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>{!ask?.only && <Btn title="취소" kind="soft" onPress={() => end(false)} style={{ flex: 1 }} />}<Btn title={ask?.ok ?? '확인'} kind={ask?.danger ? 'fire' : 'main'} onPress={() => end(true)} style={{ flex: 1 }} /></View></View></View></Modal>
+    <Modal visible={!!ask} transparent animationType="fade" onRequestClose={() => end(false)}><View style={s.dim}><View accessibilityViewIsModal style={s.dialog}><T v="h2">{ask?.title}</T>{!!ask?.body && <ScrollView style={{ maxHeight: 340, flexGrow: 0 }}><T v="body" c={C.sub}>{ask.body}</T></ScrollView>}<View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>{!ask?.only && <Btn title="취소" kind="soft" onPress={() => end(false)} style={{ flex: 1, paddingHorizontal: 10 }} />}<Btn title={ask?.ok ?? '확인'} kind={ask?.danger ? 'fire' : 'main'} onPress={() => end(true)} style={{ flex: ask?.only ? 1 : 1.5, paddingHorizontal: 10 }} /></View></View></View></Modal>
     {!!show && <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.toast, { bottom: i.bottom + 92 }]}><T v="strong" c={C.white} style={{ fontSize: 15 }}>{show}</T></View>}
   </>;
 }
@@ -167,5 +168,5 @@ export const s = StyleSheet.create({
   foot: { paddingTop: 10, paddingHorizontal: 20 }, footIn: { width: '100%', maxWidth: 580, alignSelf: 'center', gap: 10 },
   sheet: { width: '100%', maxWidth: 620, maxHeight: '88%', alignSelf: 'center', backgroundColor: C.white, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingTop: 12 }, grip: { width: 44, height: 5, borderRadius: 3, backgroundColor: C.soft2, alignSelf: 'center', marginBottom: 14 },
   dim: { flex: 1, backgroundColor: 'rgba(23,24,26,.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }, dialog: { width: '100%', maxWidth: 380, backgroundColor: C.white, borderRadius: 28, padding: 24, gap: 12 },
-  toast: { position: 'absolute', alignSelf: 'center', backgroundColor: C.ink, borderRadius: 24, paddingHorizontal: 20, paddingVertical: 13, maxWidth: '88%' },
+  toast: { position: 'absolute', alignSelf: 'center', backgroundColor: C.iron2, borderWidth: 1, borderColor: '#4A4D54', borderRadius: 24, paddingHorizontal: 20, paddingVertical: 13, maxWidth: '88%' },
 });

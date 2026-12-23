@@ -14,7 +14,7 @@ export function score(days: DayStat[], goal: Nutri, waterGoal: number): Score {
     { name: '꾸준한 기록', score: Math.round(on.length / 7 * 25), max: 25, note: `7일 중 ${on.length}일 기록` },
     { name: '적정 열량', score: Math.round(kcal * 30), max: 30, note: on.length ? `하루 평균 ${Math.round(avg(on.map(d => d.intake.kcal))).toLocaleString()}kcal` : '기록이 없어요' },
     { name: '단백질', score: Math.round(pro * 15), max: 15, note: on.length ? `하루 평균 ${Math.round(avg(on.map(d => d.intake.protein)))}g` : '기록이 없어요' },
-    { name: '운동', score: Math.round(move * 20), max: 20, note: `이번 주 ${days.reduce((s, d) => s + d.minutes, 0)}분` },
+    { name: '운동', score: Math.round(move * 20), max: 20, note: `모두 ${days.reduce((s, d) => s + d.minutes, 0)}분` },
     { name: '물', score: Math.round(water * 10), max: 10, note: `하루 평균 ${Math.round(avg(days.map(d => d.water))).toLocaleString()}ml` },
   ];
   return { total: parts.reduce((s, x) => s + x.score, 0), parts, days: on.length };

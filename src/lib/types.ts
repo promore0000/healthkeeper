@@ -2,11 +2,15 @@ export type Sex = 'female' | 'male';
 export type Activity = 'low' | 'light' | 'mid' | 'high';
 export type Diet = 'balanced' | 'active' | 'keto' | 'vegan';
 export type Goal = 'lose' | 'keep' | 'gain';
+/** night 야식, log 기록이 귀찮음, menu 메뉴 고르기, forget 잊어버림 */
+export type Hard = 'night' | 'log' | 'menu' | 'forget';
 export interface Profile {
   name: string; sex: Sex; age: number; height: number; startWeight: number; goalWeight: number;
   goal: Goal; activity: Activity; diet: Diet;
   /** 임신·수유 중이거나 식이 관련 치료를 받는 경우: 감량 목표와 단식을 끈다 */
   care: boolean;
+  /** 처음에 고른 가장 어려운 점. 화면마다 도움말을 고를 때 쓴다 */
+  hard?: Hard;
 }
 export interface Nutri { kcal: number; carb: number; protein: number; fat: number; sugar: number; sodium: number }
 export interface Food extends Nutri { id: string; name: string; brand?: string; serving: string; source: 'basic' | 'public' | 'mine' | 'recipe' | 'ai' | 'shared' }

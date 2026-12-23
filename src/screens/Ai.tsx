@@ -1,18 +1,20 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Image, Platform, useWindowDimensions, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { config } from '../config'; import { askConsent } from '../lib/ai'; import { ymd } from '../lib/date'; import { burn } from '../data/exercises';
 import { SLOTS, type Eaten, type Slot } from '../lib/types'; import { api, ApiError, type AiWorkout } from '../services/api'; import { photoUri, pickPhoto, removePhoto } from '../services/photos';
-import { uid, useStore, weightOn } from '../store'; import { useNav, type Stack } from '../nav'; import { MacroLine } from './Food';
-import { alert, Btn, Card, confirm, Field, IconBtn, Row, s as S, Screen, Section, Seg, Stepper, T, toast } from '../ui/kit'; import { C } from '../ui/theme';
+import { uid, useStore, weightOn } from '../store'; import { useNav, type Stack } from '../nav'; import { FoodHero, MacroLine } from './Food';
+import { alert, Btn, Bubble, Chip, confirm, D, DeepCard, Field, IconBtn, Screen, Section, Seg, Stepper, T, toast } from '../ui/kit'; import { Art, isStill } from '../ui/fx'; import { C } from '../ui/theme'; import { StatusBar } from 'expo-status-bar';
 export async function aiError(e: unknown, nav: ReturnType<typeof useNav>) {
   if (e instanceof ApiError && e.code === 'quota' && !useStore.getState().plus) { if (await confirm({ title: '무료 횟수를 다 썼어요', body: e.message, ok: 'Plus 보기' })) nav.navigate('Plus'); return; }
   await alert('AI를 불러오지 못했어요', e instanceof Error ? e.message : undefined);
 }
 const nowSlot = (): Slot => { const h = new Date().getHours(); return h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 17 ? 'snack' : 'dinner'; };
+/** by는 처음에 사진과 글 중 무엇을 보여줄지, text는 미리 채울 글 */
+export type AiStart = Stack['Ai'] & { by?: 'photo' | 'text'; text?: string };
 export function Ai() {
-  const r = useRoute<RouteProp<Stack, 'Ai'>>().params; const meal = r.kind === 'meal'; const nav = useNav(); const st = useStore(); const [text, setText] = useState(''); const [pic, setPic] = useState<{ saved: string; base64: string } | null>(null); const [slot, setSlot] = useState<Slot>(r.slot ?? (r.date === ymd() ? nowSlot() : 'lunch')); const [busy, setBusy] = useState(false); const [foods, setFoods] = useState<Eaten[] | null>(null); const [works, setWorks] = useState<AiWorkout[] | null>(null); const [note, setNote] = useState(''); const [fix, setFix] = useState('');
-  const kg = weightOn(st, r.date);
+  const r = useRoute<RouteProp<Stack, 'Ai'>>().params as AiStart; const meal = r.kind === 'meal'; const nav = useNav(); const st = useStore(); const [text, setText] = useState(r.text ?? ''); const [pic, setPic] = useState<{ saved: string; base64: string } | null>(null); const [slot, setSlot] = useState<Slot>(r.slot ?? (r.date === ymd() ? nowSlot() : 'lunch')); const [busy, setBusy] = useState(false); const [foods, setFoods] = useState<Eaten[] | null>(null); const [works, setWorks] = useState<AiWorkout[] | null>(null); const [note, setNote] = useState(''); const [fix, setFix] = useState('');
+  const [by, setBy] = useState<'photo' | 'text'>(meal ? r.by ?? 'photo' : 'text'); const kg = weightOn(st, r.date); const { width, height } = useWindowDimensions();
   const photo = async (from: 'camera' | 'library') => { try { const p = await pickPhoto(from); if (p === 'denied') return void alert('카메라를 쓸 수 없어요', '휴대폰 설정에서 헬스키퍼의 카메라 권한을 켜주세요.'); if (p) { removePhoto(pic?.saved); setPic(p); } } catch { toast('사진을 불러오지 못했어요'); } };
   const go = async (again = false) => {
     if (!(await askConsent())) return; setBusy(true);
@@ -26,18 +28,53 @@ export function Ai() {
     if (works) st.set({ workouts: [...st.workouts, ...works.map(w => ({ id: uid(), date: r.date, name: w.name, minutes: w.minutes, kcal: burn(w.met, kg, w.minutes) }))] });
     toast('기록했어요'); nav.popToTop();
   };
-  const done = foods || works;
+  const tone = meal ? 'eat' : 'burn'; const add = (x: string) => setText(t => (t.trim() ? `${t.trim()}, ${x}` : x)); const slotName = SLOTS.find(x => x.id === slot)!.name;
+  const bar = !meal && <StatusBar style="light" />;
+  if (busy) return <Screen tone={tone} title="" big={false}>{bar}<Thinking meal={meal} photo={!!pic} /></Screen>;
+  if (foods || works) {
+    const kcal = foods ? foods.reduce((a, f) => a + f.kcal * f.qty, 0) : works!.reduce((a, w) => a + burn(w.met, kg, w.minutes), 0);
+    return (
+      <Screen footer={<View style={{ flexDirection: 'row', gap: 8 }}><Btn title="다시 하기" kind="soft" onPress={() => { setFoods(null); setWorks(null); setFix(''); }} style={{ flex: 1, paddingHorizontal: 10 }} /><Btn title={meal ? `${slotName}에 기록` : '기록하기'} off={!(foods?.length || works?.length)} onPress={save} style={{ flex: 1.3, paddingHorizontal: 10 }} /></View>}
+        hero={<FoodHero tone={tone} from={0} photo={pic ? photoUri(pic.saved) : null} photoLabel="분석한 음식 사진" short art={meal ? `o_${slot}` : 'run'} title="이렇게 기록할까요?" kcal={kcal} note={meal ? undefined : `${works!.reduce((a, w) => a + w.minutes, 0)}분 움직였어요`}>{foods && <MacroLine foods={foods} />}</FoodHero>}>
+        {bar}
+        <T v="sub" style={{ fontWeight: '600' }}>{`${note ? note + '\n' : ''}AI가 추정한 값이라 실제와 다를 수 있어요. 양을 확인하고 기록해 주세요.`}</T>
+        {foods && <><Section top title={`찾은 음식 ${foods.length}개`}><View style={{ marginTop: -8 }}>{foods.map((f, i) => <Line key={f.key} last={i === foods.length - 1} title={f.name} sub={f.serving} kcal={f.kcal * f.qty} value={`×${f.qty}`} onDown={() => setFoods(foods.flatMap(x => (x.key !== f.key ? [x] : x.qty <= 0.5 ? [] : [{ ...x, qty: x.qty - 0.5 }])))} onUp={() => setFoods(foods.map(x => (x.key === f.key ? { ...x, qty: x.qty + 0.5 } : x)))} />)}{!foods.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>
+          <Section title="언제 드셨어요?"><Seg items={SLOTS} value={slot} onChange={setSlot} /></Section>
+          <Section title="다르게 나왔나요?"><Field accessibilityLabel="다르게 나온 점" value={fix} onChangeText={setFix} maxLength={200} placeholder="예) 샐러드가 아니라 버섯 국수예요" /><Btn title="고쳐서 다시 분석" kind="soft" icon="spark" off={!fix.trim()} onPress={() => go(true)} /></Section></>}
+        {works && <Section top title={`찾은 운동 ${works.length}개`}><View style={{ marginTop: -8 }}>{works.map((w, i) => { const min = (n: number) => setWorks(works.map((x, k) => (k === i ? { ...x, minutes: n } : x))); return <Line key={i} last={i === works.length - 1} title={w.name} kcal={burn(w.met, kg, w.minutes)} value={`${w.minutes}분`} onX={() => setWorks(works.filter((_, k) => k !== i))} onDown={() => min(Math.max(1, w.minutes - 5))} onUp={() => min(Math.min(600, w.minutes === 1 ? 5 : w.minutes + 5))} />; })}{!works.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>}
+      </Screen>
+    );
+  }
+  const pic1 = Math.min(250, Math.max(120, height - 490)); // 작은 휴대폰에서도 개인정보 안내가 버튼 위에 보이게 그림을 줄인다
+  const photoFirst = by === 'photo' && !pic;
   return (
-    <Screen title={done ? '이렇게 기록할까요?' : meal ? '무엇을 드셨어요?' : '어떤 운동을 했어요?'} footer={done ? <View style={{ flexDirection: 'row', gap: 8 }}><Btn title="다시 하기" kind="soft" onPress={() => { setFoods(null); setWorks(null); setFix(''); }} style={{ flex: 1 }} /><Btn title="기록하기" off={busy || !(foods?.length || works?.length)} onPress={save} style={{ flex: 1 }} /></View> : <Btn title={busy ? '' : '분석하기'} icon="spark" busy={busy} off={!text.trim() && !pic} onPress={() => go()} />}>
-      {!done && <View style={[S.between, { marginTop: -12, gap: 12 }]}><T c={C.sub} style={{ flex: 1 }}>{busy ? '살펴보고 있어요. 사진에 따라 1분쯤 걸릴 수 있어요.' : meal ? '양을 정확히 몰라도 괜찮아요. 나중에 고칠 수 있어요.' : '세트, 횟수, 시간 중 편한 대로 적으세요.'}</T>{busy && <ActivityIndicator color={C.ink} />}</View>}
-      {config.demo && !done && <Card style={{ backgroundColor: C.soft }}><T v="sub" c={C.ink}>미리보기에서는 보고 있는 분의 Claude 계정으로 분석해요. 로그인이 필요하고 내 사용량을 써요.</T></Card>}
-      {config.freeAi && !done && <T v="sub">얼굴이나 주소가 보이는 사진, 개인정보는 올리지 마세요. Google Gemini가 분석해요.</T>}
-      {meal && <Seg items={SLOTS} value={slot} onChange={setSlot} />}
-      {pic && <View><Image source={{ uri: photoUri(pic.saved) }} accessibilityLabel="분석할 음식 사진" style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 20 }} />{!done && !busy && <View style={{ position: 'absolute', right: 10, top: 10 }}><IconBtn name="x" label="사진 지우기" bg={C.white} onPress={() => { removePhoto(pic.saved); setPic(null); }} /></View>}</View>}
-      {!done && <>{meal && !pic && <View style={{ flexDirection: 'row', gap: 8 }}><Btn title="사진 찍기" icon="camera" kind="line" onPress={() => photo('camera')} style={{ flex: 1 }} /><Btn title="앨범" icon="image" kind="line" onPress={() => photo('library')} style={{ flex: 1 }} /></View>}<Field multiline maxLength={500} editable={!busy} value={text} onChangeText={setText} placeholder={meal ? '예) 김치볶음밥 한 그릇, 계란프라이 하나, 콜라 반 캔' : '예) 스쿼트 60kg 5세트 8회, 러닝머신 20분'} /></>}
-      {foods && <><Card><MacroLine foods={foods} /></Card><Section title="찾은 음식"><Card style={{ gap: 0 }}>{foods.map((f, i) => <Row key={f.key} last={i === foods.length - 1} title={f.name} sub={`${f.serving}, ${Math.round(f.kcal * f.qty)}kcal`} right={<Stepper label={f.name} value={`×${f.qty}`} onDown={() => setFoods(foods.flatMap(x => (x.key !== f.key ? [x] : x.qty <= 0.5 ? [] : [{ ...x, qty: x.qty - 0.5 }])))} onUp={() => setFoods(foods.map(x => (x.key === f.key ? { ...x, qty: x.qty + 0.5 } : x)))} />} />)}</Card></Section><Section title="다르게 나왔나요?"><Field value={fix} onChangeText={setFix} maxLength={200} editable={!busy} placeholder="예) 샐러드가 아니라 버섯 국수예요" /><Btn title="고쳐서 다시 분석" kind="soft" icon="spark" busy={busy} off={!fix.trim()} onPress={() => go(true)} /></Section></>}
-      {works && <Card style={{ gap: 0 }}>{works.map((w, i) => <Row key={i} last={i === works.length - 1} title={w.name} sub={`${w.minutes}분, ${burn(w.met, kg, w.minutes)}kcal`} right={<IconBtn name="x" label={`${w.name} 빼기`} onPress={() => setWorks(works.filter((_, k) => k !== i))} />} />)}</Card>}
-      {done && <T v="sub">{`${note ? note + '\n' : ''}AI가 추정한 값이라 실제와 다를 수 있어요. 양을 확인하고 기록해 주세요.`}</T>}
+    <Screen tone={tone} title={meal ? `${slotName} 기록` : '운동 기록'} big={false} footer={photoFirst ? <View style={{ gap: 10 }}><Btn title="사진 찍기" icon="camera" onPress={() => photo('camera')} /><Btn title="앨범에서 고르기" icon="image" kind="tone" onPress={() => photo('library')} /></View> : <Btn title="분석하기" icon="spark" off={!text.trim() && !pic} onPress={() => go()} />}>
+      {bar}
+      {meal && !pic && <Seg items={[{ id: 'photo', name: '사진으로' }, { id: 'text', name: '글로' }]} value={by} onChange={setBy} />}
+      {pic ? <><View><Image source={{ uri: photoUri(pic.saved) }} accessibilityLabel="분석할 음식 사진" style={{ width: '100%', aspectRatio: 1.1, maxHeight: 480, borderRadius: 32, backgroundColor: C.fireSoft }} /><View style={{ position: 'absolute', right: 12, top: 12 }}><IconBtn name="x" label="사진 지우기" bg={C.white} onPress={() => { removePhoto(pic.saved); setPic(null); }} /></View></View><Field label="덧붙일 말이 있나요? (안 적어도 돼요)" maxLength={500} value={text} onChangeText={setText} placeholder="예) 밥은 반만 먹었어요" /></>
+        : photoFirst ? <View style={{ flexGrow: 1, gap: 6 }}><D size={34} accessibilityRole="header">{'먹기 전에\n한 장 찍어 주세요'}</D><View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: pic1 }}><Art name="camera" size={pic1} bob /></View></View>
+        : <><View style={{ flexDirection: 'row', alignItems: 'center' }}><D size={width < 360 ? 26 : 32} accessibilityRole="header" style={{ flex: 1 }}>{meal ? '드신 걸 편하게\n적어 주세요' : '어떤 운동을\n했어요?'}</D><Art name={meal ? 'eat' : 'run'} size={116} /></View>
+          <Field accessibilityLabel={meal ? '먹은 음식' : '한 운동'} multiline maxLength={500} value={text} onChangeText={setText} placeholder={meal ? '예) 김치볶음밥 한 그릇, 계란프라이 하나, 콜라 반 캔' : '예) 스쿼트 60kg 5세트 8회, 러닝머신 20분'} />
+          <View style={{ gap: 10 }}><T v="sub" style={{ fontWeight: '600' }}>이렇게 적으면 돼요</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(meal ? ['김밥 한 줄', '아메리카노 한 잔', '된장찌개에 밥 반 공기', '치킨 두 조각'] : ['걷기 30분', '러닝머신 20분', '스쿼트 5세트 10회', '수영 40분']).map(x => <Chip key={x} label={x} icon="plus" onPress={() => add(x)} />)}</View></View></>}
+      <View style={{ gap: 10 }}><T v="sub" style={{ fontWeight: '600' }}>{meal ? '양을 정확히 몰라도 괜찮아요. 나중에 고칠 수 있어요.' : '세트, 횟수, 시간 중 편한 대로 적으세요.'}</T>
+        {config.demo && <DeepCard style={{ padding: 16 }}><T v="sub">미리보기에서는 보고 있는 분의 Claude 계정으로 분석해요. 로그인이 필요하고 내 사용량을 써요.</T></DeepCard>}
+        {config.freeAi && <T v="sub" style={{ fontWeight: '600' }}>얼굴이나 주소가 보이는 사진, 개인정보는 올리지 마세요. Google Gemini가 분석해요.</T>}</View>
     </Screen>
   );
+}
+/** 기다리는 화면. 진행률은 알 수 없으니 지어내지 않고, 걸리는 시간과 다음에 할 수 있는 일을 알려준다 */
+function Thinking({ meal, photo }: { meal: boolean; photo: boolean }) {
+  const say = meal ? [photo ? '사진을 살펴보고 있어요' : '적어준 글을 읽고 있어요', '양이 달라도 괜찮아요. 바로 고칠 수 있어요', '조금만 기다려 주세요', '아직 살펴보고 있어요. 조금만 더요'] : ['적어준 운동을 읽고 있어요', '시간이 달라도 바로 고칠 수 있어요', '조금만 기다려 주세요', '아직 살펴보고 있어요. 조금만 더요'];
+  const [i, setI] = useState(0); const last = say.length - 1;
+  useEffect(() => { if (i >= last) return; const t = setTimeout(() => setI(i + 1), i === 0 ? 3500 : 7000); return () => clearTimeout(t); }, [i, last]);
+  return <View accessibilityLiveRegion="polite" style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingBottom: 60 }}><Bubble text={say[i]} size={18} /><Art name="think" size={260} bob /><View style={{ flexDirection: 'row', gap: 8 }} aria-hidden>{say.map((_, k) => <Dot key={k} k={k} />)}</View><T v="sub" style={{ fontWeight: '600', textAlign: 'center' }}>{`${photo ? '사진에 따라 1분쯤 걸릴 수 있어요.\n' : ''}이 화면을 나가면 결과를 볼 수 없어요.`}</T></View>;
+}
+function Dot({ k }: { k: number }) {
+  const v = useRef(new Animated.Value(0.3)).current;
+  useEffect(() => { if (isStill()) return; const n = Platform.OS !== 'web'; const l = Animated.loop(Animated.sequence([Animated.delay(k * 160), Animated.timing(v, { toValue: 1, duration: 320, useNativeDriver: n }), Animated.timing(v, { toValue: 0.3, duration: 320, useNativeDriver: n }), Animated.delay((3 - k) * 160)])); l.start(); return () => l.stop(); }, [k, v]);
+  return <Animated.View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: C.white, opacity: v }} />;
+}
+/** 찾은 결과 한 줄. 이름과 열량은 위에, 양을 바꾸는 버튼은 오른쪽에 */
+function Line({ title, sub, kcal, value, onDown, onUp, onX, last }: { title: string; sub?: string; kcal: number; value: string; onDown: () => void; onUp: () => void; onX?: () => void; last: boolean }) {
+  return <View style={{ minHeight: 84, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}><View style={{ flex: 1, gap: 1 }}><T v="strong" style={{ fontSize: 17 }} numberOfLines={3}>{title}</T>{!!sub && <T v="sub" numberOfLines={1}>{sub}</T>}<D size={19} c={C.ink}>{Math.round(kcal).toLocaleString('ko-KR')}<T v="tiny"> kcal</T></D></View><Stepper label={title} value={value} onDown={onDown} onUp={onUp} />{onX && <IconBtn name="x" label={`${title} 빼기`} color={C.faint} onPress={onX} />}</View>;
 }

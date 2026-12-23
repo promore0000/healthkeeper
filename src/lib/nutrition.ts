@@ -15,6 +15,8 @@ export const DIETS: { id: Diet; name: string; hint: string; ratio: [number, numb
   { id: 'keto', name: '키토 식단', hint: '탄수화물을 크게 줄여요.', ratio: [10, 20, 70] },
   { id: 'vegan', name: '비건 식단', hint: '식물성으로 먹어요.', ratio: [55, 18, 27] },
 ];
+/** 임신·수유 중이거나 치료 중이면 탄수화물을 크게 줄이는 식단은 권하지 않는다 */
+export const dietsFor = (care: boolean) => DIETS.filter(d => !(care && d.id === 'keto'));
 /** Mifflin-St Jeor */
 export const bmr = (p: Pick<Profile, 'sex' | 'age' | 'height'>, kg: number) =>
   Math.round(10 * kg + 6.25 * p.height - 5 * p.age + (p.sex === 'male' ? 5 : -161));
@@ -73,3 +75,19 @@ export function macroPct(n: Nutri): [number, number, number] {
 }
 export const waterGoal = (kg: number) => Math.min(2500, Math.max(1500, Math.round(kg * 30 / 100) * 100));
 export const parseNum = (s: string) => { const n = parseFloat(s.replace(/,/g, '')); return Number.isFinite(n) && n >= 0 ? n : 0; };
+/** 감량 목표로 고를 수 있는 여유가 없으면(이미 정상 범위의 맨 아래) true */
+export const noRoom = (kg: number, cm: number) => kg - minHealthyWeight(cm) < 0.5;
+/** 목표 몸무게의 첫 제안. 감량은 5%쯤, 되도록 BMI 20 아래로는 권하지 않고 건강한 최소 체중 밑으로는 절대 내려가지 않는다 */
+export function goalDefault(goal: Profile['goal'], kg: number, cm: number): number {
+  const r = (n: number) => Math.round(n * 10) / 10; const min = minHealthyWeight(cm), soft = Math.ceil(20 * (cm / 100) ** 2 * 10) / 10;
+  if (goal === 'lose') { const g = Math.max(r(Math.round(kg * 0.95 * 2) / 2), kg > soft + 1 ? soft : min); return g < kg ? g : r(Math.max(min, kg - 0.1)); }
+  if (goal === 'gain') return Math.min(300, Math.max(r(kg + 2), min));
+  return kg;
+}
+/** 목표까지 걸리는 주 수의 어림값. 체중 1kg을 7700kcal로 보고, 처음과 목표 체중에서의 하루 열량 차이를 평균 낸다. 유지이거나 차이가 거의 없으면 null */
+export function weeksToGoal(p: Profile): number | null {
+  if (p.goal === 'keep' || (p.goal === 'lose' && loseBlock(p, p.startWeight))) return null;
+  const gap = (kg: number) => target(p, kg).kcal - tdee(p, kg); const day = (gap(p.startWeight) + gap(p.goalWeight)) / 2, diff = p.goalWeight - p.startWeight;
+  if (Math.abs(day) < 30 || diff * day <= 0) return null;
+  return Math.max(1, Math.ceil(diff * 7700 / day / 7));
+}
