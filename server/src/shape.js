@@ -6,3 +6,14 @@ export const shapeMeal = r => ({ note: clip(r?.note, 200), foods: list(r?.foods,
 export const shapeWorkout = r => ({ items: list(r?.items, 15).map(i => ({ name: clip(i?.name, 40), minutes: Math.round(num(i?.minutes, 600)), met: num(i?.met, 15) })).filter(i => i.name) });
 export const shapeReport = r => ({ summary: clip(r?.summary, 300), good: list(r?.good, 3).map(x => clip(x, 80)).filter(Boolean), improve: list(r?.improve, 3).map(x => clip(x, 80)).filter(Boolean) });
 export const mealText = (text, before) => [text && `사용자 메모: ${text}`, before && `이전 분석: ${before}\n위 분석이 틀려서 사용자가 메모로 바로잡았다. 메모를 반영해 처음부터 다시 분석한다.`].filter(Boolean).join('\n') || '이 사진의 음식을 분석해 주세요.';
+const TOPICS = ['food', 'protein', 'craving', 'workout', 'water', 'weight', 'general', 'none'];
+const plain = (v, n) => clip(typeof v === 'string' ? v.replace(/\*\*|__|^#+\s*/gm, '') : '', n);
+/** 코치 답변. JSON이 아니면 글만 담는다. text는 대화 기록과 예전 앱을 위한 전체 글이다. */
+export function shapeCoach(raw) {
+  let r = raw; if (typeof raw === 'string') { try { r = JSON.parse(raw); } catch { r = { answer: raw, topic: 'none' }; } } if (!r || typeof r !== 'object') r = {};
+  const topic = TOPICS.includes(r.topic) ? r.topic : 'general'; const quiet = topic === 'none';
+  const sections = list(r.sections, 4).map(s => ({ title: plain(s?.title, 30), steps: !!s?.steps, items: list(s?.items, 12).map(x => plain(x, 250).replace(/^(\d+[.)]|[-•])\s*/, '')).filter(Boolean) })).filter(s => s.items.length);
+  const o = { answer: plain(r.answer, 800), sections, tip: plain(r.tip, 300), topic, foods: quiet ? [] : shapeMeal({ foods: list(r.foods, 3) }).foods.map(({ guess: _g, ...f }, i) => ({ ...f, vegan: !!r.foods[i]?.vegan })).filter(f => f.kcal > 0), workouts: quiet ? [] : shapeWorkout({ items: list(r.workouts, 6) }).items.filter(w => w.minutes > 0 && w.met > 0), next: list(r.next, 3).map(x => plain(x, 40)).filter(Boolean) };
+  const text = [o.answer, ...sections.map(s => [s.title, ...s.items.map((x, i) => (s.steps ? `${i + 1}. ${x}` : `- ${x}`))].filter(Boolean).join('\n')), o.tip].filter(Boolean).join('\n\n');
+  return { text, ...o };
+}

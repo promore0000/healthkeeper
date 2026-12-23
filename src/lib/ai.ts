@@ -1,8 +1,8 @@
-import { useStore, daysBack, goalOn, weightOn } from '../store';
+import { useStore, dayStat, daysBack, goalOn, weightOn } from '../store';
 import { confirm, toast } from '../ui/kit';
 import { config } from '../config';
 import { alert } from '../ui/kit';
-import { bmi, sum } from './nutrition'; import { hm, WEEK, ymd } from './date'; import { SLOTS } from './types';
+import { bmi, sum } from './nutrition'; import { hm, WEEK, ymd } from './date'; import { SLOTS } from './types'; import { slotAt, type Me } from './fit'; import { addDays, monday } from './date';
 import { score } from './report'; import { waterGoalOn } from '../store';
 export async function askConsent(): Promise<boolean> {
   const age = useStore.getState().profile?.age ?? 0;
@@ -29,4 +29,9 @@ export function aiContext(end = ymd()): string {
     ...days.map(d => `${d.date}: ${d.logged ? `${Math.round(d.intake.kcal)}kcal 단백질 ${Math.round(d.intake.protein)}g 나트륨 ${Math.round(d.intake.sodium)}mg` : '식사 기록 없음'}, 운동 ${d.minutes}분, 물 ${d.water}ml${d.weight ? `, ${d.weight}kg` : ''}`),
     ...(end === ymd() ? [`오늘 남은 양: ${Math.round(g.kcal - today.intake.kcal)}kcal, 단백질 ${Math.round(g.protein - today.intake.protein)}g`, ...SLOTS.map(x => { const f = s.meals[end]?.[x.id]?.foods ?? []; return `오늘 ${x.name}: ${f.length ? `${f.map(y => y.name).join(', ')} (${Math.round(sum(f).kcal)}kcal)` : '기록 없음'}`; })] : []),
   ].filter(Boolean).join('\n');
+}
+/** 휴대폰 안에서만 쓰는 내 상태. 서버로 보내지 않는다. */
+export function meNow(): Me | null {
+  const s = useStore.getState(), d = ymd(), p = s.profile; if (!p) return null; const t = dayStat(s, d); const mon = monday(d); const old = Object.keys(s.weights).filter(x => x >= addDays(d, -14) && x <= d).sort();
+  return { p, kg: weightOn(s, d), goal: goalOn(s, d), eaten: t.intake, done: SLOTS.map(x => x.id).filter(x => s.meals[d]?.[x]?.foods.length), slot: slotAt(new Date().getHours()), weekMinutes: s.workouts.filter(w => w.date >= mon && w.date <= d).reduce((a, w) => a + w.minutes, 0), water: t.water, waterGoal: waterGoalOn(s, d), weightDiff: old.length > 1 ? s.weights[old[old.length - 1]] - s.weights[old[0]] : null };
 }

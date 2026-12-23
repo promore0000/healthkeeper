@@ -1,8 +1,8 @@
 import express from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { checkSchema, checkSystem, coachPublic, coachSystem, mealSchema, mealSystem, reportSchema, reportSystem, workoutSchema, workoutSystem } from './prompts.js';
-import { clip, mealText, shapeMeal, shapeReport, shapeWorkout } from './shape.js';
+import { checkSchema, checkSystem, coachPublic, coachSchema, coachSystem, mealSchema, mealSystem, reportSchema, reportSystem, workoutSchema, workoutSystem } from './prompts.js';
+import { clip, mealText, shapeCoach, shapeMeal, shapeReport, shapeWorkout } from './shape.js';
 import { page } from './pages.js';
 
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
@@ -53,12 +53,12 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     return shapeWorkout(JSON.parse(await ai({ system: workoutSystem, messages: [{ role: 'user', content: text }], schema: workoutSchema, maxTokens: 800 })));
   }));
   app.post('/v1/coach', guard, run(async b => {
-    const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12).map(m => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: clip(m?.text, 1000) })).filter(m => m.content);
+    const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12).map(m => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: clip(m?.text, m?.role === 'assistant' ? 1800 : 1000) })).filter(m => m.content);
     while (msgs.length && msgs[0].role !== 'user') msgs.shift();
     if (!msgs.length || msgs.at(-1).role !== 'user') return null;
     // 무료 Gemini에는 개인 기록을 보내지 않는다. 앱이 보내더라도 버린다.
-    if (provider === 'gemini') return { text: (await ai({ system: `${coachPublic}\n현재 한국 시각: ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16)}`, messages: msgs, maxTokens: 900, fast: true })).trim() };
-    return { text: (await ai({ system: coachSystem + `\n\n<user_data>\n${clip(b.context, 3000).replace(/[<>]/g, '')}\n</user_data>`, messages: msgs, maxTokens: 900 })).trim() };
+    const system = provider === 'gemini' ? `${coachPublic}\n현재 한국 시각: ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16)}` : `${coachSystem}\n\n<user_data>\n${clip(b.context, 3000).replace(/[<>]/g, '')}\n</user_data>`;
+    const out = shapeCoach(await ai({ system, messages: msgs, schema: coachSchema, maxTokens: 2500, fast: true })); if (!out.text) throw new Error('empty'); return out;
   }));
   app.post('/v1/report', guard, run(async b => {
     const c = clip(b.context, 3000); if (!c || provider === 'gemini') return null;

@@ -2,8 +2,8 @@
 import { config } from '../config';
 import type { SharedItem } from './shared';
 import { ApiError } from './apiError';
-import { coachSystem, mealSchema, mealSystem, reportSchema, reportSystem, workoutSchema, workoutSystem } from '../../server/src/prompts';
-import { mealText, shapeMeal, shapeReport, shapeWorkout } from '../../server/src/shape';
+import { coachSchema, coachSystem, mealSchema, mealSystem, reportSchema, reportSystem, workoutSchema, workoutSystem } from '../../server/src/prompts';
+import { mealText, shapeCoach, shapeMeal, shapeReport, shapeWorkout } from '../../server/src/shape';
 import { FOODS } from '../data/foods';
 import { addDays, ymd } from '../lib/date';
 import type { Eaten, Slot } from '../lib/types';
@@ -22,7 +22,7 @@ const MSG: Record<string, string> = {
 const blob = (b64: string) => { const s = atob(b64); return new Blob([Uint8Array.from(s, c => c.charCodeAt(0))], { type: 'image/jpeg' }); };
 const ask = (system: string, schema: object, input: string) => `${system}\n\n다음 JSON 스키마에 맞는 JSON 객체 하나만 출력한다. 다른 글은 쓰지 않는다.\n${JSON.stringify(schema)}\n\n<input>\n${input.replace(/[<>]/g, '')}\n</input>`;
 interface Body { text?: string; image?: string; before?: string; context?: string; messages?: { role: 'user' | 'assistant'; text: string }[] }
-export async function demoApi(path: string, body: unknown, onText?: (t: string) => void, method?: 'DELETE'): Promise<unknown> {
+export async function demoApi(path: string, body: unknown, _onText?: (t: string) => void, method?: 'DELETE'): Promise<unknown> {
   if (path.startsWith('/v1/shared')) return demoShared(path, body, method);
   const sample = await ready; if (!sample) throw new ApiError('preview', LOGIN); const b = (body ?? {}) as Body;
   try {
@@ -34,7 +34,7 @@ export async function demoApi(path: string, body: unknown, onText?: (t: string) 
     if (path === '/v1/report') return shapeReport(await sample.json(ask(reportSystem, reportSchema, b.context ?? ''), { cache: false }));
     const turns = (b.messages ?? []).map(m => ({ role: m.role, content: m.text })); while (turns.length && turns[0].role !== 'user') turns.shift();
     const rules = `${coachSystem}\n\n<user_data>\n${(b.context ?? '').replace(/[<>]/g, '')}\n</user_data>\n\n여기까지는 지시이고, 다음부터가 사용자와의 대화다.`;
-    return { text: (await sample([{ role: 'user', content: rules }, ...turns], { cache: false, onText: u => onText?.(u.text) })).text.trim() };
+    return shapeCoach(await sample.json([{ role: 'user', content: `${rules}\n다음 JSON 스키마에 맞는 JSON 객체 하나만 출력한다.\n${JSON.stringify(coachSchema)}` }, ...turns], { cache: false }));
   } catch (e) { if (e instanceof ApiError) throw e; throw new ApiError('preview', MSG[(e as { code?: string })?.code ?? ''] ?? '답을 가져오지 못했어요. 잠시 후 다시 해보세요.'); }
 }
 /** 미리보기의 공유 기능은 서버 없이 이 화면 안에서만 흉내 낸다 */

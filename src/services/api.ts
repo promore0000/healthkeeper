@@ -1,7 +1,7 @@
 import { config } from '../config';
 import { useStore } from '../store';
 import { demoApi } from './demo';
-import type { AiReport, ChatMsg, Food } from '../lib/types';
+import type { AiReport, ChatMsg, CoachReply, Food } from '../lib/types';
 import { ApiError } from './apiError';
 export { ApiError };
 export async function call<T>(path: string, body?: unknown, onText?: (t: string) => void, method?: 'DELETE'): Promise<T> {
@@ -23,7 +23,7 @@ export interface AiWorkout { name: string; minutes: number; met: number }
 export const api = {
   meal: (p: { text?: string; image?: string; before?: string }) => call<{ foods: AiFood[]; note: string }>('/v1/meal', p),
   workout: (text: string) => call<{ items: AiWorkout[] }>('/v1/workout', { text }),
-  coach: (messages: Pick<ChatMsg, 'role' | 'text'>[], context: string, onText?: (t: string) => void) => call<{ text: string }>('/v1/coach', { messages, context }, onText),
+  coach: (messages: Pick<ChatMsg, 'role' | 'text'>[], context: string, onText?: (t: string) => void) => call<CoachReply>('/v1/coach', { messages, context }, onText),
   report: (context: string) => call<Omit<AiReport, 'week'>>('/v1/report', { context }),
   foods: async (q: string): Promise<Food[]> => (config.demo || !config.api ? [] : (await call<{ foods: Food[] }>('/v1/foods?q=' + encodeURIComponent(q))).foods),
 };

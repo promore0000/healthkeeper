@@ -5,7 +5,8 @@ import { burn, EXERCISES } from '../src/data/exercises';
 import { MAX_HOURS, PLANS, scheduled, shouldAutoStart } from '../src/lib/fasting';
 import { score, type DayStat } from '../src/lib/report';
 import { addDays, monday, monthGrid, ymd } from '../src/lib/date';
-import type { Profile } from '../src/lib/types';
+import type { CoachFood, Profile } from '../src/lib/types';
+import { budget, fit, josa, slotAt, type Me } from '../src/lib/fit';
 const P: Profile = { name: 't', sex: 'female', age: 28, height: 163, startWeight: 62, goalWeight: 56, goal: 'lose', activity: 'light', diet: 'balanced', care: false };
 describe('목표 열량', () => {
   it('Mifflin-St Jeor', () => { expect(bmr(P, 62)).toBe(1338); expect(bmr({ sex: 'male', age: 30, height: 175 }, 70)).toBe(1649); });
@@ -51,4 +52,17 @@ describe('먹은 양', () => {
   const b = { serving: '1개 100g', kcal: 90 };
   it('kcal로 적으면 무게와 영양이 함께 바뀐다', () => { const q = toQty(b, 20, 'kcal'); expect(Math.round(q * 90)).toBe(20); expect(amountText(b, q)).toBe('22.2g'); expect(fromQty(b, q, 'kcal')).toBe(20); });
   it('단위를 읽는다', () => { expect(measure('1잔 355ml')).toEqual({ n: 355, u: 'ml' }); expect(measure('1인분 (전체의 1/2)')).toBeNull(); expect(measure('250g')).toEqual({ n: 250, u: 'g' }); expect(units({ serving: '1캔 355ml', kcal: 0 }).map(x => x.id)).toEqual(['g', 'qty']); });
+});
+
+describe('코치 답변을 나에게 맞추기', () => {
+  const Z = { kcal: 0, carb: 0, protein: 0, fat: 0, sugar: 0, sodium: 0 }; const goal = target(P, 62);
+  const me = (o: Partial<Me> = {}): Me => ({ p: P, kg: 62, goal, eaten: Z, done: [], slot: 'dinner', weekMinutes: 60, water: 500, waterGoal: 1900, weightDiff: null, ...o });
+  const food = (o: Partial<CoachFood> = {}): CoachFood => ({ ...Z, name: '들깨탕', serving: '1그릇', kcal: 450, protein: 35, sodium: 1500, vegan: false, ...o }); const ask = (foods: CoachFood[], m: Me) => fit({ topic: 'food', foods, workouts: [] }, m)!;
+  it('많으면 덜어 먹고, 적으면 곁들이고, 끼니를 거르게 하지 않는다', () => {
+    expect(ask([food()], me()).qty).toBe(1); expect(ask([food({ kcal: 900 })], me()).qty).toBe(0.5); expect(ask([food({ kcal: 200, protein: 5 })], me()).lines.join()).toContain('곁들이세요'); expect(ask([food({ kcal: 900 })], me({ p: { ...P, goal: 'gain' } })).qty).toBe(1);
+    expect(budget(me({ eaten: { ...Z, kcal: 5000 }, done: ['lunch'] }))).toBeGreaterThan(goal.kcal * 0.2);
+  });
+  it('기록에 따라 단백질과 나트륨을 알려준다', () => { const l = ask([food()], me({ eaten: { ...Z, kcal: 900, protein: 30, sodium: 1200 }, done: ['breakfast', 'lunch'] })).lines.join(); expect(l).toContain('65g'); expect(l).toContain('2,700mg'); });
+  it('감량이 막힌 사람에게는 줄이라고 하지 않고, 힘든 이야기에는 숫자를 붙이지 않는다', () => { const f = ask([food({ kcal: 1200 })], me({ p: { ...P, care: true } })); expect(f.qty).toBe(1); expect(f.lines.join()).not.toContain('덜어'); expect(fit({ topic: 'none', foods: [], workouts: [] }, me())).toBeNull(); expect(fit({ topic: 'weight', foods: [], workouts: [] }, me({ p: { ...P, care: true } }))).toBeNull(); });
+  it('여러 메뉴 중 맞는 것을 고른다', () => { const f = ask([food({ name: '라면', kcal: 1100, protein: 10 }), food({ name: '두부 비빔밥', vegan: true })], me({ p: { ...P, diet: 'vegan' } })); expect(f.best).toBe(1); expect(f.lines[0]).toContain('두부 비빔밥이'); expect(josa('샐러드', '이', '가')).toBe('샐러드가'); expect(slotAt(19)).toBe('dinner'); });
 });

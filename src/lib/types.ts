@@ -19,7 +19,10 @@ export interface FastSession { start: number; hours: number }
 export interface FastRecord extends FastSession { id: string; end: number; level?: number }
 export interface FastSchedule { on: boolean; days: boolean[]; hour: number; hours: number }
 export interface Reminder { id: string; label: string; hour: number; minute: number; on: boolean }
-export interface ChatMsg { id: string; role: 'user' | 'assistant'; text: string; at: number; demo?: boolean }
+export interface CoachFood extends Nutri { name: string; serving: string; vegan: boolean }
+export type Topic = 'food' | 'protein' | 'craving' | 'workout' | 'water' | 'weight' | 'general' | 'none';
+export interface CoachReply { text: string; answer: string; sections: { title: string; steps: boolean; items: string[] }[]; tip: string; topic: Topic; foods: CoachFood[]; workouts: { name: string; minutes: number; met: number }[]; next: string[] }
+export interface ChatMsg { id: string; role: 'user' | 'assistant'; text: string; at: number; demo?: boolean; reply?: CoachReply; fit?: { lines: string[]; best: number; qty: number } | null }
 export interface Supplement { id: string; name: string }
 export interface SavedMeal { id: string; name: string; foods: Eaten[] }
 export interface AiReport { week: string; summary: string; good: string[]; improve: string[]; demo?: boolean }
