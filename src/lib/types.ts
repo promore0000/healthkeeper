@@ -13,11 +13,22 @@ export interface Profile {
   hard?: Hard;
 }
 export interface Nutri { kcal: number; carb: number; protein: number; fat: number; sugar: number; sodium: number }
-export interface Food extends Nutri { id: string; name: string; brand?: string; serving: string; source: 'basic' | 'public' | 'mine' | 'recipe' | 'ai' | 'shared' }
+export interface Food extends Nutri { id: string; name: string; brand?: string; /** 포장의 바코드 번호 */ barcode?: string; serving: string; source: 'basic' | 'public' | 'mine' | 'recipe' | 'ai' | 'shared' }
 export interface Eaten extends Food { key: string; qty: number }
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export interface Meal { foods: Eaten[]; memo?: string; photo?: string; time?: string }
-export interface Workout { id: string; date: string; name: string; minutes: number; kcal: number; memo?: string }
+/** 근력 운동 한 세트 */
+export interface SetLog { kg?: number; reps: number; done: boolean }
+export interface Workout { id: string; date: string; name: string; minutes: number; kcal: number; memo?: string; sets?: SetLog[] }
+/** 자주 하는 운동을 묶어 둔 것 */
+export interface Routine { id: string; name: string; items: { name: string; minutes: number; sets?: { kg?: number; reps: number }[] }[] }
+/** 코인이 들어오고 나간 기록. key가 같으면 두 번 주지 않는다 */
+export interface Coin { key: string; label: string; n: number; at: number }
+/** 마이룸에 놓은 물건. x, y는 방 크기에 대한 비율(0~1) */
+export interface Placed { id: string; x: number; y: number; flip?: boolean }
+export interface MyRoomState { wall: string; floor: string; items: Placed[]; wear: Partial<Record<'head' | 'face' | 'body' | 'hand', string>>; color: string }
+/** 함께하기 방. 방의 내용은 서버에 있고 기기에는 들어간 방의 번호와 내 별명만 둔다 */
+export interface RoomRef { id: string; name: string; nick: string }
 export interface Diary { mood?: string; sleep?: string; bowel?: string; body?: string; period?: string; text?: string }
 export interface FastSession { start: number; hours: number }
 export interface FastRecord extends FastSession { id: string; end: number; level?: number }
