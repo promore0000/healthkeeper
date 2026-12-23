@@ -50,8 +50,15 @@ export const Bar = ({ v, color, bg = C.soft, h = 8 }: { v: number; color: string
 export function Stepper({ value, onDown, onUp, label }: { value: string; onDown: () => void; onUp: () => void; label: string }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><IconBtn name="minus" label={`${label} 줄이기`} onPress={onDown} bg={C.soft} /><T v="strong" style={{ minWidth: 58, textAlign: 'center' }}>{value}</T><IconBtn name="plus" label={`${label} 늘리기`} onPress={onUp} bg={C.soft} /></View>;
 }
+/** 버튼으로 1씩 바꾸거나 숫자를 눌러 직접 적는다 */
+function TimeBox({ value, max, unit, onChange }: { value: number; max: number; unit: string; onChange: (n: number) => void }) {
+  const [txt, setTxt] = useState<string | null>(null); const step = (d: number) => { setTxt(null); onChange((value + d + max + 1) % (max + 1)); };
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><IconBtn name="minus" label={`${unit} 줄이기`} onPress={() => step(-1)} bg={C.soft} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 66, height: 44, borderRadius: 12, borderWidth: 1, borderColor: txt === null ? C.line : C.green }}><TextInput accessibilityLabel={`${unit} 직접 입력`} keyboardType="number-pad" inputMode="numeric" maxLength={2} selectTextOnFocus value={txt ?? String(value)} onFocus={() => setTxt(String(value))} onBlur={() => setTxt(null)} onSubmitEditing={() => setTxt(null)} onChangeText={t => { const d = t.replace(/\D/g, ''); setTxt(d); if (d && Number(d) <= max) onChange(Number(d)); }} style={[{ width: 30, height: 42, padding: 0, textAlign: 'right', fontSize: 16, fontWeight: '600', color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} /><T v="strong" style={{ paddingLeft: 2 }}>{unit}</T></View>
+    <IconBtn name="plus" label={`${unit} 늘리기`} onPress={() => step(1)} bg={C.soft} /></View>;
+}
 export function TimePick({ hour, minute, onChange, noMinute }: { hour: number; minute: number; onChange: (h: number, m: number) => void; noMinute?: boolean }) {
-  return <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}><Stepper label="시" value={`${hour}시`} onDown={() => onChange((hour + 23) % 24, minute)} onUp={() => onChange((hour + 1) % 24, minute)} />{!noMinute && <Stepper label="분" value={`${minute}분`} onDown={() => onChange(hour, (minute + 50) % 60)} onUp={() => onChange(hour, (minute + 10) % 60)} />}</View>;
+  return <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}><TimeBox unit="시" value={hour} max={23} onChange={h => onChange(h, minute)} />{!noMinute && <TimeBox unit="분" value={minute} max={59} onChange={m => onChange(hour, m)} />}</View>;
 }
 export function Toggle({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
   return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: on }} hitSlop={10} onPress={() => { tap(); onPress(); }} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: on ? C.green : '#C6D1CA' }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white, marginLeft: on ? 20 : 0 }} /></Pressable>;
