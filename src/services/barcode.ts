@@ -64,7 +64,7 @@ export function labelDoubt(l: Vals): string {
   return l.carb * 4 + l.protein * 4 + l.fat * 9 > l.kcal * 1.6 + 40 || l.protein * 4 + l.fat * 9 > l.kcal * 1.25 + 15 ? '열량과 탄수화물, 단백질, 지방이 서로 맞지 않아요. 숫자를 한 번 더 봐주세요.' : '';
 }
 export const barcode = {
-  label: (image: string) => { if (config.demo) throw new ApiError('preview', '미리보기에서는 성분표를 읽을 수 없어요. 직접 적어 주세요.'); return call<LabelRead>('/v1/label', { image }); },
+  label: (image: string) => { if (config.demo) throw new ApiError('preview', '미리보기에서는 성분표를 읽을 수 없어요. 직접 적어주세요.'); return call<LabelRead>('/v1/label', { image }); },
   /** 상품 정보만 올린다. 언제 얼마나 먹었는지는 보내지 않는다 */
   add: (code: string, p: { name: string; brand: string; serving: string } & Vals) => call<{ id: string }>(`/v1/barcode/${code}`, p),
   report: (id: string, reason: string) => call(`/v1/barcode/${id}/report`, { reason }),

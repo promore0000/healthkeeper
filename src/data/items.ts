@@ -12,7 +12,7 @@ const it = (id: string, name: string, price: number, place: Place, w: number, r:
 const pl = (kind: 'wall' | 'floor' | 'color', id: string, name: string, price: number, c: string): Item => ({ id, name, kind, price, c });
 const we = (id: string, name: string, price: number, spot: WearSpot, c: string): Item => ({ id, name, kind: 'wear', price, spot, c });
 export const ITEMS: Item[] = [
-  it('w_window', '구름 창문', 0, 'wall', 0.4, 1, '#A9DDF5'), it('m_rug', '둥근 러그', 0, 'mat', 0.66, 0.32, '#FF9E73'),
+  it('w_window', '구름 창문', 0, 'wall', 0.46, 1, '#A9DDF5'), it('m_rug', '둥근 러그', 0, 'mat', 0.66, 0.32, '#FF9E73'),
   it('f_sofa', '두 사람 소파', 180, 'floor', 0.62, 0.52, '#6FB7E8'), it('f_bed', '포근한 침대', 220, 'floor', 0.62, 0.8, '#C6B3FA'), it('f_table', '둥근 탁자', 90, 'floor', 0.4, 0.5, '#D9A066', 0.76), it('f_shelf', '낮은 책장', 160, 'floor', 0.42, 0.95, '#E0A96D', 0.955),
   it('f_fridge', '동글 냉장고', 200, 'floor', 0.34, 1.9, '#9ADBC0'), it('f_plant', '잎이 큰 화분', 100, 'floor', 0.3, 1.45, '#4E9B6B'), it('f_lamp', '키 큰 조명', 110, 'floor', 0.22, 2.9, '#FFD66B'), it('f_bean', '빈백 의자', 120, 'floor', 0.38, 0.85, '#FFB13B'),
   it('f_rack', '덤벨 거치대', 180, 'floor', 0.5, 0.7, '#5B6470'), it('f_run', '러닝머신', 220, 'floor', 0.5, 1, '#6B7280'), it('f_bike', '실내 자전거', 200, 'floor', 0.44, 1, '#EF6C5B'), it('f_ball', '짐볼', 80, 'floor', 0.3, 1, '#F48FB1'), it('m_yoga', '요가 매트', 70, 'mat', 0.6, 0.3, '#8E9BF0'),
@@ -98,6 +98,6 @@ export function spotFor(id: string, items: Placed[], ratio: Ratio = own): Placed
   }
   return best;
 }
-export const GIFT_ROOM: Placed[] = [{ id: 'w_window', x: 0.7, y: 0.27 }, { id: 'm_rug', x: 0.5, y: 0.89 }];
+export const GIFT_ROOM: Placed[] = [{ id: 'w_window', x: 0.68, y: 0.25 }, { id: 'm_rug', x: 0.5, y: 0.89 }];
 /** 같은 물건은 하나만 놓는다. 너무 많으면 느려지고 키피가 안 보인다 */
 export const MAX_PLACED = 24;

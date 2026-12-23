@@ -10,12 +10,12 @@ export const Pick = (p: { name: string; hint: string; on: boolean; onPress: () =
 export interface Draft { name: string; sex: Profile['sex']; age: string; height: string; weight: string; goalWeight: string; goal: Profile['goal']; activity: Profile['activity']; diet: Profile['diet']; care: boolean; hard?: Hard }
 export const bodyError = (d: Draft) => {
   const a = parseNum(d.age), h = parseNum(d.height), w = parseNum(d.weight);
-  if (a < config.minAge) return `만 ${config.minAge}세부터 사용할 수 있어요.`; if (a > 100) return '나이를 다시 확인해 주세요.'; if (h < 120 || h > 230) return '키를 cm로 입력해 주세요.'; if (w < 25 || w > 300) return '몸무게를 kg으로 입력해 주세요.'; return '';
+  if (a < config.minAge) return `만 ${config.minAge}세부터 사용할 수 있어요.`; if (a > 100) return '나이를 다시 확인해주세요.'; if (h < 120 || h > 230) return '키를 cm로 입력해주세요.'; if (w < 25 || w > 300) return '몸무게를 kg으로 입력해주세요.'; return '';
 };
 export const goalError = (d: Draft) => {
   const w = parseNum(d.weight), g = parseNum(d.goalWeight), min = minHealthyWeight(parseNum(d.height)); if (d.goal === 'keep') return '';
-  if (d.goal === 'lose') { if (g >= w) return '지금보다 가벼운 목표를 입력해 주세요.'; if (g < min) return `${min}kg보다 가벼우면 저체중이에요. 더 무거운 목표를 입력해 주세요.`; }
-  if (d.goal === 'gain' && (g <= w || g > 300)) return '지금보다 무거운 목표를 입력해 주세요.'; return '';
+  if (d.goal === 'lose') { if (g >= w) return '지금보다 가벼운 목표를 입력해주세요.'; if (g < min) return `${min}kg보다 가벼우면 저체중이에요. 더 무거운 목표를 입력해주세요.`; }
+  if (d.goal === 'gain' && (g <= w || g > 300)) return '지금보다 무거운 목표를 입력해주세요.'; return '';
 };
 export const toProfile = (d: Draft): Profile => ({ name: d.name.trim(), sex: d.sex, age: Math.round(parseNum(d.age)), height: parseNum(d.height), startWeight: parseNum(d.weight), goalWeight: d.goal === 'keep' ? parseNum(d.weight) : parseNum(d.goalWeight), goal: d.goal, activity: d.activity, diet: d.care && d.diet === 'keto' ? 'balanced' : d.diet, care: d.care, ...(d.hard ? { hard: d.hard } : null) });
 

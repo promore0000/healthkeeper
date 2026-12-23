@@ -78,7 +78,7 @@ function Pet({ room, w, h, say, joy, onPress, calm }: { room: MyRoomState; w: nu
   const tx = walk.interpolate({ inputRange: [-1, 1], outputRange: [-size * 0.32, size * 0.32] }); const lift = hop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.17] });
   const pet = <Animated.View style={{ transform: [{ translateY: lift }, { scaleY: bob.interpolate({ inputRange: [0, 1], outputRange: [1, 1.018] }) }], transformOrigin: 'bottom' }}><Dressed room={room} size={size} joy={joy} /></Animated.View>;
   return <Animated.View pointerEvents={onPress ? 'box-none' : 'none'} style={{ position: 'absolute', left: x, top: y, width: size, height: size, zIndex: KEEPY_Z * 10, transform: [{ translateX: tx }] }}>
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: size * 0.2, top: size * (FOOT - 0.045), width: size * 0.6, height: size * 0.09, borderRadius: size, backgroundColor: 'rgba(40,20,0,.2)', transform: [{ scale: hop.interpolate({ inputRange: [0, 1], outputRange: [1, 0.72] }) }] }} />
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', width: size, height: size, transformOrigin: `50% ${FOOT * 100}%`, transform: [{ scale: hop.interpolate({ inputRange: [0, 1], outputRange: [1, 0.72] }) }] }}><Oval x={size * 0.23} y={size * FOOT} w={size * 0.54} k={0.17} a={0.24} /></Animated.View>
     {onPress ? <Pressable accessibilityRole="button" accessibilityLabel="키피에게 말 걸기" onPress={jump}>{pet}</Pressable> : pet}
     {!!say && <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', bottom: size * (ROOM_ART.k_yellow ? 0.84 : 0.92), left: -size * 0.25, width: size * 1.5, alignItems: 'center' }}><Bubble text={say} bg={C.ink} c={C.white} /></View>}
   </Animated.View>;
@@ -90,7 +90,9 @@ export function ItemPic({ id, w, h, flip }: { id: string; w: number; h: number; 
   const a = ROOM_ART[id]; const c = itemOf(id)?.c ?? C.off; const transform = flip ? [{ scaleX: -1 }] : undefined;
   return a ? <Image source={a.src} fadeDuration={0} resizeMode="stretch" style={{ width: w, height: h, transform }} /> : <View style={{ width: w, height: h, borderRadius: Math.min(w, h) * 0.28, backgroundColor: c, transform }} />;
 }
-const Shadow = ({ b, small }: { b: Box; small: boolean }) => <View style={{ position: 'absolute', left: b.w * 0.05, bottom: -b.w * (small ? 0.03 : 0.045), width: b.w * 0.9, height: b.w * (small ? 0.12 : 0.13), borderRadius: b.w, backgroundColor: 'rgba(40,20,0,.16)' }} />;
+/** 동그라미를 눌러 만든 타원 그림자. 높이만 줄인 View는 알약처럼 각져 보인다 */
+const Oval = ({ x, y, w, k, a }: { x: number; y: number; w: number; k: number; a: number }) => <View pointerEvents="none" style={{ position: 'absolute', left: x, top: y - w / 2, width: w, height: w, borderRadius: w / 2, backgroundColor: `rgba(40,20,0,${a})`, transform: [{ scaleY: k }] }} />;
+const Shadow = ({ b, small }: { b: Box; small: boolean }) => <Oval x={b.w * 0.04} y={b.h - b.w * 0.02} w={b.w * 0.92} k={small ? 0.13 : 0.15} a={0.17} />;
 const Thing = ({ b }: { b: Box }) => <>{(b.item.place === 'floor' || b.item.place === 'small') && <Shadow b={b} small={b.item.place === 'small'} />}<ItemPic id={b.item.id} w={b.w} h={b.h} flip={b.flip} /></>;
 const MOVES: [string, string, number, number][] = [['left', '왼쪽으로', -0.05, 0], ['right', '오른쪽으로', 0.05, 0], ['up', '뒤로', 0, -0.04], ['down', '앞으로', 0, 0.04]];
 interface EditProps { items: Placed[]; w: number; h: number; on: boolean; onPick: (id: string) => void; onItems: (items: Placed[]) => void }

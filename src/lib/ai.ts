@@ -32,7 +32,7 @@ export function aiContext(end = ymd()): string {
   return [
     end === ymd() ? `현재: ${end} ${WEEK[now.getDay()]}요일 ${hm(now)}` : `대상 주 마지막 날: ${end}`,
     `나이대: ${p.age < 19 ? '19세 미만' : `${Math.floor(p.age / 10) * 10}대`}, 성별: ${p.sex === 'female' ? '여성' : '남성'}, 키 ${p.height}cm, 체중 ${kg}kg (BMI ${bmi(kg, p.height).toFixed(1)}), 목표: ${goalName} ${p.goalWeight}kg`,
-    p.care ? '임신·수유 중이거나 식이 관련 치료를 받는 중이라고 표시함' : '', `하루 목표: ${g.kcal}kcal, 탄 ${g.carb}g 단 ${g.protein}g 지 ${g.fat}g, 식단: ${p.diet}`, `주간 점수: ${sc.total}/100`,
+    p.care ? '임신이나 수유 중이거나 식이 관련 치료를 받는 중이라고 표시함' : '', `하루 목표: ${g.kcal}kcal, 탄 ${g.carb}g 단 ${g.protein}g 지 ${g.fat}g, 식단: ${p.diet}`, `주간 점수: ${sc.total}/100`,
     ...days.map(d => `${d.date}: ${d.logged ? `${Math.round(d.intake.kcal)}kcal 단백질 ${Math.round(d.intake.protein)}g 나트륨 ${Math.round(d.intake.sodium)}mg` : '식사 기록 없음'}, 운동 ${d.minutes}분, 물 ${d.water}ml${d.weight ? `, ${d.weight}kg` : ''}`),
     ...(end === ymd() ? [`오늘 남은 양: ${Math.round(g.kcal - today.intake.kcal)}kcal, 단백질 ${Math.round(g.protein - today.intake.protein)}g`, ...SLOTS.map(x => { const f = s.meals[end]?.[x.id]?.foods ?? []; return `오늘 ${x.name}: ${f.length ? `${f.map(y => y.name).join(', ')} (${Math.round(sum(f).kcal)}kcal)` : '기록 없음'}`; })] : []),
   ].filter(Boolean).join('\n');

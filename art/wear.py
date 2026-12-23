@@ -212,23 +212,25 @@ def b_apron(k):
         N, M = len(zs), 33
         for z, h in zip(zs, wid):
             q = np.linspace(-h, h, M)
-            p = k.hits(np.stack([q, np.full(M, max(z, -.72))], -1), off)[0]
-            p[:, 2] = np.where(z < -.72, z, p[:, 2])
+            p = k.hits(np.stack([q, np.full(M, max(z, -.5))], -1), off)[0]  # 아래쪽은 말려들지 않고 곧게 떨어진다
+            if z < -.5:
+                p[:, 2] = z
+                p[:, 1] += (-.5 - z) ** 1.4 * .55
             v.append(p)
         o = k.add(S.mesh('ap', np.vstack(v), [(i * M + j, i * M + j + 1, (i + 1) * M + j + 1, (i + 1) * M + j) for i in range(N - 1) for j in range(M - 1)], m))
         s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness, s.offset = th, 0
         return o
-    zs = np.linspace(-.24, -1.02, 26)
-    hw = lambda z: np.interp(z, [-1.02, -.95, -.55, -.42, -.34, -.24], [.72, .8, .84, .74, .52, .47])
+    zs = np.linspace(-.24, -1.0, 34)
+    hw = lambda z: np.interp(z, [-1.0, -.985, -.96, -.92, -.86, -.6, -.47, -.4, -.34, -.24], [.36, .47, .54, .59, .625, .66, .64, .56, .49, .45])
     patch(None, zs, [hw(z) for z in zs], b, .07)
     patch(None, np.linspace(-.24, -.31, 4), [hw(z) + .01 for z in np.linspace(-.24, -.31, 4)], w, .095)
-    pz = np.linspace(-.6, -.88, 10)
-    patch(None, pz, [.3 * (1 if z > -.8 else 1 - ((-.8 - z) / .08) ** 2 * .25) for z in pz], w, .115)
+    pz = np.linspace(-.58, -.84, 14)
+    patch(None, pz, [.27 * (1 if z > -.74 else math.sqrt(1 - ((-.74 - z) / .101) ** 2 * .6)) for z in pz], w, .115)
     # 목 끈과 허리끈
     for s in (-1, 1):
         q = k.hits(np.stack([np.linspace(.42, .88, 12) * s, np.linspace(-.27, .16, 12)], -1), .05)[0]
         k.add(S.tube(q, .05, w, smooth=False, flat=(1.3, .5)))
-    r = k.ring(-.52, .05, 60, a0=42, a1=318)
+    r = k.ring(-.47, .035, 60, a0=40, a1=320)
     k.add(S.tube(r, .05, w, smooth=False, flat=(1.4, .5)))
 
 
@@ -263,7 +265,7 @@ def d_dumbbell(k):
 
 @wear
 def d_bottle(k):
-    b, w, o = G('#3DA5F2', .15), V('#FFF6E6', .4), V('#FF7A3D', .4)
+    b, w, o = G('#5A63E0', .18), V('#FFF6E6', .4), V('#FFC93C', .4)
     p = [(0, -.5), (.17, -.5), (.215, -.46), (.22, -.3), (.2, -.05), (.2, .1), (.22, .3), (.2, .42), (.12, .5), (0, .5)]
     grp(k, (FIST[0], FIST[1] - .02, FIST[2] + .16), (0, 6, 0), [
         S.lathe(smooth(p, 70), b), S.lathe([(0, .46), (.15, .46), (.165, .48), (.165, .6), (.14, .63), (0, .63)], w), S.lathe([(0, .62), (.065, .62), (.07, .72), (.05, .75), (0, .75)], o),
@@ -277,12 +279,12 @@ def d_flag(k):
     v = []
     for u in np.linspace(0, 1, n):
         for t in np.linspace(-1, 1, m):
-            v.append((.05 + .7 * u, .06 * math.sin(u * 6) * u, .98 - .31 * t * (1 - u * .96) + .05 * math.sin(u * 6 + .6) * u))
+            v.append((.05 + .58 * u, .06 * math.sin(u * 6) * u, .98 - .31 * t * (1 - u * .96) + .05 * math.sin(u * 6 + .6) * u))
     f = S.mesh('pen', v, [(i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1) for i in range(n - 1) for j in range(m - 1)], c)
     s = f.modifiers.new('s', 'SOLIDIFY'); s.thickness, s.offset = .055, 0
     S.bevel(f, .02, 3)
     grp(k, (FIST[0] - .02, FIST[1] - .02, FIST[2]), (0, 3, 0), [S.tube([(0, 0, -.45), (0, 0, 1.3)], .045, st, smooth=False), S.ball(.085, gold(), (0, 0, 1.36)), f,
-                                              S.ball((.09, .06, .09), V('#FFF1D6', .35), (.25, -.04, .98))])
+                                              S.ball((.09, .06, .09), V('#FFF1D6', .35), (.22, -.04, .98))])
 
 
 def main():

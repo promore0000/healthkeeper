@@ -30,7 +30,7 @@ export function Amount() {
   return (
     <Screen footer={at ? <Btn title="저장" off={off} onPress={() => save()} /> : <View style={{ flexDirection: 'row', gap: 8 }}><Btn title="담고 더 찾기" kind="soft" off={off} onPress={() => save(true)} style={{ flex: 1, paddingHorizontal: 10 }} /><Btn title="추가하기" off={off} onPress={() => save()} style={{ flex: 1, paddingHorizontal: 10 }} /></View>}
       hero={<FoodHero right={<Star food={f} onColor />} art={`o_${slot}`} title={f.name} brand={f.brand} sub={`${f.serving}에 ${Math.round(f.kcal).toLocaleString('ko-KR')}kcal`} kcal={ok ? f.kcal * q : 0}>{!low && line}</FoodHero>}>
-      <T v="h2" accessibilityRole="header">얼마나 드셨어요?</T>{!at && first !== 1 && <T v="sub" style={{ marginTop: -14 }}>지난번에 담은 양을 넣어 두었어요.</T>}{!!f.credit && <T v="tiny" style={{ marginTop: -12 }}>{f.credit}</T>}
+      <T v="h2" accessibilityRole="header">얼마나 먹었어요?</T>{!at && first !== 1 && <T v="sub" style={{ marginTop: -14 }}>지난번에 담은 양을 넣어 두었어요.</T>}{!!f.credit && <T v="tiny" style={{ marginTop: -12 }}>{f.credit}</T>}
       {us.length > 1 && <Seg items={us} value={u} onChange={swap} />}
       <View style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

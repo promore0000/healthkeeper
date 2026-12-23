@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useIsFocused } from '@react-navigation/native'; import { StatusBar } from 'expo-status-bar'; import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { short, ymd } from '../lib/date'; import { DAY_MAX, earnedOn, RULES } from '../lib/growth'; import type { MyRoomState } from '../lib/types';
 import { has, itemOf, ITEMS, MAX_PLACED, SHELVES, spotFor, TALL, type Item } from '../data/items'; import { ratio } from '../data/roomArt';
@@ -13,21 +13,21 @@ export function CoinPill({ bg = C.white }: { bg?: string }) {
   return <><Pressable accessibilityRole="button" accessibilityLabel={`가진 코인 ${won(n)}개, 모으는 법 보기`} onPress={() => { tap(); setOpen(true); }} style={({ pressed }) => ({ minHeight: 44, borderRadius: 22, paddingLeft: 11, paddingRight: 16, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', gap: 7, opacity: pressed ? 0.75 : 1 })}><Coin size={24} /><D size={19} c={C.ink}>{won(n)}</D></Pressable><CoinSheet open={open} onClose={() => setOpen(false)} /></>;
 }
 export function CoinSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const coins = useStore(s => s.coins); const all = useStore(coinsOf); const now = earnedOn(coins, ymd()); const [more, setMore] = useState(false);
+  const coins = useStore(s => s.coins); /** 0은 배틀을 확인했다는 표시라 내역에 보이지 않는다 */ const list = coins.filter(c => c.n !== 0); const all = useStore(coinsOf); const now = Math.min(DAY_MAX, earnedOn(coins, ymd())); const [more, setMore] = useState(false);
   return <Sheet open={open} onClose={onClose}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Coin size={64} /><View><T v="strong" accessibilityRole="header">가진 코인</T><D size={44} style={{ marginTop: -4 }}>{won(all)}</D></View></View>
     <View style={{ gap: 8 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T v="strong">오늘 모은 코인</T><T v="strong">{`${now} / ${DAY_MAX}`}</T></View><Bar v={now / DAY_MAX} color="#FFB31F" h={12} /><T v="sub">하루에 60개까지 받아요. 넘친 미션 코인은 다음 날 들어와요.</T></View>
     <View>{RULES.map((r, i) => <View key={r.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, borderBottomWidth: i < RULES.length - 1 ? 1 : 0, borderBottomColor: C.line }}><View style={{ flex: 1 }}><T v="strong">{r.name}</T><T v="sub">{r.hint}</T></View><Coin size={20} /><D size={19} style={{ minWidth: 24 }}>{r.n}</D></View>)}</View>
     <View style={{ backgroundColor: C.soft, borderRadius: 20, padding: 18, gap: 6 }}><T v="strong">덜 먹어도, 몸무게가 줄어도 코인은 같아요</T><T v="sub">코인은 기록하고 움직인 것에만 드려요. 지난 날짜는 이틀 전까지 받을 수 있고, 돈으로는 살 수 없어요.</T></View>
-    {coins.length > 0 && <Section top title="코인 기록" action={coins.length > 6 ? (more ? '접기' : '더 보기') : undefined} onAction={() => setMore(!more)}><View style={{ marginTop: -6 }}>{coins.slice(0, more ? 60 : 6).map(c => <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 }}><T v="sub" style={{ width: 48 }}>{short(ymd(new Date(c.at)))}</T><T style={{ flex: 1 }} numberOfLines={1}>{c.label}</T><T v="strong">{c.n > 0 ? `+${c.n}` : won(c.n)}</T></View>)}</View></Section>}
+    {list.length > 0 && <Section top title="코인 기록" action={list.length > 6 ? (more ? '접기' : '더 보기') : undefined} onAction={() => setMore(!more)}><View style={{ marginTop: -6 }}>{list.slice(0, more ? 60 : 6).map(c => <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 }}><T v="sub" style={{ width: 48 }}>{short(ymd(new Date(c.at)))}</T><T style={{ flex: 1 }} numberOfLines={1}>{c.label}</T><T v="strong">{c.n > 0 ? `+${c.n}` : won(c.n)}</T></View>)}</View></Section>}
     <Btn title="닫기" kind="soft" onPress={onClose} />
   </Sheet>;
 }
 /** 물건 하나의 그림. 옷과 색은 키피에게 입혀서 보여 준다 */
 export function Thumb({ item, size, room }: { item: Item; size: number; room: MyRoomState }) {
   if (item.kind === 'wall' || item.kind === 'floor') return <Swatch id={item.id} size={size} r={size * 0.2} />;
-  if (item.kind === 'color') return <Dressed size={size} room={{ wear: {}, color: item.id }} />;
-  if (item.kind === 'wear') return <Dressed size={size} room={{ wear: { [item.spot!]: item.id }, color: room.color }} />;
+  // 그림 둘레의 빈 곳만큼 조금 키운다
+  if (item.kind === 'color' || item.kind === 'wear') return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}><Dressed size={size * 1.18} room={item.kind === 'color' ? { wear: {}, color: item.id } : { wear: { [item.spot!]: item.id }, color: room.color }} /></View>;
   const r = ratio(item), w = r > 1 ? size / r : size; return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}><ItemPic id={item.id} w={w * 0.94} h={w * r * 0.94} /></View>;
 }
 /** 산 물건을 바로 쓴 방. 상점의 미리 보기와 "놓기"가 같은 결과가 되게 한다 */
@@ -52,14 +52,16 @@ export function Shop() {
     // 사자마자 미리 본 모습 그대로 방에 둔다
     s.set({ owned: [...useStore.getState().owned, item.id], room: withItem(s.room, item) }); toast(item.kind === 'wear' ? '바로 입혔어요' : item.kind === 'color' ? '색을 바꿨어요' : '방에 두었어요');
   };
+  // 사기 버튼이 올라오며 고른 칸을 가리지 않게 그 줄로 옮긴다
+  const scroll = useRef<ScrollViewInstance>(null), rows = useRef<Record<string, number>>({}); useEffect(() => { if (pick) scroll.current?.scrollTo({ y: Math.max(0, (rows.current[pick] ?? 0) - 24), animated: !isStill() }); }, [pick]);
   const using = !!item && inUse(room, item); const less = item ? item.price - coins : 0; const full = item?.kind === 'item' && !using && room.items.length >= MAX_PLACED;
   return <View style={{ flex: 1, backgroundColor: C.ground }}>{focus && <StatusBar style={view.wall === 'wall_night' ? 'light' : 'dark'} />}
     <View style={{ height: show, overflow: 'hidden' }}><Animated.View style={{ transform: [{ translateY: y }] }}><RoomView room={view} w={win.width} h={vh} calm joy={item?.kind === 'wear' || item?.kind === 'color'} label={item ? `${item.name} 미리 보기` : '지금 내 방'} /></Animated.View>
       <View style={{ position: 'absolute', top: inset.top + 8, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn name="back" label="뒤로" bg={C.white} onPress={() => nav.goBack()} /><CoinPill /></View></View>
     <View style={{ flex: 1, marginTop: -26, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.ground, overflow: 'hidden' }}>
       <View style={{ width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12 }}><Chips>{SHELVES.map(x => <Chip key={x.id} label={x.name} on={tab === x.id} onPress={() => { setTab(x.id); setPick(null); }} />)}</Chips></View>
-      <ScrollView key={tab} showsVerticalScrollIndicator={false} contentContainerStyle={{ width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: (item ? 16 : inset.bottom + 28), flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {list.map(i => { const on = pick === i.id, got = has(owned, i.id); return <Pressable key={i.id} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${i.name}, ${got ? '가지고 있어요' : `${i.price}코인`}`} onPress={() => { tap(); setPick(on ? null : i.id); }} style={({ pressed }) => ({ width: cell, borderRadius: 24, paddingTop: 12, paddingBottom: 13, alignItems: 'center', gap: 6, backgroundColor: C.soft, borderWidth: 2.5, borderColor: on ? C.ink : C.soft, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <ScrollView key={tab} ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: (item ? 16 : inset.bottom + 28), flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {list.map(i => { const on = pick === i.id, got = has(owned, i.id); return <Pressable key={i.id} onLayout={e => { rows.current[i.id] = e.nativeEvent.layout.y; }} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${i.name}, ${got ? '가지고 있어요' : `${i.price}코인`}`} onPress={() => { tap(); setPick(on ? null : i.id); }} style={({ pressed }) => ({ width: cell, borderRadius: 24, paddingTop: 12, paddingBottom: 13, alignItems: 'center', gap: 6, backgroundColor: C.soft, borderWidth: 2.5, borderColor: on ? C.ink : C.soft, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
           <Thumb item={i} size={cell * 0.66} room={room} /><T v="sub" c={C.ink} style={{ fontWeight: '600' }} numberOfLines={1}>{i.name}</T>
           {got ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 24 }}><Icon name="check" size={15} color={C.sub} width={3} /><T v="tiny" style={{ fontWeight: '600' }}>{inUse(room, i) ? '쓰는 중' : '가졌어요'}</T></View> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 24 }}><Coin size={17} /><D size={17} c={C.ink}>{i.price}</D></View>}</Pressable>; })}
       </ScrollView></View>

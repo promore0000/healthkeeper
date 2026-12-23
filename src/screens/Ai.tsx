@@ -1,3 +1,4 @@
+import { slotAt } from '../lib/fit';
 import { FlagAi } from '../ui/Flag';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Platform, Pressable, useWindowDimensions, View } from 'react-native';
@@ -10,7 +11,7 @@ export async function aiError(e: unknown, nav: ReturnType<typeof useNav>) {
   if (e instanceof ApiError && e.code === 'quota' && !useStore.getState().plus) { if (await confirm({ title: '무료 횟수를 다 썼어요', body: e.message, ok: 'Plus 보기' })) nav.navigate('Plus'); return; }
   await alert('AI를 불러오지 못했어요', e instanceof Error ? e.message : undefined);
 }
-const nowSlot = (): Slot => { const h = new Date().getHours(); return h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 17 ? 'snack' : 'dinner'; };
+const nowSlot = (): Slot => slotAt(new Date().getHours());
 /** by는 처음에 사진과 글 중 무엇을 보여줄지, text는 미리 채울 글 */
 export type AiStart = Stack['Ai'] & { by?: 'photo' | 'text'; text?: string };
 export function Ai() {
@@ -41,9 +42,9 @@ export function Ai() {
       <Screen footer={<View style={{ flexDirection: 'row', gap: 8 }}><Btn title="다시 하기" kind="soft" onPress={() => { setFoods(null); setWorks(null); setFix(''); }} style={{ flex: 1, paddingHorizontal: 10 }} /><Btn title={meal ? `${slotName}에 기록` : '기록하기'} off={!(foods?.length || works?.length)} onPress={save} style={{ flex: 1.3, paddingHorizontal: 10 }} /></View>}
         hero={<FoodHero tone={tone} from={0} photo={pic ? photoUri(pic.saved) : null} photoLabel="분석한 음식 사진" short art={meal ? `o_${slot}` : 'run'} title="이렇게 기록할까요?" kcal={kcal} note={meal ? undefined : `${works!.reduce((a, w) => a + w.minutes, 0)}분 움직였어요`}>{foods && <MacroLine foods={foods} />}</FoodHero>}>
         {bar}
-        <T v="sub" style={{ fontWeight: '600' }}>{`${note ? note + '\n' : ''}AI가 추정한 값이라 실제와 다를 수 있어요. 양을 확인하고 기록해 주세요.`}</T>
+        <T v="sub" style={{ fontWeight: '600' }}>{`${note ? note + '\n' : ''}AI가 추정한 값이라 실제와 다를 수 있어요. 양을 확인하고 기록해주세요.`}</T>
         {foods && <><Section top title={`찾은 음식 ${foods.length}개`}><View style={{ marginTop: -8 }}>{foods.map((f, i) => <Line key={f.key} last={i === foods.length - 1} title={f.name} brand={f.brand} sub={f.qty === 1 ? f.serving : amountText(f, f.qty)} kcal={f.kcal * f.qty} value={`×${Math.round(f.qty * 100) / 100}`} guess={guess.includes(f.key)} onPress={() => setSize(f)} onDown={() => { sure(f.key); setFoods(foods.flatMap(x => (x.key !== f.key ? [x] : x.qty <= 0.5 ? [] : [{ ...x, qty: x.qty - 0.5 }]))); }} onUp={() => { sure(f.key); setFoods(foods.map(x => (x.key === f.key ? { ...x, qty: x.qty + 0.5 } : x))); }} />)}{!foods.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>
-          <Section title="언제 드셨어요?"><Seg items={SLOTS} value={slot} onChange={setSlot} /></Section>
+          <Section title="언제 먹었어요?"><Seg items={SLOTS} value={slot} onChange={setSlot} /></Section>
           <Section title="다르게 나왔나요?"><Field accessibilityLabel="다르게 나온 점" value={fix} onChangeText={setFix} maxLength={200} placeholder="예) 샐러드가 아니라 버섯 국수예요" /><Btn title="고쳐서 다시 분석" kind="soft" icon="spark" off={!fix.trim()} onPress={() => go(true)} /></Section></>}
         {size && <HowMuch key={size.key} food={size} onClose={() => setSize(null)} onDone={q => { sure(size.key); setFoods(foods!.map(x => (x.key === size.key ? { ...x, qty: q } : x))); setSize(null); }} />}
         <FlagAi kind="meal" text={`${note} / ${(foods ?? works ?? []).map(x => x.name).join(', ')}`} />
@@ -58,8 +59,8 @@ export function Ai() {
       {bar}
       {meal && !pic && <Seg items={[{ id: 'photo', name: '사진으로' }, { id: 'text', name: '글로' }]} value={by} onChange={setBy} />}
       {pic ? <><View><Image source={{ uri: photoUri(pic.saved) }} accessibilityLabel="분석할 음식 사진" style={{ width: '100%', aspectRatio: 1.1, maxHeight: 480, borderRadius: 32, backgroundColor: C.fireSoft }} /><View style={{ position: 'absolute', right: 12, top: 12 }}><IconBtn name="x" label="사진 지우기" bg={C.white} onPress={() => { removePhoto(pic.saved); setPic(null); }} /></View></View><Field label="덧붙일 말이 있나요? (안 적어도 돼요)" maxLength={500} value={text} onChangeText={setText} placeholder="예) 밥은 반만 먹었어요" /></>
-        : photoFirst ? <View style={{ flexGrow: 1, gap: 6 }}><D size={34} accessibilityRole="header">{'먹기 전에\n한 장 찍어 주세요'}</D><View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: pic1 }}><Art name="camera" size={pic1} bob /></View></View>
-        : <><View style={{ flexDirection: 'row', alignItems: 'center' }}><D size={width < 360 ? 26 : 32} accessibilityRole="header" style={{ flex: 1 }}>{meal ? '드신 걸 편하게\n적어 주세요' : '어떤 운동을\n했어요?'}</D><Art name={meal ? 'eat' : 'run'} size={116} /></View>
+        : photoFirst ? <View style={{ flexGrow: 1, gap: 6 }}><D size={34} accessibilityRole="header">{'먹기 전에\n한 장 찍어주세요'}</D><View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: pic1 }}><Art name="camera" size={pic1} bob /></View></View>
+        : <><View style={{ flexDirection: 'row', alignItems: 'center' }}><D size={width < 360 ? 26 : 32} accessibilityRole="header" style={{ flex: 1 }}>{meal ? '드신 걸 편하게\n적어주세요' : '어떤 운동을\n했어요?'}</D><Art name={meal ? 'eat' : 'run'} size={116} /></View>
           <Field accessibilityLabel={meal ? '먹은 음식' : '한 운동'} multiline maxLength={500} value={text} onChangeText={setText} placeholder={meal ? '예) 김치볶음밥 한 그릇, 계란프라이 하나, 콜라 반 캔' : '예) 스쿼트 60kg 5세트 8회, 러닝머신 20분'} />
           <View style={{ gap: 10 }}><T v="sub" style={{ fontWeight: '600' }}>이렇게 적으면 돼요</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(meal ? ['김밥 한 줄', '아메리카노 한 잔', '된장찌개에 밥 반 공기', '치킨 두 조각'] : ['걷기 30분', '러닝머신 20분', '스쿼트 5세트 10회', '수영 40분']).map(x => <Chip key={x} label={x} icon="plus" onPress={() => add(x)} />)}</View></View></>}
       <View style={{ gap: 10 }}><T v="sub" style={{ fontWeight: '600' }}>{meal ? '양을 정확히 몰라도 괜찮아요. 나중에 고칠 수 있어요.' : '세트, 횟수, 시간 중 편한 대로 적으세요.'}</T>
@@ -70,7 +71,7 @@ export function Ai() {
 }
 /** 기다리는 화면. 진행률은 알 수 없으니 지어내지 않고, 걸리는 시간과 다음에 할 수 있는 일을 알려준다 */
 function Thinking({ meal, photo }: { meal: boolean; photo: boolean }) {
-  const say = meal ? [photo ? '사진을 살펴보고 있어요' : '적어준 글을 읽고 있어요', '양이 달라도 괜찮아요. 바로 고칠 수 있어요', '조금만 기다려 주세요', '아직 살펴보고 있어요. 조금만 더요'] : ['적어준 운동을 읽고 있어요', '시간이 달라도 바로 고칠 수 있어요', '조금만 기다려 주세요', '아직 살펴보고 있어요. 조금만 더요'];
+  const say = meal ? [photo ? '사진을 살펴보고 있어요' : '적어준 글을 읽고 있어요', '양이 달라도 괜찮아요. 바로 고칠 수 있어요', '조금만 기다려주세요', '아직 살펴보고 있어요. 조금만 더요'] : ['적어준 운동을 읽고 있어요', '시간이 달라도 바로 고칠 수 있어요', '조금만 기다려주세요', '아직 살펴보고 있어요. 조금만 더요'];
   const [i, setI] = useState(0); const last = say.length - 1;
   useEffect(() => { if (i >= last) return; const t = setTimeout(() => setI(i + 1), i === 0 ? 3500 : 7000); return () => clearTimeout(t); }, [i, last]);
   return <View accessibilityLiveRegion="polite" style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingBottom: 60 }}><Bubble text={say[i]} size={18} /><Art name="think" size={260} bob /><View style={{ flexDirection: 'row', gap: 8 }} aria-hidden>{say.map((_, k) => <Dot key={k} k={k} />)}</View><T v="sub" style={{ fontWeight: '600', textAlign: 'center' }}>{`${photo ? '사진에 따라 1분쯤 걸릴 수 있어요.\n' : ''}이 화면을 나가면 결과를 볼 수 없어요.`}</T></View>;
@@ -90,7 +91,7 @@ function Line({ title, brand, sub, kcal, value, guess, onPress, onDown, onUp, on
 /** 찾은 음식의 양을 무게, 인분, 열량으로 고친다 */
 function HowMuch({ food, onClose, onDone }: { food: Eaten; onClose: () => void; onDone: (q: number) => void }) {
   const us = units(food); const [u, setU] = useState<Unit>(us[0].id); const [v, setV] = useState(String(fromQty(food, food.qty, us[0].id))); const q = toQty(food, parseNum(v), u), ok = okQty(q);
-  return <Sheet open onClose={onClose} title="얼마나 드셨어요?"><T v="strong" c={C.sub}>{food.name}, {food.serving}</T>
+  return <Sheet open onClose={onClose} title="얼마나 먹었어요?"><T v="strong" c={C.sub}>{food.name}, {food.serving}</T>
     {us.length > 1 && <Seg items={us} value={u} onChange={n => { setV(ok ? String(fromQty(food, q, n)) : ''); setU(n); }} />}
     <Field accessibilityLabel="먹은 양" keyboardType="decimal-pad" selectTextOnFocus maxLength={6} value={v} onChangeText={setV} unit={us.find(x => x.id === u)!.name} />
     <Chips>{([[1, '1인분'], [1 / 2, '1/2'], [1 / 3, '1/3'], [1.5, '1.5인분'], [2, '2인분']] as const).map(([n, name]) => <Chip key={name} label={name} on={Math.abs(q - n) < 0.01} onPress={() => setV(String(fromQty(food, n, u)))} />)}</Chips>

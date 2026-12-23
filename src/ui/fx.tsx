@@ -19,7 +19,7 @@ export function useTween(to: number, ms = 650, from?: number) {
 /** 3D 그림. label을 주지 않으면 장식으로 보고 화면 읽기에서 뺀다. bob을 켜면 천천히 숨 쉬듯 움직인다 */
 export function Art({ name, size, label, bob, style }: { name: ArtName; size: number; label?: string; bob?: boolean; style?: StyleProp<ViewStyle> }) {
   const y = useRef(new Animated.Value(0)).current;
-  useEffect(() => { if (!bob || still) return; const n = Platform.OS !== 'web'; const t = (to: number) => Animated.timing(y, { toValue: to, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: n }); const l = Animated.loop(Animated.sequence([t(1), t(0)])); l.start(); return () => l.stop(); }, [bob, y]);
+  useEffect(() => { if (!bob || still) return; const n = Platform.OS !== 'web'; const t = (to: number) => Animated.timing(y, { toValue: to, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: n, isInteraction: false }); const l = Animated.loop(Animated.sequence([t(1), t(0)])); l.start(); return () => l.stop(); }, [bob, y]);
   const w = name === 'team' ? size * 1.5 : size;
   return <Animated.View accessible={!!label} accessibilityRole={label ? 'image' : undefined} accessibilityLabel={label} aria-hidden={!label} importantForAccessibility={label ? 'yes' : 'no-hide-descendants'} style={[{ width: w, height: size, transform: [{ translateY: y.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.025] }) }] }, style]}><Image source={ART[name]} resizeMode="contain" style={{ width: w, height: size }} /></Animated.View>;
 }

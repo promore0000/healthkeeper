@@ -19,7 +19,7 @@ interface Data {
   reminders: Reminder[]; chat: ChatMsg[]; reports: AiReport[]; aiConsent: boolean; healthOn: boolean; plus: boolean; shareOk: boolean; freeAiConsent: boolean; plusAiConsent: boolean | null; blocked: string[];
   /** 즐겨찾는 음식 */ favs: Food[]; rooms: RoomRef[]; routines: Routine[]; /** 배지 이름 → 받은 날 */ badges: Record<string, string>; /** 연속 기록을 지켜 준 날(하루 쉼) */ rests: string[]; /** 끝낸 주간 미션 */ missions: Record<string, string>;
   /** 커뮤니티와 배틀에서 쓰는 별명 */ nick: string; communityOk: boolean; coins: Coin[]; owned: string[]; room: MyRoomState;
-  /** 코인·미션·축하 표시를 볼지 */ rewardsOn: boolean;
+  /** 코인·미션·축하 표시를 볼지 */ rewardsOn: boolean; /** 추천에서 뺄 음식 */ avoid: string[];
 }
 const fresh = (): Data => ({
   userId: uid(), profile: null, date: ymd(), meals: {}, workouts: [], weights: {}, water: {}, steps: {},
@@ -28,7 +28,7 @@ const fresh = (): Data => ({
   reminders: [
     { id: 'weight', label: '몸무게 재기', hour: 7, minute: 30, on: false }, { id: 'water', label: '물 마시기', hour: 14, minute: 0, on: false }, { id: 'move', label: '운동하기', hour: 19, minute: 0, on: false },
   ],
-  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true,
+  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true, avoid: [],
 });
 interface Actions {
   set: (p: Partial<Data>) => void;

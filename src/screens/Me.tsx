@@ -52,9 +52,9 @@ export function Me() {
   const st = useStore(); const nav = useNav(); const p = st.profile!; const g = goalOn(st, ymd()); const [sync, setSync] = useState(false); const i = useSafeAreaInsets(); const win = useWindowDimensions(); const [sheet, setSheet] = useState<'' | 'nick' | 'block'>(''); const kg = weightOn(st, ymd()); const left = Math.round((p.goal === 'gain' ? p.goalWeight - kg : kg - p.goalWeight) * 10) / 10;
   const bring = async () => {
     if (!(await confirm({ title: '기록을 가져올까요?', body: '지금 기록이 파일의 기록으로 바뀌어요. 남겨 두고 싶다면 먼저 내보내기를 해주세요. 사진은 파일에 들어 있지 않아요.', ok: '파일 고르기' }))) return;
-    try { const r = await importData(); if (r === 'ok') toast('기록을 가져왔어요'); else if (r === 'bad') await alert('가져올 수 없는 파일이에요', '헬스키퍼에서 내보낸 파일인지 확인해 주세요. 지금 기록은 그대로예요.'); } catch { toast('파일을 열지 못했어요'); }
+    try { const r = await importData(); if (r === 'ok') toast('기록을 가져왔어요'); else if (r === 'bad') await alert('가져올 수 없는 파일이에요', '헬스키퍼에서 내보낸 파일인지 확인해주세요. 지금 기록은 그대로예요.'); } catch { toast('파일을 열지 못했어요'); }
   };
-  const health = async () => { setSync(true); try { toast(await syncHealth() ? '최근 30일 기록을 가져왔어요' : `${healthName}을 사용할 수 없어요`); } catch { toast('가져오지 못했어요. 권한을 확인해 주세요.'); } finally { setSync(false); } };
+  const health = async () => { setSync(true); try { toast(await syncHealth() ? '최근 30일 기록을 가져왔어요' : `${healthName}을 사용할 수 없어요`); } catch { toast('가져오지 못했어요. 권한을 확인해주세요.'); } finally { setSync(false); } };
   return (
     <Screen hero={<>
       <Block tone="water" style={{ paddingTop: i.top + 22, paddingBottom: 60, gap: 14 }}>
@@ -83,7 +83,7 @@ export function Me() {
 }
 export function ProfileEdit() {
   const st = useStore(); const nav = useNav(); const p = st.profile!; const kg = weightOn(st, ymd());
-  const [d, setD] = useState<Draft>({ hard: p.hard, name: p.name, sex: p.sex, age: String(p.age), height: String(p.height), weight: String(kg), goalWeight: p.goal === 'keep' ? '' : String(p.goalWeight), goal: p.goal, activity: p.activity, diet: p.diet, care: p.care }); const up = (x: Partial<Draft>) => setD(y => ({ ...y, ...x })); const err = bodyError(d) || (d.goal !== 'keep' && !d.goalWeight ? '목표 몸무게를 입력해 주세요.' : goalError(d));
+  const [d, setD] = useState<Draft>({ hard: p.hard, name: p.name, sex: p.sex, age: String(p.age), height: String(p.height), weight: String(kg), goalWeight: p.goal === 'keep' ? '' : String(p.goalWeight), goal: p.goal, activity: p.activity, diet: p.diet, care: p.care }); const up = (x: Partial<Draft>) => setD(y => ({ ...y, ...x })); const err = bodyError(d) || (d.goal !== 'keep' && !d.goalWeight ? '목표 몸무게를 입력해주세요.' : goalError(d));
   const live = err ? null : target(toProfile(d), toProfile(d).startWeight).kcal;
   return (
     <Screen title={'신체 정보와\n목표를 고쳐요'} footer={<>{err ? <T v="strong" c={C.fireText}>{err}</T> : <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}><T v="strong" c={C.sub}>하루 목표</T><Count to={live!} size={32} unit="kcal" /></View>}<Btn title="저장" off={!!err} onPress={() => { const n = toProfile(d); st.set({ profile: { ...p, ...n, startWeight: p.startWeight } }); if (n.startWeight !== kg) st.setWeight(ymd(), n.startWeight); toast('목표를 다시 계산했어요'); nav.goBack(); }} /></>}>
@@ -141,7 +141,7 @@ export function Plus() {
   /** 기록을 보고 답하는 기능은 유료 AI를 켠 빌드에만 있다 */
   const personal = !config.freeAi || config.plusAi;
   const manage = () => Linking.openURL(Platform.OS === 'android' ? 'https://play.google.com/store/account/subscriptions' : 'https://apps.apple.com/account/subscriptions').catch(() => toast('스토어를 열지 못했어요'));
-  const buy = async () => { if (!plan) return; setBusy(true); try { if (await plan.buy()) toast('Plus를 시작했어요'); } catch { await alert('결제를 마치지 못했어요', '요금은 청구되지 않았을 수 있어요. 스토어 구매 내역을 확인한 뒤 다시 시도해 주세요.'); } finally { setBusy(false); } };
+  const buy = async () => { if (!plan) return; setBusy(true); try { if (await plan.buy()) toast('Plus를 시작했어요'); } catch { await alert('결제를 마치지 못했어요', '요금은 청구되지 않았을 수 있어요. 스토어 구매 내역을 확인한 뒤 다시 시도해주세요.'); } finally { setBusy(false); } };
   const bottom = Math.max(i.bottom, 16); const link = (title: string, onPress: () => void) => <Pressable key={title} accessibilityRole="button" onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', paddingRight: 22, opacity: pressed ? 0.6 : 1 })}><T v="strong" style={{ textDecorationLine: 'underline' }}>{title}</T></Pressable>;
   const sheet = st.plus ? <Btn title="스토어에서 구독 관리" onPress={manage} /> : plan ? <><Btn title={`${plan.price}에 ${plan.title} 구독하기`} busy={busy} onPress={buy} /><T v="sub" c={C.ink} style={{ textAlign: 'center' }}>언제든 해지할 수 있어요</T></> : null;
   return (

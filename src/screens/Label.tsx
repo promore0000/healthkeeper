@@ -25,7 +25,7 @@ export function Label() {
     removePhoto(p.saved); setStep('read'); // 성분표 사진은 읽기만 하고 남기지 않는다
     try {
       const r = await barcode.label(p.base64); if (!live.current) return;
-      if (!r.found) { setStep('start'); await alert('영양성분표를 찾지 못했어요', r.note || '표가 크게 보이도록 가까이에서 다시 찍어 주세요.'); return; }
+      if (!r.found) { setStep('start'); await alert('영양성분표를 찾지 못했어요', r.note || '표가 크게 보이도록 가까이에서 다시 찍어주세요.'); return; }
       setAi(r); setName(n => r.name || n); setBrand(b => r.brand || b); setBasis(r.basis); setMl(r.measure === 'ml');
       setD({ ...Object.fromEntries(NUTS.map(([k]) => [k, show(r[k])])) as Record<Key, string>, unit: show(r.unitAmount), total: show(r.totalAmount), pieces: r.pieces > 1 ? String(r.pieces) : '' }); setStep('form');
     } catch (e) { if (live.current) { setStep('start'); await aiError(e, nav); } }
@@ -33,9 +33,9 @@ export function Label() {
   if (step === 'read') return <Screen tone="eat"><View accessibilityLiveRegion="polite" style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingBottom: 60 }}><Bubble text="숫자를 옮겨 적고 있어요" size={19} /><Art name="plan" size={260} bob /><T v="sub" style={{ fontWeight: '600', textAlign: 'center' }}>{'다 읽으면 포장과 같은지 보여드릴게요.\n이 화면을 나가면 결과를 볼 수 없어요.'}</T></View></Screen>;
   if (step === 'start') { const art = Math.min(210, width * 0.5, Math.max(110, height - 560)); return (
     <Screen tone="eat" title="영양성분표" big={false} footer={<><Btn title="성분표 찍기" icon="camera" onPress={() => shoot('camera')} /><View style={{ flexDirection: 'row', gap: 8 }}><Btn title="앨범에서" kind="tone" onPress={() => shoot('library')} style={{ flex: 1, paddingHorizontal: 8 }} /><Btn title="직접 적기" kind="tone" onPress={() => { setAi(null); setStep('form'); }} style={{ flex: 1, paddingHorizontal: 8 }} /></View></>}>
-      <View style={{ gap: 8 }}><D size={width < 350 ? 28 : 34} accessibilityRole="header">{'포장 뒷면의\n성분표를 찍어 주세요'}</D>{!!code && <T v="sub" style={{ fontWeight: '600' }}>{[known, spaced(code)].filter(Boolean).join(', ')}</T>}</View>
+      <View style={{ gap: 8 }}><D size={width < 350 ? 28 : 34} accessibilityRole="header">{'포장 뒷면의\n성분표를 찍어주세요'}</D>{!!code && <T v="sub" style={{ fontWeight: '600' }}>{[known, spaced(code)].filter(Boolean).join(', ')}</T>}</View>
       <View style={{ flexGrow: 1, minHeight: art, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>{height >= 680 && <Sample w={Math.min(180, width * 0.42)} />}<Art name="camera" size={art} bob style={height >= 680 && { marginLeft: -26 }} /></View>
-      <T v="sub" style={{ fontWeight: '600' }}>{config.freeAi ? '성분표만 나오게 찍어 주세요. Google Gemini가 읽고, 사진은 앱에 남기지 않아요. 직접 적으면 AI를 쓰지 않아요.' : 'AI가 읽어서 채워드려요. 사진은 앱에 남기지 않아요. 직접 적으면 AI를 쓰지 않아요.'}</T>
+      <T v="sub" style={{ fontWeight: '600' }}>{config.freeAi ? '성분표만 나오게 찍어주세요. Google Gemini가 읽고, 사진은 앱에 남기지 않아요. 직접 적으면 AI를 쓰지 않아요.' : 'AI가 읽어서 채워드려요. 사진은 앱에 남기지 않아요. 직접 적으면 AI를 쓰지 않아요.'}</T>
     </Screen>); }
 
   const vals = Object.fromEntries(NUTS.map(([k]) => [k, read(d[k])])) as Record<Key, number | null>; const measure = ml ? 'ml' as const : 'g' as const;

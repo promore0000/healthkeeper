@@ -54,7 +54,7 @@ export function editSet(sets: DraftSet[], at: number, p: Partial<DraftSet>): Dra
 /** 비워 둔 칸은 지난번 값으로 채운다 */
 export const fillSet = (x: DraftSet, prev?: SetLog): DraftSet => (prev ? { ...x, kg: x.kg ?? prev.kg, reps: x.reps || prev.reps } : x);
 /** 체크할 수 있는지. 못 하면 까닭을 돌려준다 */
-export const problem = (name: string, mode: ExMode, x: DraftSet) => (!x.reps ? (mode === 'hold' ? '버틴 시간을 적어 주세요' : '횟수를 적어 주세요') : needsKg(name) && x.kg === undefined ? '무게를 적어 주세요' : '');
+export const problem = (name: string, mode: ExMode, x: DraftSet) => (!x.reps ? (mode === 'hold' ? '버틴 시간을 적어주세요' : '횟수를 적어주세요') : needsKg(name) && x.kg === undefined ? '무게를 적어주세요' : '');
 
 export const blank = (n: number): DraftSet[] => Array.from({ length: n }, () => ({ done: false }));
 export function makeItem(key: string, name: string, p?: { minutes?: number; sets?: { kg?: number; reps: number }[] }): LiftItem {

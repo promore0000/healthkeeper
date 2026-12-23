@@ -38,22 +38,22 @@ export const savedFoods = async (q: string) => getBox(await load(), q);
 /** 검색어도 개인 기록이므로 "모든 기록 삭제"를 하면 함께 지운다 */
 export const clearFoods = () => { box = Promise.resolve(emptyBox()); return AsyncStorage.removeItem(KEY).catch(() => {}); };
 useStore.subscribe((n, o) => { if (o.profile && !n.profile) clearFoods(); });
-export async function findFoods(q: string, stop?: AbortSignal): Promise<Food[]> {
+export async function findFoods(q: string, stop?: AbortSignal): Promise<Food[] & { hint?: string }> {
   if (config.demo || !config.api) return [];
-  const foods = ((await patient('/v1/foods?q=' + encodeURIComponent(q.trim()), stop)) as { foods?: Food[] }).foods ?? []; awakeAt = Date.now();
+  const r = (await patient('/v1/foods?q=' + encodeURIComponent(q.trim()), stop)) as { foods?: Food[]; hint?: string }; const foods: Food[] & { hint?: string } = r.foods ?? []; if (r.hint) foods.hint = String(r.hint).slice(0, 30); awakeAt = Date.now();
   if (foods.length) await keep(q, foods); return foods;
 }
 /** wait 찾는 중, slow 2초 넘게 걸림, saved 연결이 안 되어 보관한 결과를 보여줌, fail 보여줄 것도 없음 */
-export type Search = { pub: Food[]; state: 'idle' | 'wait' | 'slow' | 'done' | 'saved' | 'fail'; why?: FoodError['why']; retry: () => void };
+export type Search = { pub: Food[]; state: 'idle' | 'wait' | 'slow' | 'done' | 'saved' | 'fail'; why?: FoodError['why']; /** 서버가 고쳐서 찾은 말 */ hint?: string; retry: () => void };
 /** 식약처 자료에서 찾기. 보관한 결과를 먼저 보여주고, 입력을 멈추면 서버에 묻는다 */
 export function usePublic(q: string): Search {
   const key = q.trim(); const [x, set] = useState<Omit<Search, 'retry'>>({ pub: [], state: 'idle' }); const [n, setN] = useState(0);
   useEffect(() => {
-    if (key.length < 2) { set({ pub: [], state: 'idle' }); return; }
+    if (key.length < 2 && !/^[가-힣]$/.test(key)) { set({ pub: [], state: 'idle' }); return; }
     const stop = new AbortController(); let old: Food[] = [], end = false; set({ pub: [], state: 'wait' });
     savedFoods(key).then(f => { old = f; if (!stop.signal.aborted && !end && f.length) set(s => ({ ...s, pub: f })); });
     const slow = setTimeout(() => set(s => (s.state === 'wait' ? { ...s, state: 'slow' } : s)), 2300);
-    const t = setTimeout(() => findFoods(key, stop.signal).then(f => { if (!stop.signal.aborted) set({ pub: f.length ? f : old, state: 'done' }); })
+    const t = setTimeout(() => findFoods(key, stop.signal).then(f => { if (!stop.signal.aborted) set({ pub: f.length ? f : old, state: 'done', hint: f.length ? f.hint : undefined }); })
       .catch(e => { if (!stop.signal.aborted) set({ pub: old, state: old.length ? 'saved' : 'fail', why: e instanceof FoodError ? e.why : 'server' }); }).finally(() => { end = true; clearTimeout(slow); }), 300);
     return () => { stop.abort(); clearTimeout(t); clearTimeout(slow); };
   }, [key, n]);

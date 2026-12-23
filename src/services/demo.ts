@@ -16,7 +16,7 @@ const host = globalThis as { claude?: { use: (n: string) => Promise<Sample | nul
 const ready: Promise<Sample | null> = config.demo && host.claude ? host.claude.use('sample').catch(() => null) : Promise.resolve(null);
 const LOGIN = '이 미리보기 링크에서는 AI를 불러올 수 없어요. 로그인 없이 쓰는 새 주소를 준비하고 있어요.';
 const MSG: Record<string, string> = {
-  rate_limited: 'Claude 사용량을 다 썼거나 요청이 많아요. 잠시 후 다시 해보세요.', session_expired: 'Claude에 다시 로그인해 주세요.', image_rejected: '이 사진은 읽을 수 없어요. 다른 사진으로 해보세요.', images_unavailable: '여기서는 사진을 분석할 수 없어요. 음식을 글로 적어보세요.',
+  rate_limited: 'Claude 사용량을 다 썼거나 요청이 많아요. 잠시 후 다시 해보세요.', session_expired: 'Claude에 다시 로그인해주세요.', image_rejected: '이 사진은 읽을 수 없어요. 다른 사진으로 해보세요.', images_unavailable: '여기서는 사진을 분석할 수 없어요. 음식을 글로 적어보세요.',
   not_granted: 'Claude 사용을 허용하지 않아서 분석하지 못했어요. 페이지를 새로 열면 다시 허용할 수 있어요.', sampling_disabled: '이 계정에서는 미리보기 AI를 쓸 수 없어요.', refused: '이 내용에는 답할 수 없어요. 다르게 적어보세요.',
 };
 const blob = (b64: string) => { const s = atob(b64); return new Blob([Uint8Array.from(s, c => c.charCodeAt(0))], { type: 'image/jpeg' }); };

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { checkSchema, checkSystem, coachPublic, coachSchema, coachSystem, mealSchema, mealSystem, reportSchema, reportSystem, workoutSchema, workoutSystem } from './prompts.js';
 import { clip, mealText, shapeCoach, shapeMeal, shapeReport, shapeWorkout } from './shape.js';
 import { page } from './pages.js';
+import { cacheFor, packedJson, packedStatic } from './compress.js';
 import { KINDS } from './foodbank.js';
 import { mountBarcode } from './barcode.js'; import { mountRooms } from './rooms.js'; import { mountSuggest } from './suggest.js'; import { mountCommunity } from './community.js';
 
@@ -19,12 +20,15 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   const bump = (k, max) => { const n = used.get(k) ?? 0; if (n >= max) return false; used.set(k, n + 1); return true; };
   const app = express();
   app.set('trust proxy', 1); app.disable('x-powered-by');
-  app.use((req, res, next) => { res.set({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,x-user-id', 'x-content-type-options': 'nosniff' }); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
-  app.use(express.json({ limit: '4mb' }));
+  app.use((req, res, next) => { res.set({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,x-user-id', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=15552000' }); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
+  // 사진과 음식 자료를 보내는 길만 크게 받는다. 나머지는 작은 요청만 읽어 메모리를 지킨다
+  const big = express.json({ limit: '4mb' }), small = express.json({ limit: '256kb' }); const BIG = /^\/(v1\/(meal|label|shared|community)|admin\/api\/foods)\/?$/;
+  app.use((req, res, next) => (BIG.test(req.path) ? big : small)(req, res, next));
+  app.use(packedJson);
   app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, shared: !!shared, plus: !!aiPlus, limits: { free: L.free, plus: L.plus } }));
   for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, provider, !!aiPlus)));
 
-  if (webDir) app.use(express.static(webDir, { setHeaders: (res, p) => res.set('cache-control', p.endsWith('index.html') ? 'no-cache' : 'public, max-age=86400') }));
+  if (webDir) app.use(packedStatic(webDir), express.static(webDir, { setHeaders: (res, p) => res.set('cache-control', cacheFor(p)) }));
 
   const guard = async (req, res, next) => {
     const id = req.get('x-user-id') ?? ''; if (!UUID.test(id)) return res.status(401).json({ error: '잘못된 요청이에요.' });
@@ -124,7 +128,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   app.post('/admin/api/authors/:author/:action', admin, safe(async (req, res) => { if (!/^[0-9a-f]{20}$/.test(req.params.author) || !['ban', 'unban'].includes(req.params.action)) return res.sendStatus(404); await shared.ban(req.params.author, req.params.action === 'ban'); res.json({ ok: true }); }));
 
   /** 하루에 max번까지만 허락한다. 사람과 접속 주소를 함께 센다 */
-  const limit = (name, max) => (req, res, next) => { roll(); const ip = createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); const id = UUID.test(req.get('x-user-id') ?? '') ? req.get('x-user-id') : ip; bump(`${name}:${id}`, max) && bump(`${name}ip:${ip}`, max * 5) ? next() : res.status(429).json({ error: '오늘은 더 할 수 없어요. 내일 다시 해주세요.' }); };
+  const limit = (name, max) => (req, res, next) => { roll(); const ip = createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); const id = UUID.test(req.get('x-user-id') ?? '') ? req.get('x-user-id') : ip; bump(`${name}ip:${ip}`, max * 5) && bump(`${name}:${id}`, max) ? next() : res.status(429).json({ error: '오늘은 더 할 수 없어요. 내일 다시 해주세요.' }); };
   const deps = { who, safe, admin, clip, limit, ai, aiReady, guard, run, bank }; mountBarcode(app, { ...deps, store: barcode }); mountRooms(app, { ...deps, store: rooms }); mountSuggest(app, { ...deps, store: suggest }); mountCommunity(app, { ...deps, store: community });
 
   const seen = new Map(); const kindOk = k => KINDS.includes(k);
@@ -135,11 +139,17 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     if (done) { const r = await bank.finish(kind, run); seen.clear(); return r.ok ? res.json(r) : res.status(409).json({ error: '들어온 음식이 예전보다 너무 적어서 예전 자료를 지우지 않았어요. 파일을 확인해 주세요.' }); }
     if (!Array.isArray(rows) || rows.length > 3000) return res.status(400).json({ error: '잘못된 요청이에요.' }); res.json({ n: await bank.put(kind, run, rows) });
   }));
-  app.get('/v1/foods', async (req, res) => {
-    const q = clip(req.query.q, 30); if (q.length < 2) return res.json({ foods: [] });
-    if (seen.has(q)) return res.json({ foods: seen.get(q) });
-    try { const f = await foods(q); if (seen.size > 5000) seen.clear(); seen.set(q, f); res.json({ foods: f }); } catch (e) { console.error('foods', e?.message); res.status(503).json({ error: '음식 자료를 불러오지 못했어요.' }); }
+  /** 저장소를 부르는 검색은 접속 주소마다 1분에 300번까지. 통신사는 여러 사람이 한 주소를 쓰므로 넉넉히 둔다 */
+  let minute = 0, hits = new Map();
+  const calm = (req, res, next) => { const m = Math.floor(Date.now() / 60e3); if (m !== minute) { minute = m; hits = new Map(); } const ip = req.get('cf-connecting-ip') ?? req.ip ?? '', n = (hits.get(ip) ?? 0) + 1; hits.set(ip, n); n > 300 ? res.status(429).json({ error: '잠시 후 다시 찾아주세요.' }) : next(); };
+  app.get('/v1/foods', calm, async (req, res) => {
+    const q = clip(req.query.q, 30).replace(/\s+/g, ' ').toLowerCase(); if (!q || (q.length < 2 && !/[가-힣]/.test(q))) return res.json({ foods: [] });
+    try {
+      // 답 대신 약속을 담아 두면 같은 말을 동시에 찾아도 저장소는 한 번만 부른다. 40개짜리 답이 하나에 20KB쯤이라 1,000개까지만 둔다
+      let f = seen.get(q); if (f) seen.delete(q); else { f = foods(q); f.catch(() => seen.delete(q)); if (seen.size >= 1000) seen.delete(seen.keys().next().value); } seen.set(q, f);
+      const r = await f; if (!bank) seen.delete(q); res.set('cache-control', 'public, max-age=600').json({ foods: r, ...(r.hint && { hint: r.hint }) });
+    } catch (e) { console.error('foods', e?.message); res.status(503).json({ error: '음식 자료를 잠시 불러오지 못했어요.' }); }
   });
-  app.use((err, _q, res, _n) => res.status(err.type === 'entity.too.large' ? 413 : 400).json({ error: '요청을 처리하지 못했어요.' }));
+  app.use((err, _q, res, _n) => { const c = err.status >= 400 && err.status < 500 ? err.status : 500; if (c === 500) console.error('app', err?.message); if (!res.headersSent) res.status(c).json({ error: '요청을 처리하지 못했어요.' }); });
   return app;
 }

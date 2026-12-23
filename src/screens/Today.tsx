@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native'; import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ymd } from '../lib/date'; import { canFast } from '../lib/nutrition'; import { useStore, weightOn } from '../store'; import { useNow } from './useNow'; import { Block, Btn } from '../ui/kit'; import { C, TONE } from '../ui/theme';
+import { ymd } from '../lib/date'; import { canFast } from '../lib/nutrition'; import { useStore, weightOn } from '../store'; import { useNow } from './useNow'; import { anyDone } from '../lib/lift'; import { useLift } from '../lib/liftStore'; import { useNav } from '../nav'; import { Block, Btn, T, tap } from '../ui/kit'; import { Art } from '../ui/fx'; import { Icon } from '../ui/Icon'; import { C, TONE } from '../ui/theme';
 import { Title, Week } from './today/Head'; import { Eat } from './today/Eat'; import { BodyField, Burn, Drink, MoodField, Night } from './today/Fields'; import { Goal } from './today/Goal'; import { EditToday } from './today/Edit'; import { arrange, FIRST, useLayout, type Part } from './today/layout';
 /** 칸이 나란히 설 때 짧은 쪽 아래를 채우는 색. 물은 아래까지 물로 채운다 */
 const FILL: Record<Part, string> = { goal: TONE.mood.bg, water: TONE.water.deep, burn: TONE.burn.bg, body: TONE.body.bg, mood: TONE.mood.bg, night: TONE.night.bg };
+/** 하던 근력 운동이 있으면 어디까지 했는지 알려 주고 바로 돌아가게 한다. 어느 날짜를 보고 있든 맨 위에 둔다 */
+function Going({ page }: { page: number }) {
+  const nav = useNav(); const d = useLift(s => s.draft); if (!d || !anyDone(d.items)) return null; const B = TONE.burn; const sets = d.items.flatMap(x => (x.mode === 'set' ? x.sets : [])).filter(x => x.done).length; const what = d.items.length > 1 ? `${d.items[0].name} 외 ${d.items.length - 1}개` : d.items[0].name;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`하던 운동 이어서 하기, ${what}`} onPress={() => { tap(); nav.navigate('Lift', { date: d.date }); }} style={({ pressed }) => ({ backgroundColor: pressed ? B.deep : B.bg })}><View style={{ width: '100%', maxWidth: page, alignSelf: 'center', minHeight: 72, paddingLeft: 12, paddingRight: 20, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Art name="lift" size={58} /><View style={{ flex: 1 }}><T v="strong" c={C.white} numberOfLines={1}>{what}</T><T v="sub" c={B.sub}>{sets ? `${sets}세트까지 했어요` : '하던 운동이 있어요'}</T></View><T v="strong" c={B.mark}>이어서 하기</T><Icon name="next" size={17} color={B.mark} width={2.6} /></View></Pressable>;
+}
 /** 흰 머리 아래로 기능마다 색 면 하나씩. 한 주 줄은 위에 붙어 있고, 넓은 화면에서는 두 칸씩 나란히 놓는다 */
 export function Today() {
   const win = useWindowDimensions().width; const two = win >= 720; const page = two ? Math.min(win, 1040) : 620; const i = useSafeAreaInsets(); const focus = useIsFocused(); const now = new Date(useNow(60000)); const date = useStore(s => s.date); const day = ymd(now); const today = date === day; const [edit, setEdit] = useState(false);
@@ -19,6 +24,7 @@ export function Today() {
     <ScrollView stickyHeaderIndices={[1]} showsVerticalScrollIndicator={false}>
       <Title today={day} page={Math.min(win, page)} />
       <Week today={day} page={Math.min(win, page)} />
+      <Going page={page} />
       <Eat date={date} today={today} hour={now.getHours()} win={win} page={page} />
       {two ? <View style={{ flexDirection: 'row' }}>{cols.map((c, k) => c.length > 0 && <View key={k} style={{ flex: 1 }}>{c.map(x => <React.Fragment key={x}>{draw(x, cols[1].length ? win / 2 : win)}</React.Fragment>)}<View style={{ flex: 1, marginTop: -1, backgroundColor: FILL[c[c.length - 1]] }} /></View>)}</View> : show.map(x => <React.Fragment key={x}>{draw(x, win)}</React.Fragment>)}
       <Block tone="plain" round style={{ paddingTop: 26, paddingBottom: 30, alignItems: 'center' }}><Btn title="이 화면 꾸미기" kind="soft" onPress={() => setEdit(true)} style={{ minWidth: 200, minHeight: 50 }} /></Block>

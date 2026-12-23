@@ -7,7 +7,7 @@ export type Hard = 'night' | 'log' | 'menu' | 'forget';
 export interface Profile {
   name: string; sex: Sex; age: number; height: number; startWeight: number; goalWeight: number;
   goal: Goal; activity: Activity; diet: Diet;
-  /** 임신·수유 중이거나 식이 관련 치료를 받는 경우: 감량 목표와 단식을 끈다 */
+  /** 임신이나 수유 중이거나 식이 관련 치료를 받는 경우: 감량 목표와 단식을 끈다 */
   care: boolean;
   /** 처음에 고른 가장 어려운 점. 화면마다 도움말을 고를 때 쓴다 */
   hard?: Hard;

@@ -14,20 +14,21 @@ const PLACES: { id: Place; name: string }[] = [{ id: 'home', name: '집밥' }, {
 const STYLE: Record<Diet, string> = { balanced: '균형', active: '고단백', keto: '키토', vegan: '비건' };
 const n0 = (n: number) => Math.round(n).toLocaleString('ko-KR');
 /** 싫어하는 음식은 저장소의 avoid에 둔다. 휴대폰 안에만 있다 */
-const useAvoid = () => useStore(s => (s as unknown as { avoid?: string[] }).avoid) ?? NONE; const NONE: string[] = []; const setAvoid = (avoid: string[]) => useStore.setState({ avoid } as never);
+const useAvoid = () => useStore(s => s.avoid) ?? NONE; const NONE: string[] = []; const setAvoid = (avoid: string[]) => useStore.setState({ avoid } as never);
 const plain = (f: Combo['foods'][number]) => dishName(f);
 
 export function Suggest() {
   const { slot, date } = useRoute<RouteProp<Stack, 'Suggest'>>().params; const nav = useNav(); const st = useStore(); const i = useSafeAreaInsets(); const narrow = useWindowDimensions().width < 360; const p = st.profile; const avoid = useAvoid(); const scroll = useRef<ScrollViewInstance>(null);
-  const [place, setPlace] = useState<Place>('home'); const [diet, setDiet] = useState<Diet>(p?.diet ?? 'balanced'); const [turn, setTurn] = useState(0); const [at, setAt] = useState(0); const [off, setOff] = useState<number[]>([]); const [hate, setHate] = useState(false); const [menus, setMenus] = useState<Menus | null>(null);
+  const [place, setPlace] = useState<Place>('home'); const [diet, setDiet] = useState<Diet>(p?.diet ?? 'balanced'); const [turn, setTurn] = useState(0); const [at, setAt] = useState(0); const [off, setOff] = useState<number[]>([]); const [hate, setHate] = useState(false); const [menus, setMenus] = useState<Menus | null>(null); const got = useRef<Menus | null>(null);
   const name = SLOTS.find(s => s.id === slot)!.name;
   // 들어올 때의 남은 양으로 계산한다. 기록하는 순간 화면의 메뉴가 바뀌지 않게 한다
   const [n] = useState(() => need(goalOn(st, date), dayStat(st, date).intake, SLOTS.filter(s => st.meals[date]?.[s.id]?.foods.length).map(s => s.id) as Slot[], slot));
-  useEffect(() => { let on = true; loadMenus(n, slot).then(m => { if (on) setMenus(m); }).catch(() => {}); return () => { on = false; }; }, [n, slot]);
+  useEffect(() => { let on = true; loadMenus(n, slot).then(m => { if (on) got.current = m; }).catch(() => {}); return () => { on = false; }; }, [n, slot]);
   const extra: Food[] = place === 'home' ? NOFOOD : (place === 'out' ? menus?.out : menus?.store) ?? NOFOOD;
   const list = useMemo(() => combos({ need: n, diet, avoid, place, slot, extra, seed: `${date}${slot}${turn}`, limit: 7 }), [n, diet, avoid, place, extra, date, slot, turn]);
   const now = list[Math.min(at, list.length - 1)] as Combo | undefined; const foods = now?.foods.filter((_, k) => !off.includes(k)) ?? []; const total = sum(foods);
-  const reset = () => { setAt(0); setOff([]); }; const go = (f: () => void) => { f(); reset(); };
+  const reset = () => { setAt(0); setOff([]); }; // 서버 메뉴는 다음에 고를 때부터 섞는다. 늦게 와서 보고 있던 메뉴가 바뀌면 다른 것을 기록할 수 있다
+  const go = (f: () => void) => { f(); setMenus(got.current); reset(); };
   const add = () => { st.addFoods(date, slot, foods); toast(`${name}에 ${foods.length}개 기록했어요`); nav.popTo('Meal', { slot, date }); };
   const say = n.state === 'plenty' ? `이번 ${name}에는 ${n0(n.kcal)}kcal쯤이 알맞아요.` : n.state === 'little' ? '오늘은 거의 다 드셨네요. 가볍고 든든한 메뉴로 골랐어요.' : '오늘은 넉넉히 드셨네요. 그래도 끼니는 거르지 말고 가볍게 챙기세요.';
   const hero = <Block tone="eat" style={{ paddingTop: i.top + 6, paddingBottom: 30, gap: 14 }}>

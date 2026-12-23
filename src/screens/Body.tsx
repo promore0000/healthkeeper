@@ -68,7 +68,7 @@ const HOURS = Array.from({ length: 24 }, (_, i) => `${i}시`);
 export function Fasting() {
   const st = useStore(); const win = Math.min(620, useWindowDimensions().width); const now = useNow(1000); const { fast, schedule: sc, fasts, profile } = st; const [hours, setHours] = useState(sc.hours); const ok = profile && canFast(profile, weightOn(st, ymd())); const done = fast && now >= endsAt(fast); const last = fasts[0]; const N = TONE.night; const size = Math.min(win - 56, 330), small = win < 360;
   const setSc = (p: Partial<typeof sc>) => st.set({ schedule: { ...sc, ...p } }); const day = (t: number) => { const d = new Date(t); return `${d.getMonth() + 1}.${d.getDate()} ${hm(d)}`; };
-  if (!ok && !fast) return <Screen tone="night" big={false} title="단식"><StatusBar style="light" /><View style={{ gap: 14, paddingTop: 12 }}><Art name="eat" size={Math.min(230, win * 0.6)} bob style={{ marginLeft: -12 }} /><D size={30}>{'지금은 단식을\n쉬어가요'}</D><T style={{ fontSize: 17, lineHeight: 27 }}>성장기이거나 저체중, 임신·수유 중이거나 치료를 받고 있다면 단식이 몸에 부담이 될 수 있어요. 세 끼를 고르게 드시는 걸 추천해요.</T></View></Screen>;
+  if (!ok && !fast) return <Screen tone="night" big={false} title="단식"><StatusBar style="light" /><View style={{ gap: 14, paddingTop: 12 }}><Art name="eat" size={Math.min(230, win * 0.6)} bob style={{ marginLeft: -12 }} /><D size={30}>{'지금은 단식을\n쉬어가요'}</D><T style={{ fontSize: 17, lineHeight: 27 }}>성장기이거나 저체중, 임신이나 수유 중이거나 치료를 받고 있다면 단식이 몸에 부담이 될 수 있어요. 세 끼를 고르게 드시는 걸 추천해요.</T></View></Screen>;
   return (
     <Screen tone="night" big={false} title="단식"><StatusBar style="light" />
       <View style={{ alignItems: 'center' }}>

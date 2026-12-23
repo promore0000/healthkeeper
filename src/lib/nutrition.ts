@@ -15,7 +15,7 @@ export const DIETS: { id: Diet; name: string; hint: string; ratio: [number, numb
   { id: 'keto', name: '키토 식단', hint: '탄수화물을 크게 줄여요.', ratio: [10, 20, 70] },
   { id: 'vegan', name: '비건 식단', hint: '식물성으로 먹어요.', ratio: [55, 18, 27] },
 ];
-/** 임신·수유 중이거나 치료 중이면 탄수화물을 크게 줄이는 식단은 권하지 않는다 */
+/** 임신이나 수유 중이거나 치료 중이면 탄수화물을 크게 줄이는 식단은 권하지 않는다 */
 export const dietsFor = (care: boolean) => DIETS.filter(d => !(care && d.id === 'keto'));
 /** Mifflin-St Jeor */
 export const bmr = (p: Pick<Profile, 'sex' | 'age' | 'height'>, kg: number) =>

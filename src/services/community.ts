@@ -68,7 +68,7 @@ export async function photoForPost(from: 'camera' | 'library'): Promise<string |
 export const ASKS: { q: string; topic: TopicId; hint: string }[] = [
   { q: '오늘 먹은 것 중에\n제일 맛있던 건?', topic: 'meal', hint: '김치찌개에 두부를 듬뿍 넣었더니...' },
   { q: '요즘 자주 걷는\n길이 있나요?', topic: 'workout', hint: '집 앞 천변 길이요. 해 질 때 걸으면...' },
-  { q: '5분이면 되는\n한 끼를 알려 주세요', topic: 'recipe', hint: '달걀 두 개랑 두부만 있으면...' },
+  { q: '5분이면 되는\n한 끼를 알려주세요', topic: 'recipe', hint: '달걀 두 개랑 두부만 있으면...' },
   { q: '운동 가기 싫은 날,\n어떻게 하세요?', topic: 'worry', hint: '일단 운동화만 신어 봐요. 그러면...' },
   { q: '운동할 때 듣는\n노래는요?', topic: 'free', hint: '요즘은 이 노래만 들으면 발이...' },
   { q: '냉장고에 늘 있는\n재료는 뭐예요?', topic: 'recipe', hint: '두부, 달걀, 그리고...' },

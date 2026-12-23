@@ -6,7 +6,7 @@ import { amountText } from '../lib/amount'; import { SharedList, useShared } fro
 import { searchFoods } from '../data/foods';
 import { macroPct, parseNum, sum, ZERO } from '../lib/nutrition';
 import { SLOTS, type Eaten, type Food, type Nutri, type Slot } from '../lib/types';
-import { dayWord, FILTERS, filterFoods, foodKey, frequent, isFav, lastEaten, namesOf, pastMeals, putBack, recents, toggleFav, usualQty, type Filter, type Past } from '../lib/quick'; import { addDays, ymd } from '../lib/date';
+import { dayWord, FILTERS, filterFoods, foodKey, frequent, isFav, lastEaten, namesOf, pastMeals, putBack, recents, sameRow, toggleFav, usualQty, type Filter, type Past } from '../lib/quick'; import { addDays, ymd } from '../lib/date';
 import { usePublic, wakeServer, type Search } from '../services/foods'; import { photoUri, pickPhoto, removePhoto } from '../services/photos';
 import { uid, useStore } from '../store'; import { useNav, type Stack } from '../nav';
 import { alert, Block, Btn, Chip, Chips, confirm, Count, D, Field, IconBtn, s as S, Screen, Section, Seg, Sheet, Stepper, T, tap, TimePick, toast, useTone } from '../ui/kit';
@@ -77,7 +77,8 @@ const put = (date: string, slot: Slot, foods: Food[]) => {
   return () => useStore.getState().meal(date, slot, m => { const rest = m.foods.filter(f => !mine.has(f.key)); return { ...m, foods: rest }; });
 };
 /** 지난번에 먹은 양까지 붙인 음식 */
-function useUsual() { const meals = useStore(s => s.meals); const last = useMemo(() => lastEaten(meals), [meals]); return { last, usual: (f: Food) => usualQty(last, f) }; }
+/** 화면에 들어올 때의 기록으로 정한다. 담을 때마다 다시 세면 방금 담은 양이 '지난번 양'이 되어 다른 줄의 숫자가 바뀐다 */
+function useUsual() { const [last] = useState(() => lastEaten(useStore.getState().meals)); return { last, usual: (f: Food) => usualQty(last, f) }; }
 /** 지난 끼니를 통째로 담는 줄 */
 function PastRow({ past, n, onPress, strong }: { past: Past; n: number; onPress: () => void; strong?: boolean }) {
   const name = `${dayWord(past.date)} ${slotName(past.slot)}`; const k = sum(past.foods).kcal;
@@ -98,7 +99,7 @@ function Waiting({ s, bare }: { s: Search; bare?: boolean }) {
   if (s.state === 'slow' || (bare && s.state === 'wait')) return <View accessibilityLiveRegion="polite" style={{ borderRadius: 24, backgroundColor: s.state === 'slow' ? C.soft : undefined, padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: s.state === 'slow' ? undefined : 'center', gap: 14, marginTop: s.state === 'slow' ? 0 : 40 }}><ActivityIndicator color={C.ink} accessibilityLabel="찾는 중" />{s.state === 'slow' && <View style={{ flex: 1, gap: 2 }}><T v="strong">음식 자료를 불러오고 있어요</T><T v="sub">처음 찾을 때는 1분쯤 걸릴 수 있어요.</T></View>}</View>;
   if (s.state === 'saved') return <View accessibilityLiveRegion="polite" style={{ borderRadius: 24, backgroundColor: C.soft, paddingLeft: 18, paddingRight: 8, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}><View style={{ flex: 1 }}><T v="strong">전에 찾은 결과예요</T><T v="sub">지금은 새로 찾을 수 없어요.</T></View><Pressable accessibilityRole="button" onPress={() => { tap(); s.retry(); }} style={({ pressed }) => ({ minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: C.white, opacity: pressed ? 0.6 : 1 })}><T v="strong" style={{ fontSize: 15 }}>다시 시도</T></Pressable></View>;
   if (s.state !== 'fail') return null;
-  return <View accessibilityLiveRegion="polite" style={{ borderRadius: 24, backgroundColor: C.soft, padding: 18, gap: 12 }}><View style={{ gap: 2 }}><T v="strong">음식 자료를 불러오지 못했어요</T><T v="sub">{s.why === 'offline' ? '인터넷 연결을 확인해 주세요.' : '잠시 뒤에 다시 해 주세요.'}</T></View><Btn title="다시 시도" onPress={s.retry} /></View>;
+  return <View accessibilityLiveRegion="polite" style={{ borderRadius: 24, backgroundColor: C.soft, padding: 18, gap: 12 }}><View style={{ gap: 2 }}><T v="strong">음식 자료를 불러오지 못했어요</T><T v="sub">{s.why === 'offline' ? '인터넷 연결을 확인해주세요.' : '잠시 뒤에 다시 해주세요.'}</T></View><Btn title="다시 시도" onPress={s.retry} /></View>;
 }
 /** 한 번 누르면 바로 담기는 동그란 버튼. 담으면 체크와 담은 횟수로 바뀐다 */
 export function AddDot({ n, label, onPress }: { n: number; label: string; onPress: () => void }) {
@@ -135,7 +136,7 @@ export function MealScreen() {
   const add = () => nav.navigate('AddFood', { slot, date }); const bg = m.photo ? C.white : undefined;
   return (
     <Screen footer={<>{undo.bar}{any ? <View style={{ flexDirection: 'row', gap: 8 }}><Btn title="음식 추가" icon="plus" kind="soft" onPress={add} style={{ flex: 1 }} /><Btn title="완료" onPress={() => nav.popToTop()} style={{ flex: 1 }} /></View> : <Btn title="음식 찾아서 추가" icon="search" onPress={add} />}</>}
-      hero={<FoodHero photo={m.photo ? photoUri(m.photo) : null} photoLabel={`${name} 사진`} art={`o_${slot}`} title={m.foods.length ? name : m.photo ? `${name} 사진을\n남겼어요` : `${name}에\n뭐 드셨어요?`} sub={m.photo && !m.foods.length ? '음식을 추가하면 열량을 계산해 드려요.' : undefined} kcal={m.foods.length ? t.kcal : undefined}
+      hero={<FoodHero photo={m.photo ? photoUri(m.photo) : null} photoLabel={`${name} 사진`} art={`o_${slot}`} title={m.foods.length ? name : m.photo ? `${name} 사진을\n남겼어요` : `${name}에\n뭐 먹었어요?`} sub={m.photo && !m.foods.length ? '음식을 추가하면 열량을 계산해드려요.' : undefined} kcal={m.foods.length ? t.kcal : undefined}
         right={<>{m.photo && <IconBtn name="x" label="사진 지우기" bg={bg} onPress={() => { removePhoto(m.photo); up(x => ({ ...x, photo: undefined })); }} />}{any && <IconBtn name="trash" label="식사 전체 지우기" bg={bg} onPress={wipe} />}</>}>
         {m.foods.length > 0 && <MacroLine foods={m.foods} />}
         {!m.photo && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Chip label={m.foods.length ? '사진 찍기' : '사진만 남기기'} icon="camera" onPress={() => photo('camera')} /><Chip label={m.foods.length ? '앨범에서 고르기' : '앨범 사진만'} icon="image" onPress={() => photo('library')} /></View>}
@@ -146,14 +147,14 @@ export function MealScreen() {
           <View style={{ marginRight: -10 }}><IconBtn name="x" label={`${f.name} 빼기`} color={C.faint} onPress={() => drop(f)} /></View></View>)}</View>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{m.foods.length > 1 && <Chip label="내 식사로 저장" icon="heart" onPress={keep} />}<Chip label="지난 기록 가져오기" icon="clock" onPress={() => setSheet('past')} /><Chip label="다른 끼니로 복사" icon="copy" onPress={() => setSheet('copy')} /><Chip label="다른 사람과 공유" icon="send" onPress={() => nav.navigate('ShareMeal', { slot, date })} /></View>
       </Section> : <><Ways slot={slot} date={date} />
-        <Section title="지난번처럼 드셨어요?" action="모두 보기" onAction={() => setSheet('past')}>{past.length ? <View style={{ gap: 8 }}>{past.slice(0, 2).map((p, i) => <PastRow key={p.date} past={p} n={0} strong={i === 0} onPress={() => take(p)} />)}</View> : <T v="body" c={C.sub}>{`${name}을 기록하면 다음에는 한 번에 담을 수 있어요.`}</T>}</Section></>}
+        <Section title="지난번처럼 먹었나요?" action="모두 보기" onAction={() => setSheet('past')}>{past.length ? <View style={{ gap: 8 }}>{past.slice(0, 2).map((p, i) => <PastRow key={p.date} past={p} n={0} strong={i === 0} onPress={() => take(p)} />)}</View> : <T v="body" c={C.sub}>{`${name}을 기록하면 다음에는 한 번에 담을 수 있어요.`}</T>}</Section></>}
       {quick}
       {/* 음식, 사진, 메모가 모두 없으면 시간만은 저장되지 않으므로 보여주지 않는다 */}
       <Section title={any ? '시간과 메모' : '메모'}>
         {any && <Pressable accessibilityRole="button" accessibilityLabel={`먹은 시간 ${m.time ?? '입력하기'}`} onPress={() => { if (!m.time) up(x => ({ ...x, time: '12:00' })); setTime(true); }} style={({ pressed }) => ({ minHeight: 64, borderRadius: 22, backgroundColor: C.soft, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 })}><Icon name="clock" color={C.ink} width={2.2} /><T v="strong" style={{ flex: 1 }}>먹은 시간</T>{m.time ? <D size={22} c={C.ink}>{m.time}</D> : <T v="strong" c={C.sub}>입력하기</T>}</Pressable>}
         <Field accessibilityLabel="식사 메모" placeholder="메모만 적어도 기록돼요. 예) 친구랑 외식" multiline maxLength={300} value={m.memo ?? ''} onChangeText={x => up(y => ({ ...y, memo: x || undefined }))} />
       </Section>
-      <Sheet open={time} onClose={() => setTime(false)} title="언제 드셨어요?"><TimePick hour={h} minute={mi} onChange={(a, b) => up(x => ({ ...x, time: `${String(a).padStart(2, '0')}:${String(b).padStart(2, '0')}` }))} /><Btn title="확인" onPress={() => setTime(false)} /></Sheet>
+      <Sheet open={time} onClose={() => setTime(false)} title="언제 먹었어요?"><TimePick hour={h} minute={mi} onChange={(a, b) => up(x => ({ ...x, time: `${String(a).padStart(2, '0')}:${String(b).padStart(2, '0')}` }))} /><Btn title="확인" onPress={() => setTime(false)} /></Sheet>
       <PastSheet open={sheet === 'past'} onClose={() => setSheet(null)} slot={slot} date={date} onPick={take} /><CopySheet open={sheet === 'copy'} onClose={() => setSheet(null)} slot={slot} date={date} foods={m.foods} onDone={copy} />
     </Screen>
   );
@@ -171,7 +172,7 @@ export function AddFood() {
   const { last, usual } = useUsual(); const [often] = useState(() => frequent(st.meals, slot, date)); const [recent] = useState(() => recents(st.recent, last).filter(f => !often.some(x => foodKey(x) === foodKey(f)))); useEffect(() => { wakeServer(); }, []); const now = st.meals[date]?.[slot]?.foods ?? []; const [before] = useState(() => now.map(f => f.key)); const added = now.filter(f => !before.includes(f.key));
   const sh = useShared(q, tab === 'shared' || (tab === 'find' && key.length > 1 && by === 'all')); const open = (f: Food) => nav.navigate('Amount', { slot, date, food: f }); const add = (f: Food[]) => { put(date, slot, f); };
   const take = (p: Past) => { setPick(false); undo.show(`${dayWord(p.date)} ${slotName(p.slot)} 그대로 담았어요`, put(date, slot, p.foods)); };
-  const times = (f: Food) => added.filter(x => foodKey(x) === foodKey(f)).length; const timesOf = (fs: Eaten[]) => fs.length ? Math.floor(Math.min(...fs.map(f => times(f) / fs.filter(x => foodKey(x) === foodKey(f)).length))) : 0;
+  const times = (f: Food) => added.filter(x => sameRow(x, f)).length; const timesOf = (fs: Eaten[]) => fs.length ? Math.floor(Math.min(...fs.map(f => times(f) / fs.filter(x => sameRow(x, f)).length))) : 0;
   const list = filterFoods([...searchFoods(q, st.myFoods), ...pub], by); const favs = st.favs.filter(f => !key || foodKey(f).replace('|', '').includes(foodKey({ name: key }).replace('|', '')) || foodKey({ name: (f.brand ?? '') + f.name }).includes(foodKey({ name: key }).replace('|', ''))); const basic = searchFoods('밥').slice(0, 8);
   const mine = st.myFoods.filter(f => ((f.brand ?? '') + f.name + (f.brand ?? '')).replace(/\s/g, '').includes(key.replace(/\s/g, ''))); const saved = st.saved.filter(m => m.name.replace(/\s/g, '').includes(key.replace(/\s/g, '')));
   // 줄에 보이는 양이 곧 +로 담기는 양이다. 지난번 양을 알면 그 양을 쓴다
@@ -183,13 +184,13 @@ export function AddFood() {
     <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: C.white }}>
       <View style={[wrap, { paddingTop: i.top + 6, gap: 6 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, marginHorizontal: -11 }}><IconBtn name="back" label="뒤로" onPress={() => nav.goBack()} /><T v="strong" accessibilityRole="header" style={{ flex: 1, fontSize: 18, fontWeight: '700', paddingLeft: 2 }}>{slotName(slot)} 추가</T><Pressable accessibilityRole="button" onPress={() => nav.popTo('Meal', { slot, date })} style={{ minHeight: 44, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 5 }}><Icon name="pen" size={16} color={C.sub} width={2.2} /><T v="sub" style={{ fontWeight: '600' }}>메모만 쓰기</T></Pressable></View>
-        <SearchBox value={q} onChange={setQ} placeholder={tab === 'shared' ? '공유된 음식 검색' : tab === 'favs' ? '즐겨찾기 검색' : tab === 'mine' ? '내 음식 검색' : tab === 'saved' ? '내 식사 검색' : '무엇을 드셨어요?'} />
+        <SearchBox value={q} onChange={setQ} placeholder={tab === 'shared' ? '공유된 음식 검색' : tab === 'favs' ? '즐겨찾기 검색' : tab === 'mine' ? '내 음식 검색' : tab === 'saved' ? '내 식사 검색' : '무엇을 먹었어요?'} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}><Seg items={[{ id: 'find', name: '검색' }, { id: 'favs', name: '즐겨찾기' }, { id: 'shared', name: '공유' }, { id: 'mine', name: '내 음식' }, { id: 'saved', name: '내 식사' }]} value={tab} onChange={t => { setTab(t); setDel(false); }} tabs /></ScrollView>
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={[wrap, { gap: 16, paddingTop: 8, paddingBottom: 28 + (added.length ? 0 : i.bottom) }]}>
         {tab === 'find' && <>
           {!key ? <><Ways slot={slot} date={date} />
-            {past && <Section title="지난번처럼 드셨어요?" action="다른 날" onAction={() => setPick(true)}><PastRow past={past} strong n={Math.min(...past.foods.map(times))} onPress={() => take(past)} /></Section>}
+            {past && <Section title="지난번처럼 먹었나요?" action="다른 날" onAction={() => setPick(true)}><PastRow past={past} strong n={Math.min(...past.foods.map(times))} onPress={() => take(past)} /></Section>}
             {often.length > 0 && <Section title={`${slotName(slot)}에 자주 먹는 음식`}><View style={{ marginTop: -8 }}>{often.map(item)}</View></Section>}
             {recent.length > 0 ? <Section title="최근 먹은 음식"><View style={{ marginTop: -8 }}>{(all ? recent : recent.slice(0, 6)).map(item)}</View>{!all && recent.length > 6 && <Btn title={`${recent.length - 6}개 더 보기`} kind="soft" onPress={() => setAll(true)} />}</Section> : !often.length && <Section title="기본 음식"><View style={{ marginTop: -8 }}>{basic.map(item)}</View></Section>}
             {st.favs.length > 0 && <Section title="즐겨찾기" action={st.favs.length > 4 ? '모두 보기' : undefined} onAction={() => setTab('favs')}><View style={{ marginTop: -8 }}>{st.favs.slice(0, 4).map(item)}</View></Section>}
@@ -197,6 +198,7 @@ export function AddFood() {
             <Chips>{FILTERS.map(f => <Chip key={f.id} label={f.name} on={by === f.id} onPress={() => setBy(f.id)} />)}</Chips>
             {list.length > 0 && <View>{list.map(item)}</View>}
             <Waiting s={find} bare={!list.length} />
+            {!!find.hint && list.length > 0 && <T v="sub" accessibilityLiveRegion="polite">{`‘${find.hint}’(으)로 찾은 결과도 보여드려요`}</T>}
             {!list.length && (find.state === 'done' || find.state === 'idle' || find.state === 'fail') && <Blank art={find.state === 'fail' ? 'think' : 'empty'} title={by === 'public' ? '식약처 자료에는 없어요' : find.state === 'fail' ? '지금은 이렇게 기록할 수 있어요' : '아직 없는 음식이에요'} text={find.state === 'fail' ? undefined : `'${key}' 대신 다른 이름으로 찾거나\n아래에서 바로 기록해 보세요.`}>{find.why !== 'offline' && <Btn title="AI로 계산하기" icon="spark" kind={find.state === 'fail' ? 'soft' : 'main'} onPress={write} />}<Btn title="직접 등록하기" icon="pen" kind="soft" onPress={() => make('food', key)} /></Blank>}
           </>}
           {by === 'all' && key.length > 1 && !!sh.items?.length && <Section title="다른 사람이 공유한 기록" action="모두 보기" onAction={() => setTab('shared')}><SharedList {...sh} q={q} slot={slot} date={date} limit={3} /></Section>}

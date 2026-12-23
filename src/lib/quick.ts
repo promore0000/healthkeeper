@@ -6,6 +6,8 @@ const ORDER: Slot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 const flat = (s = '') => s.normalize('NFC').toLowerCase().replace(/\(주\)|㈜|주식회사/g, '').replace(/[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ%.]/g, '');
 /** 자료를 새로 넣으면 id가 바뀌므로 이름과 회사로 같은 음식인지 본다 */
 export const foodKey = (f: Pick<Food, 'name' | 'brand'>) => `${flat(f.name)}|${flat(f.brand)}`;
+/** 지금 목록에서 바로 이 줄의 음식인지. 이름이 같아도 자료마다 분량과 열량이 다르다 */
+export const sameRow = (a: Food, b: Food) => foodKey(a) === foodKey(b) && a.serving === b.serving && a.kcal === b.kcal;
 export const isFav = (favs: Food[], f: Food) => { const k = foodKey(f); return favs.some(x => foodKey(x) === k); };
 /** 기록할 때만 쓰는 값(key, qty)은 떼고 음식 정보만 남긴다 */
 export const plain = (f: Food): Food => { const { key: _k, qty: _q, ...r } = f as Eaten; return r; };
@@ -21,7 +23,7 @@ export function lastEaten(meals: Meals): Map<string, Eaten> {
 export function usualQty(last: Map<string, Eaten>, f: Food): number {
   const o = last.get(foodKey(f)); if (!o) return 1;
   const a = measure(o.serving), b = measure(f.serving); const q = a && b && a.u === b.u ? (o.qty * a.n) / b.n : o.serving === f.serving ? o.qty : 1;
-  const r = Math.round(q * 1000) / 1000; return r > 0 && r <= 50 ? r : 1;
+  const r = Math.round(q * 1e4) / 1e4; return r > 0 && r <= 50 ? r : 1;
 }
 /** 이 끼니에 두 번 넘게 먹은 음식. 최근에 먹은 것에 무게를 더 둔다 */
 export function frequent(meals: Meals, slot: Slot, date: string, n = 4, days = 60): Food[] {
