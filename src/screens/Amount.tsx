@@ -20,7 +20,7 @@ export function Amount() {
   const step = (d: number) => { const n = Math.round((parseNum(v) + d * STEP[u]) * 10) / 10; if (n > 0) setV(String(n)); };
   const setNut = (k: (typeof KEYS)[number][0], t: string) => { const nf = { ...f, [k]: parseNum(t) }; setDraft({ ...draft, [k]: t }); if (u === 'kcal' && k === 'kcal') { setU('qty'); setV(String(Math.round(q * 100) / 100 || 1)); } setF(nf); };
   const save = (again = false) => {
-    const clean: Eaten = { ...f, key: at ?? uid(), qty: q }; if (keep && edit) st.set({ myFoods: [{ ...f, id: uid(), source: 'mine' }, ...st.myFoods] });
+    const clean: Eaten = { ...f, brand: f.brand?.trim() || undefined, key: at ?? uid(), qty: q }; if (keep && edit) st.set({ myFoods: [{ ...f, id: uid(), source: 'mine' }, ...st.myFoods] });
     if (at) { st.meal(date, slot, m => ({ ...m, foods: m.foods.map(x => (x.key === at ? clean : x)) })); toast('양을 바꿨어요'); nav.goBack(); } else { st.addFoods(date, slot, [clean]); if (again) nav.goBack(); else { toast(`${f.name} 추가했어요`); nav.popTo('Meal', { slot, date }); } }
   };
   // 화면이 낮으면 양을 고르는 곳이 먼저 보이게 영양소 막대를 아래로 내린다
@@ -28,7 +28,7 @@ export function Amount() {
   const off = !ok || !f.name.trim();
   return (
     <Screen footer={at ? <Btn title="저장" off={off} onPress={() => save()} /> : <View style={{ flexDirection: 'row', gap: 8 }}><Btn title="담고 더 찾기" kind="soft" off={off} onPress={() => save(true)} style={{ flex: 1, paddingHorizontal: 10 }} /><Btn title="추가하기" off={off} onPress={() => save()} style={{ flex: 1, paddingHorizontal: 10 }} /></View>}
-      hero={<FoodHero art={`o_${slot}`} title={f.name} sub={`${f.serving}에 ${Math.round(f.kcal).toLocaleString('ko-KR')}kcal`} kcal={ok ? f.kcal * q : 0}>{!low && line}</FoodHero>}>
+      hero={<FoodHero art={`o_${slot}`} title={f.name} brand={f.brand} sub={`${f.serving}에 ${Math.round(f.kcal).toLocaleString('ko-KR')}kcal`} kcal={ok ? f.kcal * q : 0}>{!low && line}</FoodHero>}>
       <T v="h2" accessibilityRole="header">얼마나 드셨어요?</T>
       {us.length > 1 && <Seg items={us} value={u} onChange={swap} />}
       <View style={{ gap: 12 }}>
@@ -44,7 +44,7 @@ export function Amount() {
       </View>
       {low && line}
       <View style={{ gap: 14, borderTopWidth: 1, borderTopColor: C.line, marginTop: 4 }}><Pressable accessibilityRole="button" aria-expanded={edit} onPress={() => setEdit(!edit)} style={[S.between, { minHeight: 72, gap: 10 }]}><View style={{ flex: 1 }}><T v="strong">영양 정보 직접 고치기</T><T v="sub">포장지에 적힌 값과 다를 때 쓰세요</T></View><View style={{ transform: [{ rotate: edit ? '-90deg' : '90deg' }] }}><Icon name="next" size={20} color={C.sub} width={2.2} /></View></Pressable>
-        {edit && <><Field label="1회 분량" value={f.serving} maxLength={30} onChangeText={serving => { const nf = { ...f, serving }; setF(nf); if (u === 'g') { setU('qty'); setV(String(Math.round(q * 100) / 100 || 1)); } }} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{KEYS.map(([k, l, un]) => <Field key={k} style={{ flexBasis: '46%', flexGrow: 1 }} label={l} unit={un} keyboardType="decimal-pad" value={draft[k] ?? String(Math.round(f[k] * 10) / 10)} onChangeText={t => setNut(k, t)} />)}</View><View style={[S.between, { minHeight: 48 }]}><T v="strong">내 음식에도 저장</T><Toggle label="내 음식에도 저장" on={keep} onPress={() => setKeep(!keep)} /></View></>}</View>
+        {edit && <><Field label="회사나 가게 이름" value={f.brand ?? ''} maxLength={30} onChangeText={brand => setF({ ...f, brand })} /><Field label="1회 분량" value={f.serving} maxLength={30} onChangeText={serving => { const nf = { ...f, serving }; setF(nf); if (u === 'g') { setU('qty'); setV(String(Math.round(q * 100) / 100 || 1)); } }} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{KEYS.map(([k, l, un]) => <Field key={k} style={{ flexBasis: '46%', flexGrow: 1 }} label={l} unit={un} keyboardType="decimal-pad" value={draft[k] ?? String(Math.round(f[k] * 10) / 10)} onChangeText={t => setNut(k, t)} />)}</View><View style={[S.between, { minHeight: 48 }]}><T v="strong">내 음식에도 저장</T><Toggle label="내 음식에도 저장" on={keep} onPress={() => setKeep(!keep)} /></View></>}</View>
     </Screen>
   );
 }

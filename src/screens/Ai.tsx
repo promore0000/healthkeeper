@@ -3,7 +3,7 @@ import { Animated, Image, Platform, useWindowDimensions, View } from 'react-nati
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { config } from '../config'; import { askConsent } from '../lib/ai'; import { ymd } from '../lib/date'; import { burn } from '../data/exercises';
 import { SLOTS, type Eaten, type Slot } from '../lib/types'; import { api, ApiError, type AiWorkout } from '../services/api'; import { photoUri, pickPhoto, removePhoto } from '../services/photos';
-import { uid, useStore, weightOn } from '../store'; import { useNav, type Stack } from '../nav'; import { FoodHero, MacroLine } from './Food';
+import { uid, useStore, weightOn } from '../store'; import { useNav, type Stack } from '../nav'; import { BrandLine, FoodHero, MacroLine } from './Food';
 import { alert, Btn, Bubble, Chip, confirm, D, DeepCard, Field, IconBtn, Screen, Section, Seg, Stepper, T, toast } from '../ui/kit'; import { Art, isStill } from '../ui/fx'; import { C } from '../ui/theme'; import { StatusBar } from 'expo-status-bar';
 export async function aiError(e: unknown, nav: ReturnType<typeof useNav>) {
   if (e instanceof ApiError && e.code === 'quota' && !useStore.getState().plus) { if (await confirm({ title: '무료 횟수를 다 썼어요', body: e.message, ok: 'Plus 보기' })) nav.navigate('Plus'); return; }
@@ -19,7 +19,7 @@ export function Ai() {
   const go = async (again = false) => {
     if (!(await askConsent())) return; setBusy(true);
     try {
-      if (meal) { const x = await api.meal({ text: [text.trim(), again && fix.trim()].filter(Boolean).join('\n') || undefined, image: pic?.base64, before: again ? foods?.map(f => `${f.name} ${f.serving}`).join(', ') : undefined }); setNote(x.note); if (!x.foods.length) { await alert('음식을 찾지 못했어요', x.note || '조금 더 자세히 적거나 다른 사진으로 해보세요.'); return; } setFoods(x.foods.map(({ guess: _g, ...f }) => ({ ...f, id: uid(), key: uid(), qty: 1, source: 'ai' as const }))); setFix(''); }
+      if (meal) { const x = await api.meal({ text: [text.trim(), again && fix.trim()].filter(Boolean).join('\n') || undefined, image: pic?.base64, before: again ? foods?.map(f => `${f.brand ? f.brand + ' ' : ''}${f.name} ${f.serving}`).join(', ') : undefined }); setNote(x.note); if (!x.foods.length) { await alert('음식을 찾지 못했어요', x.note || '조금 더 자세히 적거나 다른 사진으로 해보세요.'); return; } setFoods(x.foods.map(({ guess: _g, ...f }) => ({ ...f, id: uid(), key: uid(), qty: 1, source: 'ai' as const }))); setFix(''); }
       else { const x = await api.workout(text.trim()); if (!x.items.length) { await alert('운동을 찾지 못했어요', '운동 이름과 시간을 함께 적어보세요.'); return; } setWorks(x.items); }
     } catch (e) { setBusy(false); await aiError(e, nav); } finally { setBusy(false); }
   };
@@ -38,7 +38,7 @@ export function Ai() {
         hero={<FoodHero tone={tone} from={0} photo={pic ? photoUri(pic.saved) : null} photoLabel="분석한 음식 사진" short art={meal ? `o_${slot}` : 'run'} title="이렇게 기록할까요?" kcal={kcal} note={meal ? undefined : `${works!.reduce((a, w) => a + w.minutes, 0)}분 움직였어요`}>{foods && <MacroLine foods={foods} />}</FoodHero>}>
         {bar}
         <T v="sub" style={{ fontWeight: '600' }}>{`${note ? note + '\n' : ''}AI가 추정한 값이라 실제와 다를 수 있어요. 양을 확인하고 기록해 주세요.`}</T>
-        {foods && <><Section top title={`찾은 음식 ${foods.length}개`}><View style={{ marginTop: -8 }}>{foods.map((f, i) => <Line key={f.key} last={i === foods.length - 1} title={f.name} sub={f.serving} kcal={f.kcal * f.qty} value={`×${f.qty}`} onDown={() => setFoods(foods.flatMap(x => (x.key !== f.key ? [x] : x.qty <= 0.5 ? [] : [{ ...x, qty: x.qty - 0.5 }])))} onUp={() => setFoods(foods.map(x => (x.key === f.key ? { ...x, qty: x.qty + 0.5 } : x)))} />)}{!foods.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>
+        {foods && <><Section top title={`찾은 음식 ${foods.length}개`}><View style={{ marginTop: -8 }}>{foods.map((f, i) => <Line key={f.key} last={i === foods.length - 1} title={f.name} brand={f.brand} sub={f.serving} kcal={f.kcal * f.qty} value={`×${f.qty}`} onDown={() => setFoods(foods.flatMap(x => (x.key !== f.key ? [x] : x.qty <= 0.5 ? [] : [{ ...x, qty: x.qty - 0.5 }])))} onUp={() => setFoods(foods.map(x => (x.key === f.key ? { ...x, qty: x.qty + 0.5 } : x)))} />)}{!foods.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>
           <Section title="언제 드셨어요?"><Seg items={SLOTS} value={slot} onChange={setSlot} /></Section>
           <Section title="다르게 나왔나요?"><Field accessibilityLabel="다르게 나온 점" value={fix} onChangeText={setFix} maxLength={200} placeholder="예) 샐러드가 아니라 버섯 국수예요" /><Btn title="고쳐서 다시 분석" kind="soft" icon="spark" off={!fix.trim()} onPress={() => go(true)} /></Section></>}
         {works && <Section top title={`찾은 운동 ${works.length}개`}><View style={{ marginTop: -8 }}>{works.map((w, i) => { const min = (n: number) => setWorks(works.map((x, k) => (k === i ? { ...x, minutes: n } : x))); return <Line key={i} last={i === works.length - 1} title={w.name} kcal={burn(w.met, kg, w.minutes)} value={`${w.minutes}분`} onX={() => setWorks(works.filter((_, k) => k !== i))} onDown={() => min(Math.max(1, w.minutes - 5))} onUp={() => min(Math.min(600, w.minutes === 1 ? 5 : w.minutes + 5))} />; })}{!works.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>}
@@ -75,6 +75,6 @@ function Dot({ k }: { k: number }) {
   return <Animated.View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: C.white, opacity: v }} />;
 }
 /** 찾은 결과 한 줄. 이름과 열량은 위에, 양을 바꾸는 버튼은 오른쪽에 */
-function Line({ title, sub, kcal, value, onDown, onUp, onX, last }: { title: string; sub?: string; kcal: number; value: string; onDown: () => void; onUp: () => void; onX?: () => void; last: boolean }) {
-  return <View style={{ minHeight: 84, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}><View style={{ flex: 1, gap: 1 }}><T v="strong" style={{ fontSize: 17 }} numberOfLines={3}>{title}</T>{!!sub && <T v="sub" numberOfLines={1}>{sub}</T>}<D size={19} c={C.ink}>{Math.round(kcal).toLocaleString('ko-KR')}<T v="tiny"> kcal</T></D></View><Stepper label={title} value={value} onDown={onDown} onUp={onUp} />{onX && <IconBtn name="x" label={`${title} 빼기`} color={C.faint} onPress={onX} />}</View>;
+function Line({ title, brand, sub, kcal, value, onDown, onUp, onX, last }: { title: string; brand?: string; sub?: string; kcal: number; value: string; onDown: () => void; onUp: () => void; onX?: () => void; last: boolean }) {
+  return <View style={{ minHeight: 84, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}><View style={{ flex: 1, gap: 1 }}><T v="strong" style={{ fontSize: 17 }} numberOfLines={3}>{title}</T>{!!(brand || sub) && <BrandLine brand={brand} text={sub} />}<D size={19} c={C.ink}>{Math.round(kcal).toLocaleString('ko-KR')}<T v="tiny"> kcal</T></D></View><Stepper label={title} value={value} onDown={onDown} onUp={onUp} />{onX && <IconBtn name="x" label={`${title} 빼기`} color={C.faint} onPress={onX} />}</View>;
 }

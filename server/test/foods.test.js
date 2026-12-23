@@ -1,4 +1,4 @@
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { PGlite } from '@electric-sql/pglite'; import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'; import { createApp } from '../src/app.js'; import { createShared } from '../src/shared.js'; import { createFoodbank, portion, shapeRow } from '../src/foodbank.js'; import '../admin/csv.js';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { PGlite } from '@electric-sql/pglite'; import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'; import { createApp } from '../src/app.js'; import { createShared } from '../src/shared.js'; import { createFoodbank, maker, portion, shapeRow } from '../src/foodbank.js'; import '../admin/csv.js';
 const db = new PGlite({ extensions: { pg_trgm } }), shared = await createShared(db), bank = await createFoodbank(db), K = 'k'.repeat(16);
 const s = createApp({ ai: async () => '', isPlus: async () => false, foods: q => bank.find(q), shared, bank, adminKey: K }).listen(0); s.unref(); const base = `http://127.0.0.1:${s.address().port}`;
 const adm = async (body, key = K) => { const r = await fetch(base + '/admin/api/foods', { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-admin-key': key, connection: 'close' }, body: body && JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
@@ -8,6 +8,7 @@ const P = (code, name, kcal, ref, w, brand) => [code, name, '', '100g', kcal, '6
 test('1회 분량으로 바꾼다', () => {
   const x = shapeRow('D', D('D4', '가오리_회무침', '4', '100ml', '47', '270ml')); assert.equal(x.name, '가오리(회무침)'); assert.equal(x.serving, '1인분 270ml'); assert.equal(x.kcal, 127); assert.equal(x.sodium, 888); assert.equal(x.carb, 17.5);
   const c = shapeRow('P', P('P1', '왕뚜껑', '430', '80g', '110g', '(주)팔도')); assert.equal(c.serving, '1개 110g'); assert.equal(c.brand, '팔도'); assert.equal(c.kcal, 473); assert.equal(c.sodium, 1650);
+  assert.equal(maker('㈜빙그레 논산공장'), '빙그레'); assert.equal(maker('농심 제2공장'), '농심'); assert.equal(maker('만두공장'), '만두공장'); assert.equal(maker('해당없음'), '');
   assert.deepEqual(portion('P', { n: 100, u: 'g' }, '30g', '1.5kg'), { n: 30, u: 'g', t: '1회' }); assert.deepEqual(portion('R', { n: 100, u: 'g' }, '', ''), { n: 100, u: 'g', t: '' });
   assert.equal(shapeRow('D', D('D', '이상함', '1', '100g', '4700', '100g')), null); assert.equal(shapeRow('D', D('D', '값없음', '1', '100g', '', '100g')), null); assert.equal(shapeRow('P', P('P', '틀림', '20', '', '', '')), null);
 });

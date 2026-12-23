@@ -5,7 +5,8 @@ export const norm = s => String(s ?? '').normalize('NFC').toLowerCase().replace(
 const num = v => { const s = String(v ?? '').replace(/,/g, '').trim(); const n = Number(s); return s && Number.isFinite(n) && n >= 0 ? n : null; };
 const none = v => { const s = String(v ?? '').trim(); return !s || /^(해당\s*없음|없음|미상|-|null)$/i.test(s) ? '' : s; };
 const size = v => { const m = String(v ?? '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l)(?![a-z])/i); if (!m) return null; const k = /^(kg|l)$/i.test(m[2]) ? 1000 : 1; const n = Number(m[1]) * k; return n > 0 ? { n, u: /g$/i.test(m[2]) ? 'g' : 'ml' } : null; };
-export const maker = v => none(v).replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|농업회사법인|농업회사|\(재\)/g, ' ').replace(/\s+/g, ' ').trim();
+export const maker = v => none(v).replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|농업회사법인|농업회사|\(재\)/g, ' ')
+  .replace(/\s+/g, ' ').trim().replace(/\s+(제?\s?\d+\s?공장|\S*(공장|사업장))$/, '').trim(); // "빙그레 논산공장"은 "빙그레"로 보여준다
 export const title = v => { const [a, ...b] = none(v).replace(/\s+/g, ' ').split('_').map(x => x.trim()).filter(Boolean); return a ? (b.length ? `${a}(${b.join(', ')})` : a) : ''; };
 const one = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
 /** 한 번에 먹는 양. 낱개로 파는 작은 포장은 1개로, 큰 포장은 1회 섭취참고량으로 본다 */

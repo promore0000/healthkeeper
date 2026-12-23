@@ -23,13 +23,13 @@ export async function createShared(db) {
     check(b) {
       const title = clip(b.title, 40); const foods = shapeMeal({ foods: b.foods }).foods.map(({ guess: _g, ...f }) => f);
       if (title.length < 2) return '이름을 두 글자 이상 적어주세요.'; if (!foods.length) return '음식을 먼저 추가해 주세요.';
-      if (BAD.test([title, ...foods.flatMap(f => [f.name, f.serving])].join(' '))) return '공유할 수 없는 표현이나 연락처, 링크가 들어 있어요.';
+      if (BAD.test([title, ...foods.flatMap(f => [f.name, f.brand ?? '', f.serving])].join(' '))) return '공유할 수 없는 표현이나 연락처, 링크가 들어 있어요.';
       if (foods.some(f => f.carb * 4 + f.protein * 4 + f.fat * 9 > f.kcal * 1.4 + 30)) return '열량과 탄수화물, 단백질, 지방이 서로 맞지 않아요. 영양 정보를 확인해 주세요.';
       return { title, foods };
     },
     async add(user, { title, foods, photo }) {
       const id = randomUUID(), author = authorOf(user);
-      await db.query('insert into shares (id, author, title, foods, search, photo) values ($1,$2,$3,$4,$5,$6)', [id, author, title, JSON.stringify(foods), norm([title, ...foods.map(f => f.name)].join('|')), photo ?? null]);
+      await db.query('insert into shares (id, author, title, foods, search, photo) values ($1,$2,$3,$4,$5,$6)', [id, author, title, JSON.stringify(foods), norm([title, ...foods.map(f => `${f.brand ?? ''}${f.name}${f.brand ?? ''}`)].join('|')), photo ?? null]);
       return id;
     },
     async find(user, q) {
