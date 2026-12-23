@@ -24,7 +24,7 @@ export function gemini({ key, models, fetcher = fetch, limit = 16000 }) {
     const order = fast ? [...models].sort((a, b) => isLite(a) - isLite(b)) : models; const awake = order.filter(m => (rest.get(m) ?? 0) < Date.now());
     for (const model of awake.length ? awake : order) {
       const t0 = Date.now();
-      let r; try { r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body, signal: AbortSignal.timeout(limit) }); } catch (e) { busy = false; last = `${model} ${e.message}`; rest.set(model, Date.now() + 10 * 60e3); console.warn('gemini 느림:', last); continue; }
+      let r; try { r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body, signal: AbortSignal.timeout(fast ? Math.min(limit, 9000) : limit) }); } catch (e) { busy = false; last = `${model} ${e.message}`; rest.set(model, Date.now() + 10 * 60e3); console.warn('gemini 느림:', last); continue; }
       if (r.ok) {
         const c = (await r.json()).candidates?.[0]; const t = (c?.content?.parts ?? []).filter(p => p.text && !p.thought).map(p => p.text).join('');
         if (!t || (schema && c.finishReason !== 'STOP')) throw new Error(`gemini ${model}: ${c?.finishReason ?? 'empty'}`); console.log('gemini', model, Date.now() - t0 + 'ms'); return t;
