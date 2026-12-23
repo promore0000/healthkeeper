@@ -12,7 +12,7 @@ export function WeightChart({ pts, avg, goal, days }: { pts: { date: string; kg:
   return <View onLayout={on} accessible accessibilityRole="image" accessibilityLabel={last ? `체중 그래프. 최근 ${last.kg}kg, 목표 ${goal}kg` : '체중 그래프'} style={{ height: H }}>{w > 0 && <Svg width={w} height={H}>
     {ticks.map(k => <React.Fragment key={k}><Line x1={0} x2={w - R} y1={y(k)} y2={y(k)} stroke={C.line} /><ST x={w} y={y(k) + 4} fontFamily={FONT} fontSize={12} fill={C.sub} textAnchor="end">{k}</ST></React.Fragment>)}
     <Line x1={0} x2={w - R} y1={y(goal)} y2={y(goal)} stroke={C.fire} strokeWidth={1.5} strokeDasharray="5 5" /><ST x={4} y={y(goal) - 6} fontFamily={FONT} fontSize={12} fontWeight="600" fill={C.fireText}>{`목표 ${goal}kg`}</ST>
-    {pts.map(p => <Circle key={p.date} cx={x(p.date)} cy={y(p.kg)} r={2.6} fill="#A9BDB4" />)}
+    {pts.map(p => <Circle key={p.date} cx={x(p.date)} cy={y(p.kg)} r={2.6} fill={C.off} />)}
     {pts.length > 1 && <Path d={pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date)} ${y(avg[i].kg)}`).join('')} stroke={C.ink} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />}
     {last && <Circle cx={x(last.date)} cy={y(avg[avg.length - 1].kg)} r={5} fill={C.fire} stroke={C.white} strokeWidth={2} />}
     {[days[0], days[Math.floor(days.length / 2)], days[days.length - 1]].map((d, i) => <ST key={d} x={x(d)} y={H - 6} fontFamily={FONT} fontSize={12} fill={C.sub} textAnchor={i === 0 ? 'start' : i === 1 ? 'middle' : 'end'}>{short(d)}</ST>)}
