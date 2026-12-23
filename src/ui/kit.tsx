@@ -4,22 +4,28 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { create } from 'zustand';
-import { C } from './theme';
+import { C, FONT } from './theme';
 import { Icon, type IconName } from './Icon';
 
 const V = StyleSheet.create({
-  big: { fontSize: 40, fontWeight: '800', letterSpacing: -1.2 }, h1: { fontSize: 26, fontWeight: '800', letterSpacing: -0.6, lineHeight: 34 }, h2: { fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
-  body: { fontSize: 16, lineHeight: 23 }, strong: { fontSize: 16, fontWeight: '600' }, sub: { fontSize: 14, lineHeight: 20, color: C.sub }, tiny: { fontSize: 13, color: C.sub },
+  big: { fontSize: 44, fontWeight: '800', letterSpacing: -1.6 }, h1: { fontSize: 25, fontWeight: '700', letterSpacing: -0.7, lineHeight: 34 }, h2: { fontSize: 19, fontWeight: '700', letterSpacing: -0.4, lineHeight: 26 },
+  body: { fontSize: 16, lineHeight: 24 }, strong: { fontSize: 16, fontWeight: '600', lineHeight: 23 }, sub: { fontSize: 14, lineHeight: 20, color: C.sub }, tiny: { fontSize: 13, lineHeight: 18, color: C.sub },
 });
+/** 웹에서 한글이 낱말 중간에 끊기지 않게 한다 */
+const KEEP = Platform.OS === 'web' ? ({ wordBreak: 'keep-all', overflowWrap: 'anywhere' } as object) : null;
 export function T({ v = 'body', c, style, ...p }: TextProps & { v?: keyof typeof V; c?: string; style?: StyleProp<TextStyle> }) {
-  return <Text maxFontSizeMultiplier={1.4} {...p} style={[{ color: C.ink, fontVariant: ['tabular-nums'] }, V[v], c ? { color: c } : null, style]} />;
+  return <Text maxFontSizeMultiplier={1.4} lineBreakStrategyIOS="hangul-word" {...p} style={[{ fontFamily: FONT, letterSpacing: -0.2, color: C.ink, fontVariant: ['tabular-nums'] }, KEEP, V[v], c ? { color: c } : null, style]} />;
+}
+/** 화면에서 가장 큰 숫자. 글자 옆 여백만큼 당겨 왼쪽 줄을 맞춘다 */
+export function Num({ size = 56, children, style, ...p }: TextProps & { size?: number }) {
+  return <T {...p} style={[{ fontSize: size, lineHeight: Math.round(size * 1.16), fontWeight: '800', letterSpacing: -size * 0.042, marginLeft: -size * 0.05, fontVariant: ['proportional-nums'] }, style]}>{children}</T>;
 }
 export const tap = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); };
 
 export function Btn({ title, onPress, kind = 'main', icon, busy, off, style }: { title: string; onPress: () => void; kind?: 'main' | 'soft' | 'line' | 'danger' | 'fire'; icon?: IconName; busy?: boolean; off?: boolean; style?: StyleProp<ViewStyle> }) {
-  const bg = { main: C.green, soft: C.soft, line: C.card, danger: C.card, fire: C.fireText }[kind]; const fg = { main: C.white, soft: C.ink, line: C.ink, danger: C.fireText, fire: C.white }[kind];
+  const bg = { main: C.ink, soft: C.soft, line: C.white, danger: C.white, fire: C.fireText }[kind]; const fg = off ? C.faint : { main: C.white, soft: C.ink, line: C.ink, danger: C.fireText, fire: C.white }[kind];
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!off || !!busy }} disabled={off || busy} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: off ? 0.4 : pressed ? 0.75 : 1 }, (kind === 'line' || kind === 'danger') && { borderWidth: 1, borderColor: C.line }, style]}>
+    <Pressable accessibilityRole="button" aria-disabled={!!off || !!busy} disabled={off || busy} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: pressed ? 0.75 : 1 }, off && { backgroundColor: kind === 'main' ? C.soft : bg }, (kind === 'line' || kind === 'danger') && { borderWidth: 1, borderColor: C.off }, style]}>
       {busy ? <ActivityIndicator color={fg} /> : <>{icon && <Icon name={icon} size={20} color={fg} />}<T v="strong" c={fg} numberOfLines={1}>{title}</T></>}
     </Pressable>
   );
@@ -28,25 +34,29 @@ export function IconBtn({ name, label, onPress, color = C.ink, bg }: { name: Ico
   return <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [s.icon, { backgroundColor: bg, opacity: pressed ? 0.6 : 1 }]}><Icon name={name} color={color} /></Pressable>;
 }
 export function Chip({ label, on, onPress, icon }: { label: string; on?: boolean; onPress: () => void; icon?: IconName }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={() => { tap(); onPress(); }} style={[s.chip, on && { backgroundColor: C.green }]}>{icon && <Icon name={icon} size={17} color={on ? C.white : C.sub} />}<Text maxFontSizeMultiplier={1.3} style={{ fontSize: 15, fontWeight: '600', color: on ? C.white : C.ink }}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole={on === undefined ? 'button' : 'radio'} aria-checked={on} onPress={() => { tap(); onPress(); }} style={[s.chip, on && { backgroundColor: C.ink, borderColor: C.ink }]}>{icon && <Icon name={icon} size={17} color={on ? C.white : C.sub} />}<Text maxFontSizeMultiplier={1.3} style={{ fontFamily: FONT, letterSpacing: -0.2, fontSize: 15, fontWeight: '600', color: on ? C.white : C.ink }}>{label}</Text></Pressable>;
 }
 export const Chips = ({ children, wrap }: { children: React.ReactNode; wrap?: boolean }) => wrap ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View> : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
-export function Seg<K extends string | number>({ items, value, onChange }: { items: { id: K; name: string }[]; value: K; onChange: (k: K) => void }) {
-  return <View style={s.seg}>{items.map(i => <Pressable key={i.id} accessibilityRole="tab" accessibilityState={{ selected: value === i.id }} onPress={() => { tap(); onChange(i.id); }} style={[s.segItem, value === i.id && s.segOn]}><T v="strong" c={value === i.id ? C.ink : C.sub} style={{ fontSize: 15 }} numberOfLines={1}>{i.name}</T></Pressable>)}</View>;
+/** 고르는 버튼. tabs를 켜면 내용이 바뀌는 밑줄 탭이 된다 */
+export function Seg<K extends string | number>({ items, value, onChange, tabs }: { items: { id: K; name: string }[]; value: K; onChange: (k: K) => void; tabs?: boolean }) {
+  return <View accessibilityRole={tabs ? 'tablist' : 'radiogroup'} style={tabs ? s.tabs : { flexDirection: 'row', gap: 8 }}>{items.map(i => { const on = value === i.id; return <Pressable key={i.id} accessibilityRole={tabs ? 'tab' : 'radio'} aria-selected={tabs ? on : undefined} aria-checked={tabs ? undefined : on} onPress={() => { tap(); onChange(i.id); }} style={tabs ? [s.tab, on && { borderBottomColor: C.ink }] : [s.pick, on && { borderColor: C.ink, borderWidth: 2 }]}><T v={on ? 'strong' : 'body'} c={on ? C.ink : C.sub} style={{ fontSize: 15 }} numberOfLines={1}>{i.name}</T></Pressable>; })}</View>;
 }
-export const Card = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.card, style]}>{children}</View>;
-export function Section({ title, action, onAction, children }: { title: string; action?: string; onAction?: () => void; children: React.ReactNode }) {
-  return <View style={{ gap: 10 }}><View style={s.between}><T v="h2" accessibilityRole="header">{title}</T>{action && <Pressable accessibilityRole="button" hitSlop={12} onPress={onAction}><T v="sub" c={C.green} style={{ fontWeight: '600' }}>{action}</T></Pressable>}</View>{children}</View>;
+/** 내용 묶음. 바탕색을 주면 안내 상자가 되고, 아니면 테두리 없이 흐른다 */
+export const Card = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ gap: 12 }, StyleSheet.flatten(style)?.backgroundColor ? s.note : null, style]}>{children}</View>;
+/** 화면 너비를 가로지르는 띠로 앞 내용과 나눈다. 맨 위에서는 top으로 띠를 뺀다 */
+export function Section({ title, action, onAction, children, top }: { title: string; action?: string; onAction?: () => void; children: React.ReactNode; top?: boolean }) {
+  return <View style={{ gap: 12 }}>{!top && <View style={s.band} />}<View style={s.between}><T v="h2" accessibilityRole="header">{title}</T>{action && <Pressable accessibilityRole="button" hitSlop={14} onPress={onAction}><T v="sub" c={C.ink} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>{action}</T></Pressable>}</View>{children}</View>;
 }
-export function Row({ title, sub, right, onPress, icon, tint = C.soft, tone = C.green, last }: { title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; icon?: IconName; tint?: string; tone?: string; last?: boolean }) {
-  const inner = <>{icon && <View style={[s.badge, { backgroundColor: tint }]}><Icon name={icon} size={20} color={tone} /></View>}<View style={{ flex: 1, gap: 2 }}><T v="strong">{title}</T>{!!sub && <T v="sub" numberOfLines={2}>{sub}</T>}</View>{typeof right === 'string' ? <T v="strong">{right}</T> : right}{onPress && right === undefined && <Icon name="next" size={18} color={C.faint} />}</>;
+export function Row({ title, sub, right, onPress, last, danger, checked }: { checked?: boolean; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; last?: boolean; danger?: boolean }) {
+  const inner = <><View style={{ flex: 1, gap: 2 }}><T v="strong" c={danger ? C.fireText : undefined}>{title}</T>{!!sub && <T v="sub" numberOfLines={2}>{sub}</T>}</View>{typeof right === 'string' ? <T v="strong">{right}</T> : right}{onPress && right === undefined && <Icon name="next" size={18} color={C.faint} />}</>;
   const st = [s.row, !last && { borderBottomWidth: 1, borderBottomColor: C.line }];
-  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [st, pressed && { opacity: 0.6 }]}>{inner}</Pressable> : <View style={st}>{inner}</View>;
+  return onPress ? <Pressable accessibilityRole={checked === undefined ? 'button' : 'checkbox'} aria-checked={checked} onPress={onPress} style={({ pressed }) => [st, pressed && { opacity: 0.55 }]}>{inner}</Pressable> : <View style={st}>{inner}</View>;
 }
 export function Field({ label, unit, style, ...p }: TextInputProps & { label?: string; unit?: string }) {
-  return <View style={[{ gap: 6 }, style as ViewStyle]}>{label && <T v="sub" style={{ fontWeight: '600' }}>{label}</T>}<View style={[s.field, p.multiline && { alignItems: 'flex-start', minHeight: 110, paddingVertical: 12 }]}><TextInput accessibilityLabel={label ?? p.placeholder} placeholderTextColor={C.faint} {...p} style={[{ flex: 1, minWidth: 0, fontSize: 16, color: C.ink, paddingVertical: 0 }, p.multiline && { minHeight: 86, textAlignVertical: 'top', lineHeight: 23 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />{unit && <T v="sub">{unit}</T>}</View></View>;
+  const [on, setOn] = useState(false);
+  return <View style={[{ gap: 6 }, style as ViewStyle]}>{label && <T v="sub" c={C.ink} style={{ fontWeight: '600' }}>{label}</T>}<View style={[s.field, on && { borderColor: C.ink, backgroundColor: C.white }, p.multiline && { alignItems: 'flex-start', minHeight: 110, paddingVertical: 12 }]}><TextInput accessibilityLabel={label ?? p.placeholder} autoComplete="off" placeholderTextColor={C.faint} {...p} onFocus={e => { setOn(true); p.onFocus?.(e); }} onBlur={e => { setOn(false); p.onBlur?.(e); }} style={[{ fontFamily: FONT, flex: 1, minWidth: 0, fontSize: 16, color: C.ink, paddingVertical: 0 }, p.multiline && { minHeight: 86, textAlignVertical: 'top', lineHeight: 24 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />{unit && <T v="sub">{unit}</T>}</View></View>;
 }
-export const Bar = ({ v, color, bg = C.soft, h = 8 }: { v: number; color: string; bg?: string; h?: number }) => <View style={{ height: h, borderRadius: h, backgroundColor: bg, overflow: 'hidden' }}><View style={{ width: `${Math.min(100, Math.max(0, v * 100))}%`, height: h, borderRadius: h, backgroundColor: color }} /></View>;
+export const Bar = ({ v, color = C.ink, bg = C.line, h = 4 }: { v: number; color?: string; bg?: string; h?: number }) => <View style={{ height: h, borderRadius: h, backgroundColor: bg, overflow: 'hidden' }}><View style={{ width: `${Math.min(100, Math.max(0, v * 100))}%`, height: h, borderRadius: h, backgroundColor: color }} /></View>;
 export function Stepper({ value, onDown, onUp, label }: { value: string; onDown: () => void; onUp: () => void; label: string }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><IconBtn name="minus" label={`${label} 줄이기`} onPress={onDown} bg={C.soft} /><T v="strong" style={{ minWidth: 58, textAlign: 'center' }}>{value}</T><IconBtn name="plus" label={`${label} 늘리기`} onPress={onUp} bg={C.soft} /></View>;
 }
@@ -54,14 +64,14 @@ export function Stepper({ value, onDown, onUp, label }: { value: string; onDown:
 function TimeBox({ value, max, unit, onChange }: { value: number; max: number; unit: string; onChange: (n: number) => void }) {
   const [txt, setTxt] = useState<string | null>(null); const step = (d: number) => { setTxt(null); onChange((value + d + max + 1) % (max + 1)); };
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><IconBtn name="minus" label={`${unit} 줄이기`} onPress={() => step(-1)} bg={C.soft} />
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 66, height: 44, borderRadius: 12, borderWidth: 1, borderColor: txt === null ? C.line : C.green }}><TextInput accessibilityLabel={`${unit} 직접 입력`} keyboardType="number-pad" inputMode="numeric" maxLength={2} selectTextOnFocus value={txt ?? String(value)} onFocus={() => setTxt(String(value))} onBlur={() => setTxt(null)} onSubmitEditing={() => setTxt(null)} onChangeText={t => { const d = t.replace(/\D/g, ''); setTxt(d); if (d && Number(d) <= max) onChange(Number(d)); }} style={[{ width: 30, height: 42, padding: 0, textAlign: 'right', fontSize: 16, fontWeight: '600', color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} /><T v="strong" style={{ paddingLeft: 2 }}>{unit}</T></View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 66, height: 44, borderRadius: 12, borderWidth: 1, borderColor: txt === null ? C.off : C.ink }}><TextInput accessibilityLabel={`${unit} 직접 입력`} keyboardType="number-pad" inputMode="numeric" maxLength={2} selectTextOnFocus value={txt ?? String(value)} onFocus={() => setTxt(String(value))} onBlur={() => setTxt(null)} onSubmitEditing={() => setTxt(null)} onChangeText={t => { const d = t.replace(/\D/g, ''); setTxt(d); if (d && Number(d) <= max) onChange(Number(d)); }} style={[{ fontFamily: FONT, width: 30, height: 42, padding: 0, textAlign: 'right', fontSize: 16, fontWeight: '600', color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} /><T v="strong" style={{ paddingLeft: 2 }}>{unit}</T></View>
     <IconBtn name="plus" label={`${unit} 늘리기`} onPress={() => step(1)} bg={C.soft} /></View>;
 }
 export function TimePick({ hour, minute, onChange, noMinute }: { hour: number; minute: number; onChange: (h: number, m: number) => void; noMinute?: boolean }) {
   return <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}><TimeBox unit="시" value={hour} max={23} onChange={h => onChange(h, minute)} />{!noMinute && <TimeBox unit="분" value={minute} max={59} onChange={m => onChange(hour, m)} />}</View>;
 }
 export function Toggle({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
-  return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: on }} hitSlop={10} onPress={() => { tap(); onPress(); }} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: on ? C.green : '#C6D1CA' }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white, marginLeft: on ? 20 : 0 }} /></Pressable>;
+  return <Pressable accessibilityRole="switch" accessibilityLabel={label} aria-checked={on} hitSlop={10} onPress={() => { tap(); onPress(); }} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: on ? C.ink : C.off }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white, marginLeft: on ? 20 : 0 }} /></Pressable>;
 }
 /** 온보딩은 내비게이션 밖에서 그려지므로 훅을 따로 둔다 */
 function Back() { const nav = useNavigation(); return <IconBtn name="back" label="뒤로" onPress={() => nav.goBack()} />; }
@@ -70,13 +80,13 @@ export function Screen({ title, right, children, footer, scrollRef }: { title?: 
   const i = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: C.ground }}>
-      {title !== undefined && <View style={[s.head, { paddingTop: i.top + 6 }]}><View style={s.headIn}><Back /><T v="h2" style={{ flex: 1, textAlign: 'center' }} numberOfLines={1}>{title}</T><View style={{ minWidth: 44, alignItems: 'flex-end' }}>{right}</View></View></View>}
-      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.wrap, { paddingTop: title === undefined ? i.top + 16 : 12, paddingBottom: footer ? 24 : i.bottom + 40 }]}>{children}</ScrollView>
+      {title !== undefined && <View style={[s.head, { paddingTop: i.top + 6 }]}><View style={s.headIn}><Back /><View style={{ flex: 1 }} />{right}</View></View>}
+      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.wrap, { paddingTop: title === undefined ? i.top + 20 : 2, paddingBottom: footer ? 24 : i.bottom + 40 }]}>{title !== undefined && <T v="h1" accessibilityRole="header">{title}</T>}{children}</ScrollView>
       {footer && <View style={[s.foot, { paddingBottom: Math.max(i.bottom, 14) }]}><View style={s.footIn}>{footer}</View></View>}
     </KeyboardAvoidingView>
   );
 }
-export const Empty = ({ text }: { text: string }) => <View style={{ paddingVertical: 28, alignItems: 'center' }}><T v="sub" style={{ textAlign: 'center' }}>{text}</T></View>;
+export const Empty = ({ text }: { text: string }) => <View style={{ paddingVertical: 18 }}><T v="sub">{text}</T></View>;
 
 interface Ask { title: string; body?: string; ok?: string; danger?: boolean; only?: boolean; done: (y: boolean) => void }
 const useHost = create<{ ask: Ask | null; toast: string }>(() => ({ ask: null, toast: '' }));
@@ -94,15 +104,16 @@ export function Host() {
   </>;
 }
 export const s = StyleSheet.create({
-  btn: { minHeight: 52, borderRadius: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, icon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 42, paddingHorizontal: 15, borderRadius: 14, backgroundColor: C.soft, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-  seg: { flexDirection: 'row', backgroundColor: C.soft, borderRadius: 14, padding: 4 }, segItem: { flex: 1, minHeight: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }, segOn: { backgroundColor: C.white },
-  card: { backgroundColor: C.card, borderRadius: 20, padding: 18, gap: 12 }, between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  row: { minHeight: 60, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 12 }, badge: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  field: { minHeight: 50, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  head: { backgroundColor: C.ground, paddingBottom: 4 }, headIn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, width: '100%', maxWidth: 620, alignSelf: 'center' },
+  btn: { minHeight: 54, borderRadius: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, icon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 44, paddingHorizontal: 15, borderRadius: 22, borderWidth: 1, borderColor: C.off, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.line }, tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
+  pick: { flex: 1, minHeight: 50, borderRadius: 12, borderWidth: 1, borderColor: C.off, alignItems: 'center', justifyContent: 'center' },
+  note: { borderRadius: 12, padding: 16 }, band: { height: 8, marginHorizontal: -20, marginTop: 4, marginBottom: 14, backgroundColor: C.soft }, between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  row: { minHeight: 62, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  field: { minHeight: 52, borderRadius: 12, backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.soft, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  head: { backgroundColor: C.ground }, headIn: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 8, width: '100%', maxWidth: 620, alignSelf: 'center' },
   wrap: { paddingHorizontal: 20, gap: 20, width: '100%', maxWidth: 620, alignSelf: 'center', flexGrow: 1 },
-  foot: { backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, paddingHorizontal: 20 }, footIn: { width: '100%', maxWidth: 580, alignSelf: 'center', gap: 10 },
-  dim: { flex: 1, backgroundColor: 'rgba(12,30,25,.5)', alignItems: 'center', justifyContent: 'center', padding: 24 }, dialog: { width: '100%', maxWidth: 380, backgroundColor: C.card, borderRadius: 24, padding: 22, gap: 12 },
-  toast: { position: 'absolute', alignSelf: 'center', backgroundColor: C.ink, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 12, maxWidth: '88%' },
+  foot: { backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10, paddingHorizontal: 20 }, footIn: { width: '100%', maxWidth: 580, alignSelf: 'center', gap: 10 },
+  dim: { flex: 1, backgroundColor: 'rgba(20,21,23,.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }, dialog: { width: '100%', maxWidth: 380, backgroundColor: C.white, borderRadius: 16, padding: 22, gap: 12 },
+  toast: { position: 'absolute', alignSelf: 'center', backgroundColor: C.ink, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 12, maxWidth: '88%' },
 });

@@ -16,8 +16,8 @@ export function useShared(q: string, on: boolean) {
   return { items: items?.filter(x => !blocked.includes(x.author)) ?? null, msg };
 }
 export function SharedList({ items, msg, q, slot, date, limit }: { items: SharedItem[] | null; msg: string; q: string; slot: Slot; date: string; limit?: number }) {
-  const nav = useNav(); if (!items) return <Card><ActivityIndicator color={C.green} /></Card>; const list = limit ? items.slice(0, limit) : items;
-  return <Card style={{ paddingVertical: 4 }}>{list.length ? list.map((x, i) => { const p = sharedPhoto(x); return <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{p && <Image source={{ uri: p }} accessibilityLabel={`${x.title} 사진`} style={{ width: 52, height: 52, borderRadius: 13, backgroundColor: C.soft }} />}<View style={{ flex: 1 }}><Row last={i === list.length - 1} title={x.title} sub={`${x.sample ? '예시, ' : x.mine ? '내가 공유함, ' : ''}${x.foods.length > 1 ? `음식 ${x.foods.length}개` : x.foods[0].serving}${x.uses ? `, ${x.uses}명이 가져감` : ''}`} right={`${Math.round(sum(eaten(x)).kcal)}kcal`} onPress={() => nav.navigate('Shared', { item: x, slot, date })} /></View></View>; }) : <Empty text={msg || (q.trim() ? `'${q.trim()}'을(를) 공유한 사람이 아직 없어요.\n기록한 뒤 첫 번째로 공유해 보세요.` : '아직 공유된 식단이 없어요.')} />}</Card>;
+  const nav = useNav(); if (!items) return <Card><ActivityIndicator color={C.ink} /></Card>; const list = limit ? items.slice(0, limit) : items;
+  return <Card style={{ gap: 0 }}>{list.length ? list.map((x, i) => { const p = sharedPhoto(x); return <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{p && <Image source={{ uri: p }} accessibilityLabel={`${x.title} 사진`} style={{ width: 52, height: 52, borderRadius: 8, backgroundColor: C.soft }} />}<View style={{ flex: 1 }}><Row last={i === list.length - 1} title={x.title} sub={`${x.sample ? '예시, ' : x.mine ? '내가 공유함, ' : ''}${x.foods.length > 1 ? `음식 ${x.foods.length}개` : x.foods[0].serving}${x.uses ? `, ${x.uses}명이 가져감` : ''}`} right={`${Math.round(sum(eaten(x)).kcal)}kcal`} onPress={() => nav.navigate('Shared', { item: x, slot, date })} /></View></View>; }) : <Empty text={msg || (q.trim() ? `'${q.trim()}'을(를) 공유한 사람이 아직 없어요.\n기록한 뒤 첫 번째로 공유해 보세요.` : '아직 공유된 식단이 없어요.')} />}</Card>;
 }
 const REASONS = ['영양 정보가 틀려요', '음식과 관련 없어요', '불쾌하거나 부적절해요', '광고나 개인정보가 있어요'];
 export function Shared() {
@@ -28,10 +28,10 @@ export function Shared() {
   const remove = async () => { if (!(await confirm({ title: '공유를 지울까요?', body: '다른 사람에게 더 이상 보이지 않아요. 내 식사 기록은 그대로 남아요.', ok: '지우기', danger: true }))) return; try { await shared.remove(x.id); toast('공유를 지웠어요'); nav.goBack(); } catch (e) { err(e); } };
   return (
     <Screen title="공유 식단" footer={<Btn title={`내 ${slotName}에 추가`} icon="plus" onPress={() => { st.addFoods(date, slot, foods); if (!x.mine) shared.use(x.id).catch(() => {}); toast('내 식사에 추가했어요'); nav.popTo('Meal', { slot, date }); }} />}>
-      {p && <Image source={{ uri: p }} accessibilityLabel={`${x.title} 사진`} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 20, backgroundColor: C.soft }} />}
+      {p && <Image source={{ uri: p }} accessibilityLabel={`${x.title} 사진`} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 12, backgroundColor: C.soft }} />}
       <View style={{ gap: 2 }}><T v="h1">{x.title}</T><T v="sub">{x.sample ? '미리보기용 예시 기록' : `다른 사용자가 직접 입력한 정보예요${x.uses ? `. ${x.uses}명이 가져갔어요` : ''}`}</T></View>
       <Card><MacroLine foods={foods} /></Card>
-      <Section title="음식"><Card style={{ paddingVertical: 4 }}>{foods.map((f, i) => <Row key={f.key} last={i === foods.length - 1} title={f.name} sub={f.serving} right={`${Math.round(f.kcal)}kcal`} />)}</Card><T v="tiny">추가한 뒤 먹은 양을 바꿀 수 있어요. 포장지의 영양 정보와 다르면 포장지를 따라주세요.</T></Section>
+      <Section title="음식"><Card style={{ gap: 0 }}>{foods.map((f, i) => <Row key={f.key} last={i === foods.length - 1} title={f.name} sub={f.serving} right={`${Math.round(f.kcal)}kcal`} />)}</Card><T v="tiny">추가한 뒤 먹은 양을 바꿀 수 있어요. 포장지의 영양 정보와 다르면 포장지를 따라주세요.</T></Section>
       {why && <Card><T v="strong">무엇이 문제인가요?</T><T v="sub">이유를 누르면 신고돼요. 이 기록은 바로 보이지 않아요.</T><View style={{ gap: 8 }}>{REASONS.map(r => <Btn key={r} title={r} kind="soft" onPress={() => report(r)} />)}</View></Card>}
       {x.mine ? <Btn title="공유 지우기" kind="danger" onPress={remove} /> : !x.sample && <View style={{ flexDirection: 'row', gap: 8 }}><Btn title={why ? '신고 취소' : '신고'} kind="soft" onPress={() => setWhy(!why)} style={{ flex: 1 }} /><Btn title="이 사람 차단" kind="soft" onPress={block} style={{ flex: 1 }} /></View>}
     </Screen>
@@ -51,8 +51,8 @@ export function ShareMeal() {
   return (
     <Screen title="식단 공유" footer={<Btn title="공유하기" icon="send" busy={busy} off={title.trim().length < 2 || !pick.length} onPress={go} />}>
       <View style={{ gap: 6 }}><Field label="검색될 이름" value={title} maxLength={40} onChangeText={setTitle} placeholder="예) 왕뚜껑" /><T v="sub">다른 사람이 검색할 상품명이나 요리 이름을 적어주세요.</T></View>
-      {m?.photo && <Card><Image source={{ uri: photoUri(m.photo) }} accessibilityLabel="공유할 사진" style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 14 }} /><View style={S.between}><View style={{ flex: 1 }}><T v="strong">사진도 공유하기</T><T v="sub">얼굴이나 주소가 보이면 꺼주세요.</T></View><Toggle label="사진도 공유하기" on={pic} onPress={() => setPic(!pic)} /></View></Card>}
-      <Section title="공유할 음식"><Card style={{ paddingVertical: 4 }}>{all.map((f, i) => <Row key={f.key} last={i === all.length - 1} title={f.name} sub={`${amountText(f, f.qty)}, ${Math.round(f.kcal * f.qty)}kcal`} right={<Toggle label={f.name} on={!off.includes(f.key)} onPress={() => setOff(off.includes(f.key) ? off.filter(k => k !== f.key) : [...off, f.key])} />} />)}</Card></Section>
+      {m?.photo && <Card><Image source={{ uri: photoUri(m.photo) }} accessibilityLabel="공유할 사진" style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 12 }} /><View style={S.between}><View style={{ flex: 1 }}><T v="strong">사진도 공유하기</T><T v="sub">얼굴이나 주소가 보이면 꺼주세요.</T></View><Toggle label="사진도 공유하기" on={pic} onPress={() => setPic(!pic)} /></View></Card>}
+      <Section title="공유할 음식"><Card style={{ gap: 0 }}>{all.map((f, i) => <Row key={f.key} last={i === all.length - 1} title={f.name} sub={`${amountText(f, f.qty)}, ${Math.round(f.kcal * f.qty)}kcal`} right={<Toggle label={f.name} on={!off.includes(f.key)} onPress={() => setOff(off.includes(f.key) ? off.filter(k => k !== f.key) : [...off, f.key])} />} />)}</Card></Section>
     </Screen>
   );
 }

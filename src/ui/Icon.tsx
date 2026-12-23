@@ -7,6 +7,6 @@ const P = {
   camera: 'M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', image: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4L15 13l5 4M15.5 9h.01', pen: 'M4 20l1-4L16 5l3 3L8 19z', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', drop: 'M12 3.5c3 4 6 7 6 10.5a6 6 0 0 1-12 0c0-3.5 3-6.5 6-10.5z', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2', bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4', dumbbell: 'M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10', scale: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 10a5 5 0 0 1 8 0l-2 1.5h-4zM12 11.5l1-2', pill: 'M8.5 20a4.5 4.5 0 0 1-3-8l6.5-6.5a4.5 4.5 0 0 1 6.5 6.5L12 18.5A4.5 4.5 0 0 1 8.5 20zM8.5 9l6.5 6.5', heart: 'M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20z', spark: 'M12 3l2 6.5L20.5 12 14 14l-2 7-2-7-6.5-2L10 9.5z', send: 'M12 19V5M6 11l6-6 6 6', walk: 'M13 5.5h.01M10 21l2-6-2.5-2.5L11 8l3 2.5 3 .5M12 15l3 2 .5 4M9.5 12.5L7 11l1-2.5L11 8',
 };
 export type IconName = keyof typeof P;
-export const Icon = ({ name, size = 22, color, width = 2 }: { name: IconName; size?: number; color: string; width?: number }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none"><Path d={P[name]} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+export const Icon = ({ name, size = 22, color, width = 1.8 }: { name: IconName; size?: number; color: string; width?: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none"><Path d={P[name]} stroke={color} strokeWidth={width} strokeLinecap="square" strokeLinejoin="miter" /></Svg>
 );

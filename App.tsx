@@ -6,10 +6,10 @@ import { ymd } from './src/lib/date'; import { canFast } from './src/lib/nutriti
 import { useStore, weightOn } from './src/store'; import type { Stack as P } from './src/nav';
 import { initPurchases } from './src/services/purchases'; import { syncNotifications } from './src/services/notify'; import { syncHealth } from './src/services/healthSync';
 import { Onboarding } from './src/screens/Onboarding'; import { Today } from './src/screens/Today'; import { AddFood, MealScreen, MyFood } from './src/screens/Food'; import { Amount } from './src/screens/Amount'; import { Shared, ShareMeal } from './src/screens/Share'; import { Ai } from './src/screens/Ai'; import { Fasting, Weight, WorkoutScreen } from './src/screens/Body'; import { Diary, DiaryEdit } from './src/screens/Diary'; import { Coach } from './src/screens/Coach'; import { Report, Stats } from './src/screens/Stats'; import { Me, Plus, ProfileEdit, Reminders, Supplements } from './src/screens/Me';
-import { loadLimits } from './src/services/api'; import { Host } from './src/ui/kit'; import { Icon, type IconName } from './src/ui/Icon'; import { C } from './src/ui/theme';
+import { loadLimits } from './src/services/api'; import { Host } from './src/ui/kit'; import { Icon, type IconName } from './src/ui/Icon'; import { C, FONT } from './src/ui/theme';
 const Tab = createBottomTabNavigator(); const Stack = createNativeStackNavigator<P>();
 const TABS: [string, IconName, React.ComponentType][] = [['오늘', 'today', Today], ['일기', 'diary', Diary], ['코치', 'coach', Coach], ['통계', 'stats', Stats], ['내 정보', 'me', Me]];
-function Tabs() { const { bottom } = useSafeAreaInsets(); return <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.green, tabBarInactiveTintColor: '#6F847C', tabBarHideOnKeyboard: true, tabBarLabelPosition: 'below-icon', tabBarLabelStyle: { fontSize: 12, fontWeight: '600' }, tabBarStyle: { backgroundColor: C.card, borderTopColor: C.line, height: 68 + bottom, paddingTop: 5, paddingBottom: bottom + 5 } }}>{TABS.map(([n, i, S]) => <Tab.Screen key={n} name={n} component={S} options={{ tabBarIcon: ({ color, focused }) => <Icon name={i} color={color} width={focused ? 2.6 : 2} /> }} />)}</Tab.Navigator>; }
+function Tabs() { const { bottom } = useSafeAreaInsets(); return <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.ink, tabBarInactiveTintColor: C.faint, tabBarHideOnKeyboard: true, tabBarLabelPosition: 'below-icon', tabBarLabelStyle: { fontFamily: FONT, fontSize: 12, fontWeight: '600', letterSpacing: -0.2 }, tabBarStyle: { backgroundColor: C.white, borderTopColor: C.line, height: 64 + bottom, paddingTop: 4, paddingBottom: bottom + 5 } }}>{TABS.map(([n, i, S]) => <Tab.Screen key={n} name={n} component={S} options={{ tabBarIcon: ({ color, focused }) => <Icon name={i} color={color} width={focused ? 2.6 : 2} /> }} />)}</Tab.Navigator>; }
 /** 앱이 켜지거나 돌아올 때: 날짜 갱신, 예약 단식 시작, 건강 앱 새로고침 */
 let seenDay = ymd();
 function wake() {
@@ -27,7 +27,7 @@ export default function App() {
     const u = useStore.subscribe((n, o) => { if (n.reminders !== o.reminders || n.schedule !== o.schedule || n.fast !== o.fast) syncNotifications(); if (n.schedule !== o.schedule) wake(); });
     return () => { a.remove(); u(); };
   }, [ready]);
-  if (!ready) return <View style={{ flex: 1, backgroundColor: C.green }} />;
+  if (!ready) return <View style={{ flex: 1, backgroundColor: C.fire }} />;
   return (
     <SafeAreaProvider><StatusBar style="auto" />
       {has ? <NavigationContainer documentTitle={{ enabled: false }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.ground } }}><Stack.Navigator screenOptions={{ headerShown: false }}>

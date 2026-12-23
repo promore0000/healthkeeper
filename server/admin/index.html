@@ -1,23 +1,24 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>헬스키퍼 관리자</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="/font/font.css">
 <style>
-:root{--g:#17453A;--ink:#14302A;--sub:#5A6F68;--line:#E1E8E0;--soft:#E8EEE6;--fire:#C7431A;--fs:#FFE6DB}
+:root{--g:#141517;--ink:#141517;--sub:#5A5F66;--line:#E3E5E8;--soft:#F2F3F5;--fire:#BF3A00;--fs:#FFEFE7}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:#F3F6F1;color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 Pretendard,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 button,input{font:inherit;color:inherit}button{min-height:46px;border:0;border-radius:14px;padding:0 16px;background:var(--soft);font-weight:600;cursor:pointer}button:disabled{opacity:.45}
 button.main{background:var(--g);color:#fff}button.danger{background:var(--fs);color:var(--fire)}button.sure{background:var(--fire);color:#fff}
-:focus-visible{outline:3px solid #3F8FCB;outline-offset:2px}
+:focus-visible{outline:3px solid #BF3A00;outline-offset:2px}
 input{width:100%;min-height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:#fff}
 .w{max-width:680px;margin:0 auto;padding:0 18px}
 header{background:var(--g);color:#fff;padding:20px 0 22px}header .w{display:grid;gap:16px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 h1{margin:0;font-size:22px;letter-spacing:-.4px}h2{margin:0;font-size:18px}p{margin:0}
-.top button{background:#23594C;color:#fff;min-height:44px}
-.big{font-size:40px;font-weight:800;line-height:1.1;letter-spacing:-1px}.dim{color:#D9EAE0}.sub{color:var(--sub);font-size:14px}
+.top button{background:#34363B;color:#fff;min-height:44px}
+.big{font-size:40px;font-weight:800;line-height:1.1;letter-spacing:-1px}.dim{color:#C9CDD2}.sub{color:var(--sub);font-size:14px}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px}.nums b{display:block;font-size:17px}
 #login{padding-top:64px;display:grid;gap:14px}#login img{width:96px;border-radius:24px}
 main.w{padding-top:18px;padding-bottom:60px;display:grid;gap:14px}
 nav{display:flex;gap:4px;background:var(--soft);border-radius:14px;padding:4px}nav button{flex:1;padding:0 6px;background:none;min-height:44px;color:var(--sub)}nav button[aria-selected=true]{background:#fff;color:var(--ink)}
-#list{display:grid;gap:14px}article{background:#fff;border-radius:20px;padding:16px;display:grid;gap:12px}
+#list{display:grid;gap:14px}article{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
 article>img{width:100%;max-height:340px;object-fit:cover;border-radius:14px;background:var(--soft)}
 .tags{display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:13px;font-weight:600;padding:4px 10px;border-radius:9px;background:var(--soft)}.tag.hot{background:var(--fs);color:var(--fire)}
 ul{margin:0;padding:0;list-style:none}li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}li span:last-child{white-space:nowrap}

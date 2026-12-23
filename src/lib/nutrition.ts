@@ -10,10 +10,10 @@ export const ACTIVITY: { id: Activity; name: string; hint: string }[] = [
 ];
 /** 탄수화물 : 단백질 : 지방 (열량 비율) */
 export const DIETS: { id: Diet; name: string; hint: string; ratio: [number, number, number] }[] = [
-  { id: 'balanced', name: '균형 식단', hint: '골고루 먹어요', ratio: [50, 20, 30] },
-  { id: 'active', name: '운동 식단', hint: '단백질을 더 챙겨요', ratio: [40, 30, 30] },
-  { id: 'keto', name: '키토 식단', hint: '탄수화물을 크게 줄여요', ratio: [10, 20, 70] },
-  { id: 'vegan', name: '비건 식단', hint: '식물성으로 먹어요', ratio: [55, 18, 27] },
+  { id: 'balanced', name: '균형 식단', hint: '골고루 먹어요.', ratio: [50, 20, 30] },
+  { id: 'active', name: '운동 식단', hint: '단백질을 더 챙겨요.', ratio: [40, 30, 30] },
+  { id: 'keto', name: '키토 식단', hint: '탄수화물을 크게 줄여요.', ratio: [10, 20, 70] },
+  { id: 'vegan', name: '비건 식단', hint: '식물성으로 먹어요.', ratio: [55, 18, 27] },
 ];
 /** Mifflin-St Jeor */
 export const bmr = (p: Pick<Profile, 'sex' | 'age' | 'height'>, kg: number) =>
