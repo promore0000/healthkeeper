@@ -22,7 +22,7 @@
     "android": {
       "package": "com.healthkeeper.diet",
       "adaptiveIcon": {
-        "backgroundColor": "#FF5A1F",
+        "backgroundColor": "#FF7A3D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -53,7 +53,7 @@
       [
         "expo-notifications",
         {
-          "color": "#FF5A1F",
+          "color": "#FF7A3D",
           "icon": "./assets/notification.png",
           "defaultChannel": "default",
           "enableRemoteNotifications": false
@@ -83,7 +83,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 180,
-          "backgroundColor": "#FF5A1F"
+          "backgroundColor": "#FF7A3D"
         }
       ],
       [

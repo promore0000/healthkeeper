@@ -25,7 +25,7 @@ export function Stats() {
   const st = useStore(); const inset = useSafeAreaInsets(); const today = ymd(); const kg = weightOn(st, today); const fastOk = canFast(st.profile!, kg);
   const topics: { id: Topic; name: string }[] = [{ id: 'eat', name: '먹었어요' }, { id: 'burn', name: '태웠어요' }, { id: 'body', name: '몸무게' }, ...(fastOk || st.fasts.length ? [{ id: 'night' as const, name: '단식' }] : [])];
   const head = <Block tone="plain" style={{ paddingTop: inset.top + 14, paddingBottom: mode === 'graph' ? 8 : 20, gap: 12 }}>
-    <T v="h1" accessibilityRole="header" style={{ fontSize: 30, lineHeight: 40, fontWeight: '800' }}>통계</T>
+    <D size={30} accessibilityRole="header">통계</D>
     <Seg items={[{ id: 'graph', name: '기간별 그래프' }, { id: 'report', name: '주간 리포트' }]} value={mode} onChange={setMode} />
     {mode === 'graph' && <Seg tabs items={topics} value={topic} onChange={t => { setTopic(t); setBack(0); }} />}
   </Block>;

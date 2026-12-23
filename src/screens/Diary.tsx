@@ -54,7 +54,7 @@ export function Diary() {
   })).current;
   const some = grid.some(d => d && (mode === 'mood' ? st.diary[d]?.[kind] : look(st, mode, dayStat(st, d)).text));
   const head = <Block tone="plain" style={{ paddingTop: inset.top + 14, paddingBottom: 22, gap: 14 }}>
-    <View style={S.between}><T v="h1" accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontSize: 30, lineHeight: 40, fontWeight: '800' }}>{ym[0]}년 {ym[1] + 1}월</T><View style={{ flexDirection: 'row', marginRight: -8 }}><IconBtn name="back" label="이전 달" onPress={() => move(-1)} />{next ? <View aria-hidden style={[S.icon, { transform: [{ scaleX: -1 }] }]}><Icon name="back" color={C.off} width={2.2} /></View> : <View style={{ transform: [{ scaleX: -1 }] }}><IconBtn name="back" label="다음 달" onPress={() => move(1)} /></View>}</View></View>
+    <View style={S.between}><D size={30} accessibilityRole="header" accessibilityLiveRegion="polite">{ym[0]}년 {ym[1] + 1}월</D><View style={{ flexDirection: 'row', marginRight: -8 }}><IconBtn name="back" label="이전 달" onPress={() => move(-1)} />{next ? <View aria-hidden style={[S.icon, { transform: [{ scaleX: -1 }] }]}><Icon name="back" color={C.off} width={2.2} /></View> : <View style={{ transform: [{ scaleX: -1 }] }}><IconBtn name="back" label="다음 달" onPress={() => move(1)} /></View>}</View></View>
     <Chips>{MODES.map(m => <Chip key={m.id} label={m.name} dot={m.fill} on={mode === m.id} onPress={() => setMode(m.id)} />)}</Chips>
     {mode === 'mood' && <Seg tabs items={kinds.map(k => ({ id: k.kind, name: k.name }))} value={kind} onChange={setKind} />}
     <Animated.View {...pan.panHandlers} style={{ marginHorizontal: -8, transform: [{ translateX: x }] }}>

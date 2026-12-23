@@ -17,7 +17,7 @@ export const goalError = (d: Draft) => {
   if (d.goal === 'lose') { if (g >= w) return '지금보다 가벼운 목표를 입력해 주세요.'; if (g < min) return `${min}kg보다 가벼우면 저체중이에요. 더 무거운 목표를 입력해 주세요.`; }
   if (d.goal === 'gain' && (g <= w || g > 300)) return '지금보다 무거운 목표를 입력해 주세요.'; return '';
 };
-export const toProfile = (d: Draft): Profile => ({ name: d.name.trim(), sex: d.sex, age: Math.round(parseNum(d.age)), height: parseNum(d.height), startWeight: parseNum(d.weight), goalWeight: d.goal === 'keep' ? parseNum(d.weight) : parseNum(d.goalWeight), goal: d.goal, activity: d.activity, diet: d.diet, care: d.care, ...(d.hard ? { hard: d.hard } : null) });
+export const toProfile = (d: Draft): Profile => ({ name: d.name.trim(), sex: d.sex, age: Math.round(parseNum(d.age)), height: parseNum(d.height), startWeight: parseNum(d.weight), goalWeight: d.goal === 'keep' ? parseNum(d.weight) : parseNum(d.goalWeight), goal: d.goal, activity: d.activity, diet: d.care && d.diet === 'keto' ? 'balanced' : d.diet, care: d.care, ...(d.hard ? { hard: d.hard } : null) });
 
 export const body = (d: Draft) => ({ sex: d.sex, age: parseNum(d.age), height: parseNum(d.height), care: d.care });
 /** 감량을 보여주지 않는 이유. 없으면 빈 글 */

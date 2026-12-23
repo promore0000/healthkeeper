@@ -279,6 +279,8 @@ class Kipi:
         pts = np.vstack([V([[-1.3, -1.25, -.95], [1.3, 1.05, 1.3]])] + [p for p, _ in s.arms + s.legs])
         o = S.sdf_mesh(fn, pts.min(0) - .32, pts.max(0) + .32, s.skin, step, 'skin')
         s.add(o)
+        sm = o.modifiers.new('sm', 'SMOOTH')   # 격자 자국과 팔의 울퉁불퉁함을 없앤다
+        sm.factor, sm.iterations = .5, 10
         # 은은한 볼터치: 꼭짓점 값으로 색을 섞는다
         if s.cheeks and hasattr(s, 'cheek_at'):
             me = o.data

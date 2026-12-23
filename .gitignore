@@ -44,3 +44,4 @@ dist-preview/
 .env
 server/node_modules/
 dist-web/
+__pycache__
