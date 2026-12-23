@@ -24,3 +24,11 @@ test('검색 로봇이 읽을 파일과 소개 페이지가 있다', async () =>
   const { readFileSync } = await import('node:fs'); const pub = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
   assert.match(pub('robots.txt'), /Disallow: \/admin/); assert.match(pub('sitemap.xml'), /<loc>https:\/\/[^<]+\/about\/<\/loc>/); assert.match(pub('index.html'), /<h1>하루끼니<\/h1>/); assert.match(pub('about/index.html'), /rel="canonical"/); assert.doesNotMatch(pub('index.html'), /noindex/);
 });
+test('옛 주소의 화면만 새 사이트로 넘긴다', async () => {
+  const { createApp } = await import('../src/app.js'); const { request } = await import('node:http'); const s = createApp({ ai: {}, aiReady: false, limits: {}, foods: async () => [], webDir: null }).listen(0); await new Promise(r => s.once('listening', r));
+  const get = (p, host) => new Promise((ok, no) => request({ port: s.address().port, path: p, headers: { host } }, r => { r.resume(); ok([r.statusCode, r.headers.location]); }).on('error', no).end()); const old = 'healthkeeper-bknw.onrender.com';
+  try {
+    assert.deepEqual(await get('/', old), [301, 'https://harukkini.onrender.com/']); assert.deepEqual(await get('/privacy', old), [301, 'https://harukkini.onrender.com/privacy']); assert.deepEqual(await get('/about/', old), [301, 'https://harukkini.onrender.com/about/']);
+    for (const p of ['/health', '/privacy']) assert.equal((await get(p, p === '/health' ? old : 'localhost'))[0], 200); assert.equal((await get('/admin', old))[1], undefined); assert.equal((await get('/v1/foods?q=a', old))[1], undefined);
+  } finally { s.close(); }
+});

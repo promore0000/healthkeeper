@@ -14,6 +14,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Gemini 무료 API를 쓸 수 없는 지역: EEA, 스위스, 영국
 const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB'.split(' '));
 /** ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
+const MOVED = /^\/(about\/?|privacy|terms|support|index\.html)?$/;
 export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, adminKey = '' }) {
   const L = { free: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
   let day = today(); let used = new Map(); let total = 0; let plusTotal = 0;
@@ -25,6 +26,8 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   const big = express.json({ limit: '4mb' }), small = express.json({ limit: '256kb' }); const BIG = /^\/(v1\/(meal|label|shared|community)|admin\/api\/foods)\/?$/;
   app.use((req, res, next) => (BIG.test(req.path) ? big : small)(req, res, next));
   app.use(packedJson);
+  // 옛 주소의 화면은 새 사이트로 넘긴다. 앱이 쓰는 /v1, 상태 확인, 관리자 화면은 여기 남는다
+  app.get(MOVED, (req, res, next) => (req.hostname === 'healthkeeper-bknw.onrender.com' ? res.set('cache-control', 'public, max-age=3600').redirect(301, 'https://harukkini.onrender.com' + (req.path === '/index.html' ? '/' : req.path)) : next()));
   app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, shared: !!shared, plus: !!aiPlus, limits: { free: L.free, plus: L.plus } }));
   for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, provider, !!aiPlus)));
 
