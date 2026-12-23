@@ -60,7 +60,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     if (!msgs.length || msgs.at(-1).role !== 'user') return null;
     // 무료 Gemini에는 개인 기록을 보내지 않는다. 앱이 보내더라도 버린다. Plus도 동의해서 앱이 보낸 때만 쓴다.
     const system = (provider === 'gemini' && !paid) || (paid && !clip(b.context, 3000)) ? `${coachPublic}\n현재 한국 시각: ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16)}` : `${coachSystem}\n\n<user_data>\n${clip(b.context, 3000).replace(/[<>]/g, '')}\n</user_data>`;
-    const out = shapeCoach(await ai({ system, messages: msgs, schema: coachSchema, maxTokens: 2500, fast: true })); if (!out.text) throw new Error('empty'); return out;
+    const out = shapeCoach(await ai({ system, messages: msgs, schema: coachSchema, maxTokens: 2500, fast: true }), msgs.filter(m => m.role === 'user').map(m => m.content).join('\n')); if (!out.text) throw new Error('empty'); return out;
   }));
   app.post('/v1/report', guard, run(async (b, ai, paid) => {
     const c = clip(b.context, 3000); if (!c || (provider === 'gemini' && !paid)) return null;
