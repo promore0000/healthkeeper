@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bmr, canFast, floorKcal, loseBlock, macroPct, minHealthyWeight, sum, target } from '../src/lib/nutrition';
+import { bmr, canFast, floorKcal, loseBlock, goalNote, macroPct, minHealthyWeight, sum, target, weightGuide } from '../src/lib/nutrition';
 import { FOODS, searchFoods } from '../src/data/foods';
 import { burn, EXERCISES } from '../src/data/exercises';
 import { MAX_HOURS, PLANS, scheduled, shouldAutoStart } from '../src/lib/fasting';
@@ -18,6 +18,10 @@ describe('목표 열량', () => {
   it('미성년·저체중·치료 중이면 감량과 단식이 막힌다', () => {
     expect(loseBlock({ ...P, age: 17 }, 62)).toBeTruthy(); expect(loseBlock({ ...P, care: true }, 62)).toBeTruthy(); expect(canFast(P, 47)).toBe(false); expect(canFast(P, 62)).toBe(true);
     expect(target({ ...P, age: 17 }, 62).kcal).toBe(target({ ...P, age: 17, goal: 'keep' }, 62).kcal);
+  });
+  it('표준 체중과 정상 범위', () => {
+    const w = weightGuide({ sex: 'male', age: 19, height: 171.1, care: false })!; expect(w).toEqual({ min: 54.2, max: 67, std: 64.4 }); expect(weightGuide({ ...P, age: 17 })).toBeNull(); expect(weightGuide({ ...P, care: true })).toBeNull();
+    expect(goalNote('gain', 72, 171.1, w)).toContain('높아요'); expect(goalNote('lose', 55, 171.1, w)).toContain('64.4kg'); expect(goalNote('gain', 65, 171.1, w)).toBe('');
   });
   it('최소 건강 체중', () => expect(minHealthyWeight(163)).toBeCloseTo(49.2, 1));
   it('비율 합은 100', () => { for (let i = 1; i < 50; i++) expect(macroPct({ kcal: 0, carb: i, protein: i * 1.7, fat: i * .3 + 1, sugar: 0, sodium: 0 }).reduce((a, b) => a + b)).toBe(100); });

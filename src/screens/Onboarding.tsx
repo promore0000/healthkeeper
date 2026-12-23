@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ACTIVITY, bmr, DIETS, loseBlock, minHealthyWeight, parseNum, target } from '../lib/nutrition';
+import { ACTIVITY, bmr, DIETS, loseBlock, goalNote, minHealthyWeight, parseNum, target, weightGuide } from '../lib/nutrition';
 import type { Profile } from '../lib/types';
 import { ymd } from '../lib/date';
 import { useStore } from '../store';
@@ -23,16 +23,18 @@ export const bodyError = (d: Draft) => {
 };
 export const goalError = (d: Draft) => {
   const w = parseNum(d.weight), g = parseNum(d.goalWeight), min = minHealthyWeight(parseNum(d.height)); if (d.goal === 'keep') return '';
-  if (d.goal === 'lose') { if (g >= w) return '지금보다 가벼운 목표를 입력해 주세요.'; if (g < min) return `이 키의 건강 체중은 ${min}kg부터예요.`; }
+  if (d.goal === 'lose') { if (g >= w) return '지금보다 가벼운 목표를 입력해 주세요.'; if (g < min) return `${min}kg보다 가벼우면 저체중이에요. 더 무거운 목표를 입력해 주세요.`; }
   if (d.goal === 'gain' && (g <= w || g > 300)) return '지금보다 무거운 목표를 입력해 주세요.'; return '';
 };
 export const toProfile = (d: Draft): Profile => ({ name: d.name.trim(), sex: d.sex, age: Math.round(parseNum(d.age)), height: parseNum(d.height), startWeight: parseNum(d.weight), goalWeight: d.goal === 'keep' ? parseNum(d.weight) : parseNum(d.goalWeight), goal: d.goal, activity: d.activity, diet: d.diet, care: d.care });
 export function GoalFields({ d, up }: { d: Draft; up: (p: Partial<Draft>) => void }) {
   const block = loseBlock({ age: parseNum(d.age), height: parseNum(d.height), care: d.care }, parseNum(d.weight)); const err = d.goalWeight ? goalError(d) : '';
+  const w = bodyError(d) ? null : weightGuide({ sex: d.sex, age: parseNum(d.age), height: parseNum(d.height), care: d.care }); const note = w && !err ? goalNote(d.goal, parseNum(d.goalWeight), parseNum(d.height), w) : '';
   return <>
     <Seg items={[...(block ? [] : [{ id: 'lose' as const, name: '감량' }]), { id: 'keep' as const, name: '유지' }, ...(parseNum(d.age) < 19 ? [] : [{ id: 'gain' as const, name: '증량' }])]} value={d.goal} onChange={goal => up({ goal, goalWeight: '' })} />
     {block && <Card style={{ backgroundColor: C.cornSoft }}><T v="body">{block}</T></Card>}
     {d.goal !== 'keep' && <View style={{ gap: 6 }}><Field label="목표 몸무게" unit="kg" keyboardType="decimal-pad" value={d.goalWeight} onChangeText={goalWeight => up({ goalWeight })} />{!!err && <T v="sub" c={C.fireText}>{err}</T>}</View>}
+    {w && <Card style={{ gap: 4 }}><T v="strong">{`내 키의 표준 체중은 ${w.std}kg이에요`}</T><T v="sub">{`정상 범위는 ${w.min}~${w.max}kg이에요. 근육량에 따라 알맞은 체중은 달라질 수 있어요.`}</T>{!!note && <T v="sub" c={C.ink}>{note}</T>}</Card>}
   </>;
 }
 export const CareRow = ({ d, up }: { d: Draft; up: (p: Partial<Draft>) => void }) => <Card style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1, gap: 2 }}><T v="strong">건강 상태 확인</T><T v="sub">임신·수유 중이거나 섭식장애, 당뇨 등으로 치료받고 있어요. 켜면 감량 목표와 단식을 숨겨요.</T></View><Toggle label="건강 상태 확인" on={d.care} onPress={() => up({ care: !d.care, goal: d.care ? d.goal : 'keep' })} /></Card>;

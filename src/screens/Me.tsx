@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
-import { config } from '../config'; import { askConsent } from '../lib/ai'; import { ACTIVITY, DIETS, minHealthyWeight } from '../lib/nutrition'; import { ymd } from '../lib/date';
+import { config } from '../config'; import { askConsent } from '../lib/ai'; import { ACTIVITY, DIETS } from '../lib/nutrition'; import { ymd } from '../lib/date';
 import { exportData } from '../services/exporter'; import { healthName, syncHealth } from '../services/healthSync'; import { askNotify } from '../services/notify'; import { getPlans, restore, type Plan } from '../services/purchases'; import { shared } from '../services/shared'; import { removePhoto } from '../services/photos';
 import { goalOn, uid, useStore, weightOn } from '../store'; import { useNav } from '../nav'; import { bodyError, CareRow, GoalFields, goalError, Pick, toProfile, type Draft } from './Onboarding';
 import { alert, Btn, Card, confirm, Empty, Field, IconBtn, Row, Screen, Section, Seg, T, TimePick, toast, Toggle } from '../ui/kit'; import { Icon } from '../ui/Icon'; import { Keepy } from '../ui/Keepy'; import { C } from '../ui/theme';
@@ -18,7 +18,7 @@ export function Me() {
         {Platform.OS !== 'web' && <Row icon="send" title="기록 내보내기" sub="전체 기록을 파일로 저장해요" onPress={() => exportData().catch(() => toast('파일을 만들지 못했어요'))} />}
         {st.blocked.length > 0 && <Row icon="x" title="차단한 사람" sub={`${st.blocked.length}명`} right={<Btn title="모두 해제" kind="soft" onPress={() => { st.set({ blocked: [] }); toast('차단을 풀었어요'); }} style={{ minHeight: 42 }} />} />}
         <Row last icon="trash" tint={C.fireSoft} tone={C.fireText} title="모든 기록 삭제" sub="기기의 기록과 공유한 식단을 모두 지워요" onPress={async () => { if (await confirm({ title: '모든 기록을 삭제할까요?', body: '식단, 운동, 몸무게, 일기, 사진과 내가 공유한 식단이 모두 사라지고 되돌릴 수 없어요. 구독은 스토어에서 따로 해지해야 해요.', ok: '모두 삭제', danger: true })) { if (st.shareOk) try { await shared.removeAll(); } catch { await alert('아직 지우지 않았어요', '공유한 식단을 지우려면 인터넷 연결이 필요해요. 연결한 뒤 다시 해주세요.'); return; } Object.values(st.meals).forEach(d => Object.values(d).forEach(m => removePhoto(m?.photo))); st.reset(); } }} /></Card></Section>
-      <Section title="도움말"><Card style={{ paddingVertical: 4 }}><Row title="고객 지원" onPress={() => open('support')} /><Row title="개인정보 처리방침" onPress={() => open('privacy')} /><Row last title="이용약관" onPress={() => open('terms')} /></Card><T v="tiny">헬스키퍼는 일반적인 건강 정보를 제공하며 의료 서비스가 아니에요. 열량 계산은 Mifflin-St Jeor 공식, 운동 소모량은 Compendium of Physical Activities의 MET 값을 참고했어요.</T></Section>
+      <Section title="도움말"><Card style={{ paddingVertical: 4 }}><Row title="고객 지원" onPress={() => open('support')} /><Row title="개인정보 처리방침" onPress={() => open('privacy')} /><Row last title="이용약관" onPress={() => open('terms')} /></Card><T v="tiny">헬스키퍼는 일반적인 건강 정보를 제공하며 의료 서비스가 아니에요. 열량 계산은 Mifflin-St Jeor 공식, 운동 소모량은 Compendium of Physical Activities의 MET 값, 정상 체중 범위는 대한비만학회 기준(BMI 18.5~22.9)을 참고했어요.</T></Section>
     </Screen>
   );
 }
@@ -28,7 +28,7 @@ export function ProfileEdit() {
   return (
     <Screen title="신체 정보와 목표" footer={<>{!!err && <T v="sub" c={C.fireText}>{err}</T>}<Btn title="저장" off={!!err} onPress={() => { const n = toProfile(d); st.set({ profile: { ...n, startWeight: p.startWeight } }); if (n.startWeight !== kg) st.setWeight(ymd(), n.startWeight); toast('목표를 다시 계산했어요'); nav.goBack(); }} /></>}>
       <Field label="이름 또는 별명" value={d.name} maxLength={12} onChangeText={name => up({ name })} /><Seg items={[{ id: 'female', name: '여성' }, { id: 'male', name: '남성' }]} value={d.sex} onChange={sex => up({ sex })} /><View style={{ flexDirection: 'row', gap: 8 }}><Field style={{ flex: 1 }} label="나이" keyboardType="number-pad" value={d.age} onChangeText={age => up({ age })} /><Field style={{ flex: 1 }} label="키(cm)" keyboardType="decimal-pad" value={d.height} onChangeText={height => up({ height })} /><Field style={{ flex: 1 }} label="몸무게(kg)" keyboardType="decimal-pad" value={d.weight} onChangeText={weight => up({ weight })} /></View>
-      <CareRow d={d} up={up} /><Section title="목표"><GoalFields d={d} up={up} />{!bodyError(d) && <T v="sub">이 키의 건강 체중은 {minHealthyWeight(Number(d.height))}kg부터예요.</T>}</Section>
+      <CareRow d={d} up={up} /><Section title="목표"><GoalFields d={d} up={up} /></Section>
       <Section title="활동량">{ACTIVITY.map(a => <Pick key={a.id} {...a} on={d.activity === a.id} onPress={() => up({ activity: a.id })} />)}</Section><Section title="식단 방식">{DIETS.map(x => <Pick key={x.id} name={x.name} hint={x.hint} on={d.diet === x.id} onPress={() => up({ diet: x.id })} />)}</Section>
     </Screen>
   );

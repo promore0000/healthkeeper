@@ -22,6 +22,18 @@ export const tdee = (p: Profile, kg: number) => Math.round(bmr(p, kg) * FACTOR[p
 export const bmi = (kg: number, cm: number) => kg / (cm / 100) ** 2;
 export const HEALTHY_BMI = 18.5;
 export const minHealthyWeight = (cm: number) => Math.ceil(HEALTHY_BMI * (cm / 100) ** 2 * 10) / 10;
+/** 국내 성인 기준: 정상 BMI 18.5~22.9(대한비만학회), 표준 체중은 키(m)²×22(남), ×21(여). 성장기와 임신 중에는 쓰지 않는다. */
+export function weightGuide(p: Pick<Profile, 'sex' | 'age' | 'height' | 'care'>): { min: number; max: number; std: number } | null {
+  if (p.age < 19 || p.care) return null; const m2 = (p.height / 100) ** 2;
+  return { min: minHealthyWeight(p.height), max: Math.floor(22.9 * m2 * 10) / 10, std: Math.round((p.sex === 'male' ? 22 : 21) * m2 * 10) / 10 };
+}
+/** 목표 몸무게에 덧붙일 말. 문제가 없으면 빈 글 */
+export function goalNote(goal: Profile['goal'], kg: number, height: number, w: { min: number; max: number; std: number }): string {
+  if (goal === 'keep' || !kg) return '';
+  if (kg > w.max) return goal === 'gain' ? `목표 ${kg}kg은 정상 범위보다 높아요. 근육을 늘리는 목표라면 허리둘레도 함께 재보세요.` : '';
+  if (goal === 'lose' && kg >= w.min && bmi(kg, height) < 20) return `목표 ${kg}kg은 정상 범위의 낮은 쪽이에요. 표준 체중 ${w.std}kg에 가까운 목표를 권해요.`;
+  return '';
+}
 /** 하루 권장 섭취량의 하한. 이 아래로는 목표를 만들지 않는다. */
 export const floorKcal = (sex: Profile['sex']) => (sex === 'male' ? 1500 : 1200);
 
