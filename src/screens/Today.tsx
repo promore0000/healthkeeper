@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native'; import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, hms, label, parse, WEEK, ymd } from '../lib/date';
@@ -13,6 +13,7 @@ import { Icon } from '../ui/Icon'; import { Keepy, type Mood } from '../ui/Keepy
 const COND = ['힘듦', '그저 그럼', '보통', '좋음', '최고'];
 const TINT = { breakfast: [C.cornSoft, '#8A6100'], lunch: [C.fireSoft, C.fireText], dinner: [C.plumSoft, C.plum], snack: [C.skySoft, C.sky] } as const;
 export function Today() {
+  const narrow = useWindowDimensions().width < 360;
   const i = useSafeAreaInsets(); const focus = useIsFocused(); const nav = useNav(); const st = useStore(); const now = useNow(st.fast ? 1000 : 60000); const { date, set } = st; const today = ymd(new Date(now));
   const d = dayStat(st, date), g = goalOn(st, date), kg = weightOn(st, date), wg = waterGoalOn(st, date); const eaten = Math.round(d.intake.kcal), left = g.kcal - eaten; const pct = macroPct(d.intake); const run = streak(st);
   const mood: Mood = !d.logged ? 'good' : left < -g.kcal * 0.15 ? 'soso' : eaten / g.kcal > 0.8 ? 'proud' : 'great';
@@ -30,8 +31,8 @@ export function Today() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <Keepy size={148} mood={mood} body={C.glass} liquid={C.fire} level={eaten / g.kcal} face={C.ink} />
-          <View style={{ flex: 1, gap: 2 }}><T c={C.glass}>먹은 양</T><T v="big" c={C.white} adjustsFontSizeToFit numberOfLines={1}>{eaten.toLocaleString()}<T c={C.glass} style={{ fontSize: 17, letterSpacing: 0 }}>{` / ${g.kcal.toLocaleString()}kcal`}</T></T>
-            <T v="sub" c={C.glass}>{left >= 0 ? `${left.toLocaleString()}kcal 더 먹을 수 있어요` : `목표보다 ${(-left).toLocaleString()}kcal 더 먹었어요`}</T><T v="sub" c={C.glass}>{`운동 소모 ${d.burned.toLocaleString()}kcal`}</T></View>
+          <View style={{ flex: 1, gap: 2 }}><T c={C.glass}>먹은 양</T><T v="big" c={C.white} adjustsFontSizeToFit numberOfLines={1} style={narrow && { fontSize: 29 }}>{eaten.toLocaleString()}<T c={C.glass} style={{ fontSize: narrow ? 14 : 17, letterSpacing: 0 }}> kcal</T></T>
+            <T v="sub" c={C.glass}>{left >= 0 ? `더 먹을 수 있는 양 ${left.toLocaleString()}` : `목표보다 ${(-left).toLocaleString()} 더 먹었어요`}</T><T v="sub" c={C.glass}>{`하루 목표 ${g.kcal.toLocaleString()}`}</T><T v="sub" c={C.glass}>{`운동 소모 ${d.burned.toLocaleString()}kcal`}</T></View>
         </View>
         <View style={{ flexDirection: 'row', gap: 14 }}>{(['carb', 'protein', 'fat'] as const).map((k, n) => <View key={k} style={{ flex: 1, gap: 6 }}><View style={S.between}><T v="tiny" c={C.white} style={{ fontWeight: '600' }}>{MACRO[k].name}</T><T v="tiny" c={C.glass}>{pct[n]}%</T></View><Bar v={d.intake[k] / g[k]} color={MACRO[k].color} bg={C.greenUp} /><T v="tiny" c={C.glass}>{Math.round(d.intake[k])} / {g[k]}g</T></View>)}</View>
       </View></View>
