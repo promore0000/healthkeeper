@@ -1,3 +1,114 @@
-import React from 'react';
-import { Screen, T } from '../ui/kit';
-export function Lift() { return <Screen title="운동 기록"><T>준비하고 있어요.</T></Screen>; }
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Platform, Pressable, TextInput, useWindowDimensions, Vibration, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar'; import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
+import { burn, findExercise, INTENSITY } from '../data/exercises';
+import { anyDone, assisted, bestBefore, bestOf, blank, doneSets, editSet, fillSet, lastSets, liftMinutes, makeItem, num, oneRm, problem, record, records, routineItems, setText, startItem, totalVolume, toWorkouts, type Draft, type DraftSet, type LiftItem } from '../lib/lift';
+import { useLift } from '../lib/liftStore';
+import { hms, label, short, ymd } from '../lib/date'; import type { SetLog } from '../lib/types';
+import { askNotify, setRest, setRestOnScreen } from '../services/notify';
+import { uid, useStore, weightOn } from '../store'; import { useNav, type Stack } from '../nav'; import { useNow } from './useNow';
+import { Bar, Btn, Chip, confirm, Count, D, DeepCard, Field, IconBtn, Screen, Seg, Sheet, Stepper, T, tap, toast, Toggle, useTone } from '../ui/kit';
+import { Art } from '../ui/fx'; import { Icon } from '../ui/Icon'; import { C, FONT, TONE } from '../ui/theme';
+import { won } from './today/parts'; import { PickMany, routineOf } from './lift/Routines';
+const B = TONE.burn; const PAIN = '아프거나 어지러우면 바로 멈추고 쉬세요. 무게는 자세가 흔들리지 않는 만큼만 올리세요.';
+/** 숫자 칸. 적는 동안에는 "62."처럼 아직 끝나지 않은 글자를 그대로 둔다 */
+function NumBox({ value, onChange, name, hint, decimal, max, width, off }: { value?: number; onChange: (n?: number) => void; name: string; hint?: string; decimal?: boolean; max: number; width: number; off?: boolean }) {
+  const [txt, setTxt] = useState<string | null>(null);
+  const put = (x: string) => { const v = decimal ? x.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') : x.replace(/\D/g, ''); setTxt(v); if (!v || v === '.') onChange(undefined); else onChange(Math.min(max, Math.round(Number(v) * 100) / 100)); };
+  return <TextInput accessibilityLabel={name} value={txt ?? (value === undefined ? '' : String(value))} placeholder={hint} placeholderTextColor={B.sub} onChangeText={put} onFocus={() => setTxt(value === undefined ? '' : String(value))} onBlur={() => setTxt(null)} selectTextOnFocus editable={!off} maxLength={decimal ? 6 : 3} keyboardType={decimal ? 'decimal-pad' : 'number-pad'} inputMode={decimal ? 'decimal' : 'numeric'} autoComplete="off" maxFontSizeMultiplier={1.15}
+    style={[{ width, height: 46, borderRadius: 16, padding: 0, textAlign: 'center', fontFamily: FONT, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'], color: off ? C.white : C.ink, backgroundColor: off ? 'transparent' : value === undefined && txt === null ? B.bg : C.white }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />;
+}
+function Item({ item, small, onDone }: { item: LiftItem; small: boolean; onDone: (item: LiftItem, x: DraftSet) => void }) {
+  const works = useStore(s => s.workouts); const edit = useLift(s => s.edit); const [menu, setMenu] = useState(false);
+  const last = useMemo(() => (item.mode === 'time' ? null : lastSets(works, item.name)), [works, item.name, item.mode]); const best = useMemo(() => bestBefore(works, item.name), [works, item.name]);
+  const put = (f: (i: LiftItem) => LiftItem) => edit(d => ({ ...d, items: d.items.map(i => (i.key === item.key ? f(i) : i)) })); const sets = (l: DraftSet[]) => put(i => ({ ...i, sets: l }));
+  const prev = (i: number): SetLog | undefined => last?.sets[i]; const hold = item.mode === 'hold'; const kgBox = small ? 58 : 74, repBox = small ? 48 : 60;
+  const check = (i: number) => { const x = item.sets[i]; if (x.done) return sets(item.sets.map((s, k) => (k === i ? { ...s, done: false } : s))); const f = fillSet(x, prev(i)); const why = problem(item.name, item.mode, f); if (why) return toast(why); onDone(item, f); sets(item.sets.map((s, k) => (k === i ? { ...f, done: true } : s))); };
+  const now = bestOf(item.sets).rm; const top = assisted(item.name) || hold ? 0 : now || best.rm;
+  const act = (f: () => void) => { setMenu(false); f(); };
+  const head = <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -8 }}><View style={{ flex: 1, gap: 1 }}><D size={21} accessibilityRole="header">{item.name}</D>{item.mode !== 'time' && <T v="sub">{top ? `${now ? '이번' : '지난'} 추정 1회 최대 ${num(top)}kg` : last ? `지난번 ${short(last.date)}` : findExercise(item.name)?.tool === '덤벨' ? '무게는 한 손에 든 만큼 적어요' : '처음 기록하는 운동이에요'}</T>}</View><IconBtn name="more" label={`${item.name} 더 보기`} onPress={() => setMenu(true)} /></View>;
+  const sheet = <Sheet open={menu} onClose={() => setMenu(false)} title={item.name}>
+    {findExercise(item.name)?.mode !== 'time' && <Btn kind="soft" icon="clock" title={item.mode === 'time' ? '세트로 적기' : '시간으로만 적기'} onPress={() => act(() => put(i => (i.mode === 'time' ? { ...makeItem(i.key, i.name), minutes: 0 } : { ...i, mode: 'time', sets: [], minutes: 20, done: false })))} />}
+    <Btn kind="soft" title="위로 옮기기" onPress={() => act(() => edit(d => { const at = d.items.findIndex(i => i.key === item.key); if (at < 1) return d; const l = [...d.items]; [l[at - 1], l[at]] = [l[at], l[at - 1]]; return { ...d, items: l }; }))} />
+    <Btn kind="danger" icon="trash" title="이 운동 빼기" onPress={() => act(() => edit(d => ({ ...d, items: d.items.filter(i => i.key !== item.key) })))} /></Sheet>;
+  if (item.mode === 'time') return <DeepCard style={{ borderRadius: 28, gap: 12 }}>{head}{sheet}<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><IconBtn name="minus" label={`${item.name} 5분 줄이기`} bg={B.bg} color={C.white} onPress={() => put(i => ({ ...i, minutes: Math.max(1, i.minutes - 5) }))} /><NumBox name={`${item.name} 시간(분)`} value={item.minutes || undefined} max={600} width={58} onChange={n => put(i => ({ ...i, minutes: n ?? 0 }))} /><T v="strong">분</T><IconBtn name="plus" label={`${item.name} 5분 늘리기`} bg={B.bg} color={C.white} onPress={() => put(i => ({ ...i, minutes: Math.min(600, i.minutes + 5) }))} /></View>
+    <Tick on={item.done} name={`${item.name} 끝냈어요`} onPress={() => { if (!item.done && !item.minutes) return toast('시간을 적어 주세요'); put(i => ({ ...i, done: !i.done })); }} /></View></DeepCard>;
+  return <DeepCard style={{ borderRadius: 28, gap: 8, padding: small ? 14 : 18 }}>{head}{sheet}
+    {last && last.sets.some((p, i) => { const x = item.sets[i]; return !x || (!x.done && (!x.reps || (p.kg !== undefined && x.kg === undefined))); }) && <Pressable accessibilityRole="button" onPress={() => { tap(); sets(last.sets.map((s, i) => (item.sets[i]?.done ? item.sets[i] : { kg: s.kg, reps: s.reps, done: false })).concat(item.sets.slice(last.sets.length).filter(x => x.done))); }} style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, borderRadius: 22, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: B.bg, opacity: pressed ? 0.7 : 1 })}><Icon name="copy" size={17} color={B.mark} width={2.2} /><T v="strong" c={B.mark}>지난번 그대로 가져오기</T></Pressable>}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 20 }} /><T v="tiny" style={{ flex: 1 }}>지난번</T>{!hold && <T v="tiny" style={{ width: kgBox, textAlign: 'center' }}>kg</T>}<T v="tiny" style={{ width: repBox, textAlign: 'center' }}>{hold ? '초' : '횟수'}</T><View style={{ width: 46 }} /></View>
+    {item.sets.map((x, i) => { const p = prev(i); return <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><D size={18} c={x.done ? B.mark : C.white} style={{ width: 20 }}>{i + 1}</D><T v="tiny" style={{ flex: 1 }} numberOfLines={2}>{p ? setText(p, item.mode) : '없음'}</T>
+      {!hold && <NumBox decimal name={`${item.name} ${i + 1}세트 무게`} hint={p?.kg !== undefined ? String(p.kg) : '0'} value={x.kg} max={999} width={kgBox} off={x.done} onChange={n => sets(editSet(item.sets, i, { kg: n }))} />}
+      <NumBox name={`${item.name} ${i + 1}세트 ${hold ? '버틴 시간(초)' : '횟수'}`} hint={p ? String(p.reps) : hold ? '30' : '10'} value={x.reps} max={999} width={repBox} off={x.done} onChange={n => sets(editSet(item.sets, i, { reps: n }))} /><Tick on={x.done} name={`${item.name} ${i + 1}세트 끝냈어요`} onPress={() => check(i)} /></View>; })}
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}><Btn title="세트 더하기" icon="plus" kind="tone" onPress={() => { const l = item.sets[item.sets.length - 1]; if (item.sets.length < 30) sets([...item.sets, { kg: l?.kg, reps: l?.reps, done: false }]); }} style={{ flex: 1, minHeight: 48, backgroundColor: B.bg }} />{item.sets.length > 1 && !item.sets[item.sets.length - 1].done && <IconBtn name="minus" label={`${item.name} 마지막 세트 빼기`} bg={B.bg} color={C.white} onPress={() => sets(item.sets.slice(0, -1))} />}</View>
+  </DeepCard>;
+}
+const Tick = ({ on, name, onPress }: { on: boolean; name: string; onPress: () => void }) => <Pressable accessibilityRole="checkbox" aria-checked={on} accessibilityLabel={name} hitSlop={4} onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? B.mark : B.bg, borderWidth: on ? 0 : 2.5, borderColor: '#7FB89F', transform: [{ scale: pressed ? 0.9 : 1 }] })}><Icon name="check" size={22} color={on ? C.ink : '#BFE0D1'} width={3} /></Pressable>;
+/** 1초마다 다시 그리는 것은 이 줄뿐이다 */
+function Elapsed({ start }: { start: number }) { const now = useNow(1000); const m = hms(now - start); return <T v="strong" accessibilityLabel="운동한 시간">{m.startsWith('00:') ? m.slice(3) : m}</T>; }
+function RestBar() {
+  const now = useNow(250); const small = useWindowDimensions().width < 360; const rest = useLift(s => s.rest)!; const left = rest.end - now; const over = left <= 0;
+  const move = (s: number) => { const end = Math.max(Date.now() + 1000, rest.end + s * 1000); useLift.setState({ rest: { end, total: Math.max(rest.total + s, Math.ceil((end - Date.now()) / 1000)) } }); setRest(end); };
+  useEffect(() => { if (!over) return; useLift.setState({ rest: null });
+    // 화면을 껐다가 한참 뒤에 돌아왔다면 이미 알림으로 알렸으니 다시 진동하지 않는다
+    if (Date.now() - rest.end < 3000) { Vibration.vibrate([0, 300, 150, 300]); toast('휴식 끝, 다음 세트를 시작하세요'); } }, [over]);
+  const s = Math.max(0, Math.ceil(left / 1000)); const skip = () => { useLift.setState({ rest: null }); setRest(null); };
+  return <DeepCard style={{ borderRadius: 30, paddingVertical: 14, gap: 12 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><T v="sub">쉬는 시간</T><D size={small ? 32 : 36} c={B.mark} accessibilityRole="timer" accessibilityLabel={`휴식 ${s}초 남음`} numberOfLines={1}>{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</D></View>
+    {[-15, 15].map(x => <Pressable key={x} accessibilityRole="button" accessibilityLabel={`휴식 15초 ${x < 0 ? '줄이기' : '늘리기'}`} onPress={() => { tap(); move(x); }} style={({ pressed }) => ({ width: small ? 46 : 52, height: 48, borderRadius: 24, backgroundColor: B.bg, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}><T v="strong">{x > 0 ? '+15' : '-15'}</T></Pressable>)}
+    {small ? <Pressable accessibilityRole="button" accessibilityLabel="휴식 건너뛰기" onPress={skip} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }}><Icon name="next" size={22} color={C.ink} width={2.8} /></Pressable> : <Btn title="건너뛰기" onPress={skip} style={{ minHeight: 48, paddingHorizontal: 16 }} />}</View><Bar v={Math.max(0, left / 1000 / rest.total)} color={B.mark} bg={B.bg} h={6} /></DeepCard>;
+}
+const RESTS = [0, 30, 60, 90, 120, 180];
+export function Lift() {
+  const { date, name, routine } = useRoute<RouteProp<Stack, 'Lift'>>().params; const nav = useNav(); const { draft, rest, restSec, awake } = useLift(); const st = useStore(); const wide = Math.min(620, useWindowDimensions().width); const small = wide < 360;
+  const [ready, setReady] = useState(useLift.persist.hasHydrated()); const [add, setAdd] = useState<LiftItem[] | null>(null); const [end, setEnd] = useState(false); const [set, setSet] = useState(false); const [win, setWin] = useState<string | null>(null); const used = useRef('');
+  useEffect(() => useLift.persist.onFinishHydration(() => setReady(true)), []);
+  /** 다른 날에 하던 운동이 남아 있으면 먼저 어떻게 할지 묻는다 */
+  const stale = !!draft && draft.date !== date && anyDone(draft.items) && used.current !== 'keep';
+  const [, again] = useState(0);
+  const enter = (d: Draft | null) => { const r = routine ? routineOf(st.routines, routine) : undefined; const base = d?.items.length ? d : { date, start: Date.now(), last: Date.now(), items: [] }; const has = new Set(base.items.map(i => i.name));
+    const more = [...(name ? [startItem(uid(), name, st.workouts)] : []), ...(r?.items.map(x => makeItem(uid(), x.name, x)) ?? [])].filter(i => !has.has(i.name) && has.add(i.name)); useLift.setState({ draft: { ...base, items: [...base.items, ...more] } }); };
+  useEffect(() => { if (!ready || used.current || stale) return; used.current = 'on'; const d = draft && draft.date !== date && !anyDone(draft.items) ? null : draft; if (!d) { useLift.setState({ rest: null }); setRest(null); } enter(d); }, [ready, stale]);
+  // 알림이 겹치지 않게 이 화면이 보이는 동안을 알려 둔다
+  useFocusEffect(useCallback(() => { setRestOnScreen(true); const a = AppState.addEventListener('change', x => setRestOnScreen(x === 'active')); return () => { a.remove(); setRestOnScreen(false); }; }, []));
+  const active = !!draft?.items.length && !stale;
+  useFocusEffect(useCallback(() => { if (!awake || !active) return; activateKeepAwakeAsync('lift').catch(() => {}); return () => { deactivateKeepAwake('lift').catch(() => {}); }; }, [awake, active]));
+  useEffect(() => { if (!win) return; const t = setTimeout(() => setWin(null), 6000); return () => clearTimeout(t); }, [win]);
+  const today = date === ymd(); const title = !draft || draft.date === ymd() ? '근력 운동' : `${label(draft.date)} 운동`;
+  const discard = () => { useLift.getState().clear(); setRest(null); };
+  if (!ready || !draft) return <Screen tone="burn" big={false} title="근력 운동"><StatusBar style="light" /></Screen>;
+  const keep = (d: Draft, minutes: number, k: number, note: string) => { const list = toWorkouts(d, minutes, weightOn(st, d.date), k, uid, note); st.set({ workouts: [...useStore.getState().workouts, ...list] }); discard(); };
+  if (stale) return <Screen tone="burn" big={false} title="근력 운동" footer={<View style={{ gap: 8 }}><Btn title="저장하고 새로 시작" onPress={() => { keep(draft, liftMinutes(draft), 1, ''); used.current = 'on'; enter(null); toast('하던 운동을 저장했어요'); }} /><View style={{ flexDirection: 'row', gap: 8 }}><Btn title="지우기" kind="tone" onPress={async () => { if (await confirm({ title: '하던 운동을 지울까요?', body: `끝낸 ${doneSets(draft.items)}세트가 사라져요.`, ok: '지우기', danger: true })) { discard(); used.current = 'on'; enter(null); } }} style={{ flex: 1 }} /><Btn title="이어서 하기" kind="tone" onPress={() => { used.current = 'keep'; enter(draft); again(n => n + 1); }} style={{ flex: 1 }} /></View></View>}><StatusBar style="light" />
+    <Art name="think" size={Math.min(220, wide * 0.56)} bob style={{ marginLeft: -14 }} /><D size={30} accessibilityRole="header">{'마치지 않은\n운동이 있어요'}</D><T style={{ fontSize: 17, lineHeight: 27 }}>{`${label(draft.date)}에 ${draft.items.map(i => i.name).slice(0, 3).join(', ')}${draft.items.length > 3 ? ' 등' : ''}을 하고 있었어요.`}</T></Screen>;
+  const items = draft.items; const n = doneSets(items), vol = totalVolume(items); const any = anyDone(items);
+  const done = (item: LiftItem, x: DraftSet) => {
+    const now = Date.now(); const before = bestBefore(st.workouts, item.name), mine = bestOf(item.sets); const hit = record(item.name, x, { rm: before.rm && Math.max(before.rm, mine.rm), reps: before.reps && Math.max(before.reps, mine.reps) });
+    if (hit) setWin(hit.kind === 'rm' ? `${item.name} 추정 1회 최대 ${num(hit.value)}kg` : `${item.name} 한 번에 ${hit.value}${item.mode === 'hold' ? '초' : '회'}`);
+    useLift.getState().edit(d => ({ ...d, last: now })); const more = items.some(i => i.mode !== 'time' && i.sets.filter(s => !s.done).length > (i.key === item.key ? 1 : 0)); if (!restSec || !more || draft.date !== ymd()) return;
+    const go = () => { const r = useLift.getState().rest; if (r) setRest(r.end); }; const first = !useLift.getState().asked; useLift.setState({ rest: { end: now + restSec * 1000, total: restSec }, asked: true }); if (first) askNotify().then(go, go); else go();
+  };
+  const leave = async () => { if (!any || await confirm({ title: '이 운동을 지울까요?', body: `끝낸 ${n}세트가 저장되지 않아요.`, ok: '지우기', danger: true })) { discard(); nav.popToTop(); } };
+  return <Screen tone="burn" big={false} title={title} right={<IconBtn name="clock" label="휴식 시간과 화면 설정" onPress={() => setSet(true)} />}
+    footer={items.length ? <>{win && <View accessibilityLiveRegion="polite" style={{ backgroundColor: B.mark, borderRadius: 26, paddingLeft: 8, paddingRight: 18, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Art name="o_trophy" size={52} /><View style={{ flex: 1 }}><D size={18} c={C.ink}>최고 기록이에요!</D><T v="sub" c="#2B3A12" numberOfLines={2}>{win}</T></View></View>}
+      {rest ? <RestBar /> : <View style={{ flexDirection: 'row', gap: 8 }}><Btn title="운동 더하기" kind="tone" onPress={() => setAdd([])} style={{ flex: 1, paddingHorizontal: 10 }} /><Btn title="운동 끝내기" off={!any} onPress={() => setEnd(true)} style={{ flex: 1.25, paddingHorizontal: 10 }} /></View>}</> : undefined}><StatusBar style="light" />
+    {items.length ? <View style={{ minHeight: small ? 112 : 132, justifyContent: 'center' }}><View style={{ position: 'absolute', right: -12, top: -6 }}><Art name="lift" size={Math.min(156, wide * 0.38)} bob /></View><T v="strong">들어 올린 무게</T><Count to={vol} unit="kg" size={small ? 38 : vol >= 10000 ? 44 : 52} c={B.mark} from={0} /><View style={{ flexDirection: 'row', gap: 10 }}><T v="strong">{`${n}세트`}</T>{today && draft.date === date && <Elapsed start={draft.start} />}</View></View>
+      : <View style={{ alignItems: 'flex-start', gap: 16, paddingTop: 8 }}><Art name="gain" size={Math.min(230, wide * 0.58)} bob style={{ marginLeft: -14 }} /><D size={30} accessibilityRole="header">{'어떤 운동부터\n할까요?'}</D><T v="sub">운동을 고르면 세트마다 무게와 횟수를 적고, 쉬는 시간도 재 드려요.</T><Btn title="운동 고르기" icon="plus" onPress={() => setAdd([])} style={{ alignSelf: 'stretch' }} /></View>}
+    {items.map(i => <Item key={i.key} item={i} small={small} onDone={done} />)}
+    {!!items.length && <><T v="sub">{PAIN}</T>{rest && any && <Btn title="운동 끝내기" kind="tone" onPress={() => setEnd(true)} />}<Pressable accessibilityRole="button" onPress={leave} style={{ minHeight: 44, alignSelf: 'center', justifyContent: 'center' }}><T v="strong" c={B.sub} style={{ textDecorationLine: 'underline' }}>저장하지 않고 지우기</T></Pressable></>}
+    <Sheet open={!!add} onClose={() => setAdd(null)} title="운동 더하기">{add && <PickMany items={add} setItems={setAdd} lock={items.map(i => i.name)} make={x => startItem(uid(), x, st.workouts)} />}<Btn title={add?.length ? `${add.length}가지 더하기` : '운동을 골라 주세요'} off={!add?.length} onPress={() => { const l = add ?? []; useLift.getState().edit(d => ({ ...d, ...(d.items.length ? null : { start: Date.now(), last: Date.now() }), items: [...d.items, ...l] })); setAdd(null); }} /></Sheet>
+    <Sheet open={set} onClose={() => setSet(false)} title="쉬는 시간"><T v="sub">세트를 끝내면 바로 재기 시작하고, 끝나면 소리 없이 진동으로 알려요. 화면을 꺼 두면 알림이 조금 늦을 수 있어요.</T><View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{RESTS.map(x => <Chip key={x} label={!x ? '안 재기' : x < 60 ? `${x}초` : `${Math.floor(x / 60)}분${x % 60 ? ` ${x % 60}초` : ''}`} on={restSec === x} onPress={() => useLift.setState({ restSec: x })} />)}</View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}><View style={{ flex: 1 }}><T v="strong">운동하는 동안 화면 켜 두기</T><T v="sub">배터리를 조금 더 써요</T></View><Toggle label="운동하는 동안 화면 켜 두기" on={awake} onPress={() => useLift.setState({ awake: !awake })} /></View><Btn title="확인" onPress={() => setSet(false)} /></Sheet>
+    {end && <Finish draft={draft} onClose={() => setEnd(false)} onSave={(m, k, note, r) => { const left = r.trim(); if (left) st.set({ routines: [...useStore.getState().routines, { id: uid(), name: left, items: routineItems(draft.items) }] }); setEnd(false); keep(draft, m, k, note); toast(left ? '운동과 루틴을 저장했어요' : '운동을 기록했어요'); nav.popToTop(); }} />}
+  </Screen>;
+}
+function Finish({ draft, onClose, onSave }: { draft: Draft; onClose: () => void; onSave: (minutes: number, k: number, note: string, routine: string) => void }) {
+  const st = useStore(); const n = doneSets(draft.items); const [m, setM] = useState(() => liftMinutes(draft)); const [k, setK] = useState(1); const [note, setNote] = useState(''); const [name, setName] = useState(''); const list = toWorkouts(draft, m, weightOn(st, draft.date), k, () => ''); const kcal = list.reduce((a, w) => a + w.kcal, 0);
+  const best = records(st.workouts, draft.items); const left = draft.items.reduce((a, i) => a + (i.mode === 'time' ? (i.done ? 0 : 1) : i.sets.filter(x => !x.done).length), 0); const vol = totalVolume(draft.items);
+  return <Sheet open onClose={onClose}><View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1 }}><D size={28} accessibilityRole="header">{'한 세트씩\n잘 해냈어요'}</D><T v="sub">{[vol ? `${num(vol)}kg` : '', n ? `${n}세트` : '', `${list.length}가지 운동`].filter(Boolean).join(', ')}</T></View><Art name="cheer" size={132} style={{ marginRight: -10 }} /></View>
+    {best.map(b => <View key={b.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: B.mark, borderRadius: 24, paddingHorizontal: 14, paddingVertical: 6 }}><Art name="o_trophy" size={48} /><View style={{ flex: 1 }}><T v="strong">{`${b.name} 최고 기록`}</T><T v="sub" c="#2B3A12">{b.kind === 'rm' ? `추정 1회 최대 ${num(b.value)}kg` : b.mode === 'hold' ? `${b.value}초 버티기` : `한 번에 ${b.value}회`}</T></View></View>)}
+    {n > 0 && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><T v="strong" style={{ fontSize: 17 }}>근력 운동 시간</T><Stepper label="운동 시간" value={`${m}분`} onDown={() => setM(Math.max(1, m - (m > 10 ? 5 : 1)))} onUp={() => setM(Math.min(300, m + (m >= 10 ? 5 : 1)))} /></View>}
+    <Seg items={INTENSITY} value={k} onChange={setK} /><View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}><T v="strong" style={{ fontSize: 17 }}>태운 열량</T><D size={32}>{`${won(kcal)}kcal`}</D></View>
+    <Field placeholder="메모 (선택)" value={note} maxLength={100} onChangeText={setNote} /><Field placeholder="이름을 적으면 루틴으로도 저장돼요" value={name} maxLength={30} onChangeText={setName} />
+    <T v="tiny">{`몸무게와 운동 강도(MET)로 계산한 추정값이에요.${left ? ` 체크하지 않은 ${left}개는 기록에 넣지 않아요.` : ''}`}</T><Btn title="저장하기" onPress={() => onSave(m, k, note.trim(), name)} />
+  </Sheet>;
+}

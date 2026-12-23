@@ -47,8 +47,16 @@
         "expo-image-picker",
         {
           "photosPermission": "식단에 사진을 남기고 음식을 분석하기 위해 선택한 사진을 사용해요.",
-          "cameraPermission": "먹은 음식을 찍어 식단에 남기고 분석하기 위해 카메라를 사용해요.",
+          "cameraPermission": "바코드와 영양성분표, 먹은 음식을 찍어 식단에 기록하기 위해 카메라를 사용해요.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "바코드와 영양성분표, 먹은 음식을 찍어 식단에 기록하기 위해 카메라를 사용해요.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [
@@ -134,7 +142,48 @@
             ]
           }
         }
-      ]
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./assets/fonts/BagelFatOne-Regular.ttf",
+            "./assets/fonts/Pretendard-SemiBold.otf",
+            "./assets/fonts/Pretendard-Bold.otf"
+          ],
+          "widgets": [
+            {
+              "name": "Eat",
+              "label": "오늘 먹은 양",
+              "description": "오늘 먹은 양과 목표를 바로 봐요",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "250dp",
+              "maxResizeHeight": "280dp",
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget/eat.png",
+              "updatePeriodMillis": 3600000
+            },
+            {
+              "name": "Quick",
+              "label": "바로 기록",
+              "description": "먹은 양과 물을 보고 바로 기록해요",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "480dp",
+              "maxResizeHeight": "280dp",
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget/quick.png",
+              "updatePeriodMillis": 3600000
+            }
+          ]
+        }
+      ],
+      "./plugins/android-data.js"
     ]
   }
 }

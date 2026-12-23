@@ -2,20 +2,21 @@ import React, { useState } from 'react';
 import { Dimensions, Platform, Pressable, TextInput, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { fromQty, measure, okQty, toQty, units, type Unit } from '../lib/amount'; import { parseNum } from '../lib/nutrition'; import type { Eaten, Food } from '../lib/types';
-import { uid, useStore } from '../store'; import { useNav, type Stack } from '../nav'; import { FoodHero, MacroLine } from './Food';
+import { uid, useStore } from '../store'; import { useNav, type Stack } from '../nav'; import { FoodHero, MacroLine, Star } from './Food'; import { lastEaten, usualQty } from '../lib/quick';
 import { Btn, Chip, Chips, Field, IconBtn, s as S, Screen, Seg, T, toast, Toggle } from '../ui/kit'; import { Icon } from '../ui/Icon'; import { C, DISPLAY } from '../ui/theme';
 const KEYS = [['kcal', '열량', 'kcal'], ['carb', '탄수화물', 'g'], ['protein', '단백질', 'g'], ['fat', '지방', 'g'], ['sugar', '당류', 'g'], ['sodium', '나트륨', 'mg']] as const;
 const STEP: Record<Unit, number> = { g: 10, qty: 0.5, kcal: 10 };
-/** 자주 고르는 양. 무게로 적을 때도 1인분과 반을 먼저 보여준다 */
+const PART: [number, string][] = [[1 / 2, '1/2'], [1 / 3, '1/3'], [1 / 4, '1/4'], [2 / 3, '2/3']];
+/** 자주 고르는 양. 무게로 적을 때도 1인분의 몇 분의 1인지 먼저 보여준다 */
 function quick(f: Food, u: Unit, unit: string): { v: number; name: string }[] {
-  if (u === 'qty') return [{ v: 0.25, name: '1/4' }, { v: 0.5, name: '반' }, { v: 1, name: '1인분' }, { v: 1.5, name: '1.5인분' }, { v: 2, name: '2인분' }];
+  if (u === 'qty') return [{ v: 1, name: '1인분' }, ...PART.map(([p, name]) => ({ v: Math.round(p * 100) / 100, name })), { v: 1.5, name: '1.5인분' }, { v: 2, name: '2인분' }];
   if (u === 'kcal') return [50, 100, 200, 300, 500].map(v => ({ v, name: `${v}kcal` }));
-  const n = measure(f.serving)?.n ?? 100; const first = [{ v: Math.round(n * 5) / 10, name: '반' }, { v: n, name: '1인분' }, { v: n * 2, name: '2인분' }];
+  const n = measure(f.serving)?.n ?? 100; const first = [{ v: n, name: '1인분' }, ...PART.map(([p, name]) => ({ v: Math.round(n * p * 10) / 10, name })), { v: n * 2, name: '2인분' }];
   return [...first, ...[20, 50, 100, 150, 200].filter(v => !first.some(x => x.v === v)).map(v => ({ v, name: `${v}${unit}` }))];
 }
 export function Amount() {
   const { slot, date, food, at } = useRoute<RouteProp<Stack, 'Amount'>>().params; const nav = useNav(); const st = useStore(); const old = at ? st.meals[date]?.[slot]?.foods.find(f => f.key === at) : undefined; const [f, setF] = useState<Food>(old ?? food);
-  const us = units(f); const [u, setU] = useState<Unit>(us[0].id); const [v, setV] = useState(String(fromQty(f, old?.qty ?? 1, us[0].id))); const [edit, setEdit] = useState(false); const [keep, setKeep] = useState(false); const [draft, setDraft] = useState<Record<string, string>>({}); const [focus, setFocus] = useState(false);
+  const [first] = useState(() => old?.qty ?? usualQty(lastEaten(st.meals), food)); const us = units(f); const [u, setU] = useState<Unit>(us[0].id); const [v, setV] = useState(String(fromQty(f, first, us[0].id))); const [edit, setEdit] = useState(false); const [keep, setKeep] = useState(false); const [draft, setDraft] = useState<Record<string, string>>({}); const [focus, setFocus] = useState(false);
   const q = toQty(f, parseNum(v), u); const ok = okQty(q); const swap = (n: Unit) => { setV(ok ? String(fromQty(f, q, n)) : ''); setU(n); }; const unit = us.find(x => x.id === u)?.name ?? '';
   const step = (d: number) => { const n = Math.round((parseNum(v) + d * STEP[u]) * 10) / 10; if (n > 0) setV(String(n)); };
   const setNut = (k: (typeof KEYS)[number][0], t: string) => { const nf = { ...f, [k]: parseNum(t) }; setDraft({ ...draft, [k]: t }); if (u === 'kcal' && k === 'kcal') { setU('qty'); setV(String(Math.round(q * 100) / 100 || 1)); } setF(nf); };
@@ -28,8 +29,8 @@ export function Amount() {
   const off = !ok || !f.name.trim();
   return (
     <Screen footer={at ? <Btn title="저장" off={off} onPress={() => save()} /> : <View style={{ flexDirection: 'row', gap: 8 }}><Btn title="담고 더 찾기" kind="soft" off={off} onPress={() => save(true)} style={{ flex: 1, paddingHorizontal: 10 }} /><Btn title="추가하기" off={off} onPress={() => save()} style={{ flex: 1, paddingHorizontal: 10 }} /></View>}
-      hero={<FoodHero art={`o_${slot}`} title={f.name} brand={f.brand} sub={`${f.serving}에 ${Math.round(f.kcal).toLocaleString('ko-KR')}kcal`} kcal={ok ? f.kcal * q : 0}>{!low && line}</FoodHero>}>
-      <T v="h2" accessibilityRole="header">얼마나 드셨어요?</T>
+      hero={<FoodHero right={<Star food={f} onColor />} art={`o_${slot}`} title={f.name} brand={f.brand} sub={`${f.serving}에 ${Math.round(f.kcal).toLocaleString('ko-KR')}kcal`} kcal={ok ? f.kcal * q : 0}>{!low && line}</FoodHero>}>
+      <T v="h2" accessibilityRole="header">얼마나 드셨어요?</T>{!at && first !== 1 && <T v="sub" style={{ marginTop: -14 }}>지난번에 담은 양을 넣어 두었어요.</T>}{!!f.credit && <T v="tiny" style={{ marginTop: -12 }}>{f.credit}</T>}
       {us.length > 1 && <Seg items={us} value={u} onChange={swap} />}
       <View style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

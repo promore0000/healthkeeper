@@ -2,22 +2,22 @@ import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRoute, type RouteProp } from '@react-navigation/native';
-import { burn, INTENSITY, PARTS, searchExercises, type Exercise } from '../data/exercises';
+import { burn, INTENSITY, type Exercise } from '../data/exercises'; import { anyDone, doneSets } from '../lib/lift'; import { useLift } from '../lib/liftStore';
 import { hm, hms, label, WEEK, ymd } from '../lib/date'; import { bmi, canFast, loseBlock, parseNum } from '../lib/nutrition';
 import { endsAt, LEVELS, PLANS, progress } from '../lib/fasting';
 import { askNotify } from '../services/notify';
 import { uid, useStore, weightOn } from '../store'; import { useNav, type Stack } from '../nav'; import { useNow } from './useNow';
 import { alert, Btn, Chip, Chips, confirm, Count, D, DeepCard, Field, Screen, Seg, T, tap, toast, useTone, Wheel } from '../ui/kit';
 import { Art, Gauge } from '../ui/fx'; import { Icon } from '../ui/Icon'; import type { ArtName } from '../ui/art'; import { C, DISPLAY, TONE } from '../ui/theme';
-import { Line, Round, won } from './today/parts';
+import { Line, Round } from './today/parts'; import { Picker } from './lift/Picker'; import { Routines } from './lift/Routines';
 /** 큰 숫자를 눌러 바로 고쳐 적는다 */
 function BigInput({ value, onChange, name, size, decimal, max }: { value: string; onChange: (v: string) => void; name: string; size: number; decimal?: boolean; max: number }) {
   const t = useTone(); return <TextInput accessibilityLabel={name} value={value} onChangeText={x => onChange(x.replace(decimal ? /[^\d.]/g : /\D/g, ''))} selectTextOnFocus maxLength={max} keyboardType={decimal ? 'decimal-pad' : 'number-pad'} inputMode={decimal ? 'decimal' : 'numeric'} autoComplete="off" maxFontSizeMultiplier={1.15} selectionColor={t.sub} style={[{ fontFamily: DISPLAY, fontSize: size, color: t.on, width: Math.max(1, value.replace('.', '').length) * size * 0.63 + (value.includes('.') ? size * 0.32 : 0) + 10, height: size * 1.36, padding: 0, textAlign: 'right' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />;
 }
 const PART_ART: Record<string, ArtName> = { 유산소: 'run', 스포츠: 'run', 생활: 'walk', 유연성: 'keep' };
 export function WorkoutScreen() {
-  const { date } = useRoute<RouteProp<Stack, 'Workout'>>().params; const nav = useNav(); const st = useStore(); const win = Math.min(620, useWindowDimensions().width); const [q, setQ] = useState(''); const [part, setPart] = useState(PARTS[0]); const [ex, setEx] = useState<Exercise | null>(null); const [min, setMin] = useState('30'); const [k, setK] = useState(1); const [memo, setMemo] = useState('');
-  const kg = weightOn(st, date); const m = Math.min(600, parseNum(min)); const kcal = ex ? burn(ex.met, kg, m, k) : 0; const list = searchExercises(q, part); const B = TONE.burn;
+  const { date } = useRoute<RouteProp<Stack, 'Workout'>>().params; const nav = useNav(); const st = useStore(); const win = Math.min(620, useWindowDimensions().width); const draft = useLift(s => s.draft); const [q, setQ] = useState(''); const [ex, setEx] = useState<Exercise | null>(null); const [min, setMin] = useState('30'); const [k, setK] = useState(1); const [memo, setMemo] = useState('');
+  const kg = weightOn(st, date); const m = Math.min(600, parseNum(min)); const kcal = ex ? burn(ex.met, kg, m, k) : 0; const B = TONE.burn;
   const save = (name: string, minutes: number, c: number, note?: string) => { st.set({ workouts: [...st.workouts, { id: uid(), date, name, minutes, kcal: c, memo: note || undefined }] }); toast('운동을 기록했어요'); nav.popToTop(); };
   if (ex) return (
     <Screen key="one" tone="burn" big={false} title={ex.name} footer={<View style={{ flexDirection: 'row', gap: 8 }}><Btn title="다른 운동" kind="tone" onPress={() => setEx(null)} style={{ flex: 1 }} /><Btn title="기록하기" off={!m} onPress={() => save(ex.name, m, kcal, memo.trim())} style={{ flex: 1.4 }} /></View>}><StatusBar style="light" />
@@ -29,14 +29,18 @@ export function WorkoutScreen() {
       <View style={{ gap: 12 }}><D size={21}>메모</D><Field placeholder="예) 60kg 5세트 8회" value={memo} maxLength={200} onChangeText={setMemo} /></View><T v="tiny">{`몸무게 ${kg}kg과 운동 강도(MET)로 계산한 추정값이에요.`}</T>
     </Screen>
   );
-  const name = q.trim();
+  // 근력 운동은 세트로 적고, 나머지는 시간으로 적는다
+  const pick = (e: Exercise) => (e.mode === 'time' ? setEx(e) : nav.navigate('Lift', { date, name: e.name }));
   return (
     <Screen key="list" tone="burn" big={false} title=""><StatusBar style="light" />
+      {/* 찾는 동안에는 결과가 자판에 가리지 않게 위를 비운다 */}
+      {!q && <>
       <View style={{ minHeight: Math.min(148, win * 0.38), justifyContent: 'center' }}><View style={{ position: 'absolute', right: -14, top: -4 }}><Art name="run" size={Math.min(156, win * 0.4)} bob /></View><D size={win < 360 ? 26 : 31} accessibilityRole="header">{'어떤 운동을\n했나요?'}</D></View>
-      <Btn title="글로 쓰면 AI가 찾아줘요" icon="spark" onPress={() => nav.navigate('Ai', { kind: 'workout', date })} />
-      <Field placeholder="운동 이름 찾기" value={q} maxLength={60} onChangeText={setQ} /><Chips>{PARTS.map(p => <Chip key={p} label={p} on={part === p} onPress={() => setPart(p)} />)}</Chips>
-      {!!name && <Pressable accessibilityRole="button" onPress={() => { tap(); save(name, 0, 0); }} style={({ pressed }) => ({ borderRadius: 24, backgroundColor: B.deep, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.75 : 1 })}><Icon name="pen" size={22} color={B.mark} width={2.2} /><View style={{ flex: 1 }}><T v="strong" numberOfLines={1}>{name}</T><T v="sub">열량 없이 메모로 남기기</T></View></Pressable>}
-      <View>{list.length ? list.map((e, i) => <Line key={e.id} last={i === list.length - 1} title={e.name} sub={`${e.part}, ${e.tool}`} onPress={() => setEx(e)} right={<View style={{ alignItems: 'flex-end' }}><D size={19} c={B.mark}>{`${won(burn(e.met, kg, 30))}kcal`}</D><T v="tiny">30분</T></View>} />) : <View style={{ alignItems: 'center', gap: 8, paddingVertical: 12 }}><Art name="empty" size={140} /><T v="sub" style={{ textAlign: 'center' }}>{name ? '찾는 운동이 없어요.\n위에서 메모로 그대로 남길 수 있어요.' : '이 부위에는 운동이 없어요.'}</T></View>}</View>
+      {!!draft?.items.length && <Pressable accessibilityRole="button" onPress={() => { tap(); nav.navigate('Lift', { date: draft.date }); }} style={({ pressed }) => ({ minHeight: 84, borderRadius: 28, backgroundColor: B.mark, paddingVertical: 10, paddingLeft: 10, paddingRight: 20, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.85 : 1 })}><Art name="o_dumbbell" size={62} /><View style={{ flex: 1 }}><D size={20} c={C.ink}>하던 운동 이어서 하기</D><T v="sub" c="#2B3A12" numberOfLines={1}>{`${anyDone(draft.items) && doneSets(draft.items) ? `${doneSets(draft.items)}세트 끝, ` : ''}${draft.items.map(i => i.name).join(', ')}`}</T></View><Icon name="next" size={22} color={C.ink} width={2.8} /></Pressable>}
+      <Routines date={date} />
+      <Btn title="글로 쓰면 AI가 찾아줘요" icon="spark" kind="tone" onPress={() => nav.navigate('Ai', { kind: 'workout', date })} />
+      </>}
+      <Picker kg={kg} onQuery={setQ} onPick={pick} memo={name => save(name, 0, 0)} />
     </Screen>
   );
 }

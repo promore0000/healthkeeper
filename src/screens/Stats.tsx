@@ -1,11 +1,11 @@
 import { FlagAi } from '../ui/Flag';
 import React, { useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, label, monday, parse, range, short, WEEK, ymd } from '../lib/date'; import { macroPct, ZERO, add, canFast } from '../lib/nutrition'; import { score, smooth, tips, type DayStat } from '../lib/report'; import { slotAt } from '../lib/fit'; import { LEVELS, MAX_HOURS } from '../lib/fasting'; import { SLOTS, type Nutri } from '../lib/types';
 import { dayStat, goalOn, useStore, waterGoalOn, weightOn, type Store } from '../store'; import { config } from '../config'; import { useNav } from '../nav'; import { aiContext, askConsent, askPersonal, canPersonal } from '../lib/ai'; import { api } from '../services/api'; import { aiError } from './Ai';
-import { Bar, Block, Btn, Count, D, DeepCard, IconBtn, s as S, Screen, Section, Seg, T, useTone } from '../ui/kit'; import { BarField, goalFar, LineField, ScoreBlocks, WeightChart, type Point } from '../ui/Charts'; import { Art } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { Icon } from '../ui/Icon'; import { C, MACRO, TONE, type ToneName } from '../ui/theme';
+import { Bar, Block, Btn, Count, D, DeepCard, IconBtn, s as S, Screen, Section, Seg, T, tap, useTone } from '../ui/kit'; import { Habits, useHabits } from './stats/Habits'; import { BarField, goalFar, LineField, ScoreBlocks, WeightChart, type Point } from '../ui/Charts'; import { Art } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { Icon } from '../ui/Icon'; import { C, MACRO, TONE, type ToneName } from '../ui/theme';
 
 type Topic = 'eat' | 'burn' | 'body' | 'night'; type Unit = 'd' | 'w' | 'm';
 const n0 = (v: number) => Math.round(v).toLocaleString('ko-KR'); const n1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString('ko-KR');
@@ -22,14 +22,15 @@ const full = (ds: DayStat[], today: string) => { const on = ds.filter(d => d.log
 const fastHours = (st: Store) => st.fasts.map(f => ({ ...f, day: ymd(new Date(f.start)), h: (f.end - f.start) / 3600e3 }));
 
 export function Stats() {
-  const [mode, setMode] = useState<'graph' | 'report'>('graph'); const [topic, setTopic] = useState<Topic>('eat'); const [unit, setUnit] = useState<Unit>('d'); const [back, setBack] = useState(0);
-  const st = useStore(); const inset = useSafeAreaInsets(); const today = ymd(); const kg = weightOn(st, today); const fastOk = canFast(st.profile!, kg);
+  const [mode, setMode] = useState<'graph' | 'report' | 'habit'>('graph'); const [topic, setTopic] = useState<Topic>('eat'); const [unit, setUnit] = useState<Unit>('d'); const [back, setBack] = useState(0);
+  const st = useStore(); const nav = useNav(); const inset = useSafeAreaInsets(); const today = ymd(); const kg = weightOn(st, today); const fastOk = canFast(st.profile!, kg); const hab = useHabits().list.length > 0;
   const topics: { id: Topic; name: string }[] = [{ id: 'eat', name: '먹었어요' }, { id: 'burn', name: '태웠어요' }, { id: 'body', name: '몸무게' }, ...(fastOk || st.fasts.length ? [{ id: 'night' as const, name: '단식' }] : [])];
   const head = <Block tone="plain" style={{ paddingTop: inset.top + 14, paddingBottom: mode === 'graph' ? 8 : 20, gap: 12 }}>
-    <D size={30} accessibilityRole="header">통계</D>
-    <Seg items={[{ id: 'graph', name: '기간별 그래프' }, { id: 'report', name: '주간 리포트' }]} value={mode} onChange={setMode} />
+    <View style={S.between}><D size={30} accessibilityRole="header">통계</D><Pressable accessibilityRole="button" accessibilityLabel="달력 열기" onPress={() => { tap(); nav.navigate('Calendar'); }} style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.6 : 1 })}><Art name="o_calendar" size={34} /><T v="strong">달력</T></Pressable></View>
+    <Seg items={[{ id: 'graph', name: '그래프' }, { id: 'report', name: '주간 리포트' }, { id: 'habit', name: '내 습관' }]} value={mode} onChange={setMode} />
     {mode === 'graph' && <Seg tabs items={topics} value={topic} onChange={t => { setTopic(t); setBack(0); }} />}
   </Block>;
+  if (mode === 'habit') return <Screen tone={hab ? 'plain' : 'mood'} hero={<>{head}<Habits /></>}>{null}</Screen>;
   if (mode === 'report') return <Screen tone="dark" hero={head}><Weekly /></Screen>;
   const p = { unit, setUnit: (u: Unit) => { setUnit(u); setBack(0); }, back, setBack, today, bs: buckets(unit, back, today) };
   // 기록이 하나도 없으면 아래에 붙일 내용이 없으니 색을 화면 끝까지 채운다
@@ -109,9 +110,12 @@ function BurnMore({ bs, today }: P) {
   </>;
 }
 
+/** 그날까지 7일 안에 잰 몸무게의 평균. 하루 숫자의 출렁임을 덜어 낸다 */
+const weekAvg = (st: Store, end: string) => { const a = range(end, 7).map(d => st.weights[d]).filter(Boolean); return a.length ? Math.round(mean(a) * 10) / 10 : null; };
 function Body(p: P) {
   const st = useStore(); const nav = useNav(); const { bs, unit, today } = p; const goal = st.profile!.goalWeight; const v = bs.map(b => { const a = b.days.map(d => st.weights[d]).filter(Boolean); return a.length ? Math.round(mean(a) * 10) / 10 : null; }); const on = v.filter((x): x is number => x !== null); const diff = on.length > 1 ? Math.round((on[on.length - 1] - on[0]) * 10) / 10 : null; const far = on.length > 0 && goalFar(on, goal);
-  return <Poster {...p} tone="body" art={st.profile!.goal === 'gain' ? 'gain' : st.profile!.goal === 'keep' ? 'keep' : 'lose'} kind="line" rest={TONE.body.sub} hot="#FFFFFF" line={diff ? (p.back ? '이 기간 동안' : SPAN[unit]) : unit === 'd' ? '가장 최근 몸무게' : '평균 몸무게'} num={diff ? Math.abs(diff) : on[on.length - 1] ?? 0} digits={1} unitName="kg" end={diff ? (diff < 0 ? '줄었어요' : '늘었어요') : diff === 0 ? '그대로예요' : ''} note={unit === 'd' ? '하루하루보다 긴 흐름을 봐주세요.' : `${unit === 'w' ? '한 주' : '한 달'}에 잰 몸무게의 평균으로 그렸어요.`} goal={goal} goalText={far ? `목표 ${goal}kg은 더 ${goal < on[0] ? '아래' : '위'}예요` : `목표 ${goal}kg`} noLine={far} first={oldest(Object.keys(st.weights))}
+  const last = bs[bs.length - 1].days.slice(-1)[0]; const now = weekAvg(st, last), was = weekAvg(st, addDays(last, -28)); const flow = unit === 'd' && now !== null; const by = now !== null && was !== null ? Math.round((now - was) * 10) / 10 : null;
+  return <Poster {...p} tone="body" art={st.profile!.goal === 'gain' ? 'gain' : st.profile!.goal === 'keep' ? 'keep' : 'lose'} kind="line" rest={TONE.body.sub} hot="#FFFFFF" line={flow ? (p.back ? '이 7일의 평균' : '최근 7일 평균') : diff ? (p.back ? '이 기간 동안' : SPAN[unit]) : '평균 몸무게'} num={flow ? now : diff ? Math.abs(diff) : on[on.length - 1] ?? 0} digits={1} unitName="kg" end={flow ? (by === null ? '' : by ? `4주 전보다 ${Math.abs(by)}kg ${by < 0 ? '줄었어요' : '늘었어요'}` : '4주 전과 같아요') : diff ? (diff < 0 ? '줄었어요' : '늘었어요') : diff === 0 ? '그대로예요' : ''} note={unit === 'd' ? '하루 몸무게는 물이나 짠 음식으로도 쉽게 달라져요. 그래서 평균을 크게 보여드려요.' : `${unit === 'w' ? '한 주' : '한 달'}에 잰 몸무게의 평균으로 그렸어요.`} goal={goal} goalText={far ? `목표 ${goal}kg은 더 ${goal < on[0] ? '아래' : '위'}예요` : `목표 ${goal}kg`} noLine={far} first={oldest(Object.keys(st.weights))}
     pts={bs.map((b, i) => ({ ...b, v: v[i], top: v[i] === null ? '' : v[i]!.toFixed(1), say: `${b.say}, ${v[i] === null ? '기록 없음' : `${v[i]}kg`}` }))} detail={i => { if (v[i] === null) return ['기록 없음', '']; const g = Math.round(Math.abs(v[i]! - goal) * 10) / 10; return [`${v[i]!.toFixed(1)}kg`, g ? `목표까지 ${g}kg` : '목표 몸무게예요']; }} none="아직 몸무게 기록이 없어요" act="오늘 몸무게 적기" onAct={() => nav.navigate('Weight', { date: today })} />;
 }
 function BodyMore() {

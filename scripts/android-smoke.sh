@@ -31,3 +31,32 @@ adb shell pidof $P || { echo "앱이 꺼졌어요"; exit 1; }
 [ -n "$FOUND" ] || { echo "첫 화면을 찾지 못했어요"; exit 1; }
 grep -q "이름 또는 별명" smoke/ui.xml || { echo "다음 화면으로 넘어가지 않아요"; exit 1; }
 echo "앱이 켜지고 첫 화면이 움직여요"
+# 앞부분이 맞는 글자를 찾아 누른다. 선택지는 이름과 설명이 한 덩어리로 읽힌다
+begin() { XY=$(python3 - "$1" <<'PY'
+import re,sys
+s=open('smoke/ui.xml',encoding='utf8').read()
+m=re.search(r'(?:text|content-desc)="'+re.escape(sys.argv[1])+r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else print('')
+PY
+); [ -n "$XY" ] && adb shell input tap $XY; }
+has() { grep -qE "$1" smoke/ui.xml; }
+alive() { adb shell pidof $P >/dev/null || { echo "$1에서 앱이 꺼졌어요"; adb logcat -b crash -d | tail -40; exit 1; }; }
+# 질문에 답하며 끝까지 간다. 순서가 바뀌어도 보이는 것을 누른다
+HOME_OK=
+for i in $(seq 1 40); do
+  dump "처음 설정 $i" >/dev/null; has '="통계' && has '="내 정보' && { HOME_OK=1; break; }
+  for x in "좋아요, 다음" "나중에 할게요" "건너뛰기" "계획 보기" "기록 시작하기" "여성" "해당 없어요" "유지" "가볍게 움직여요" "균형 식단"; do begin "$x" && continue 2; done
+  # 가장 어려운 점은 첫 번째 선택지를 고른다
+  begin "야식" || press "다음" || sleep 2; sleep 2
+done
+adb exec-out screencap -p > smoke/3.png; alive "처음 설정"
+[ -n "$HOME_OK" ] || { dump "멈춘 화면"; echo "처음 설정을 끝까지 마치지 못했어요"; exit 1; }
+sleep 4; dump "오늘 화면"; begin "함께" || { echo "함께 탭이 없어요"; exit 1; }
+sleep 8; dump "함께"; adb exec-out screencap -p > smoke/4.png; alive "함께"; has "함께|반가워요" || { echo "함께 화면이 비어 있어요"; exit 1; }
+# 위젯이 쓰는 주소로 화면이 열리는지 함께 본다
+open() { adb shell am start -W -a android.intent.action.VIEW -d "healthkeeper://$1" $P >/dev/null; sleep 6; dump "$1"; adb exec-out screencap -p > "smoke/link-$1.png"; alive "$1"; has "$2" || { echo "$1 화면이 열리지 않아요"; exit 1; }; }
+open room "꾸미기|옷장|상점"; open food "검색|찾기|이름"; open workout "어떤 운동을"
+adb shell dumpsys appwidget | grep -q "$P/.widget.Quick" && adb shell dumpsys appwidget | grep -q "$P/.widget.Eat" || { echo "홈 화면 위젯이 등록되지 않았어요"; exit 1; }
+adb logcat -d > smoke/logcat.txt; grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|error)" smoke/logcat.txt | tail -20 | cut -c1-400
+grep -q "FATAL EXCEPTION" smoke/logcat.txt && { echo "앱이 꺼진 기록이 있어요"; exit 1; }
+echo "함께, 마이룸, 기록 화면과 위젯이 모두 열려요"

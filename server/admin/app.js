@@ -1,5 +1,5 @@
 // 서버에서 온 값은 모두 글자로만 넣는다 (textContent)
-const $ = id => document.getElementById(id); let key = ''; let view = 'reported'; let turn = 0; let urls = [];
+const $ = id => document.getElementById(id); let key = ''; let area = 'people', view = 'reported'; let turn = 0; let urls = [];
 try { key = localStorage.getItem('hk-admin') ?? ''; } catch { /* 저장소를 못 쓰면 매번 입력 */ }
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null && k !== false)); return e; };
 const say = t => { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { $('msg').hidden = true; }, 2600); };
@@ -13,9 +13,13 @@ const ago = t => { const m = Math.max(0, Math.floor((Date.now() - new Date(t)) /
 // Gemini 유료 요금(100만 토큰당 달러: 입력, 출력). 2026년 12월 기준이고 환율은 1달러 1,500원으로 넉넉히 잡는다
 const PRICE = { 'gemini-3.5-flash-lite': [0.3, 2.5], 'gemini-3.1-flash-lite': [0.25, 1.5], 'gemini-3.5-flash': [1.5, 9] };
 const costText = d => { const n = d.reduce((a, x) => a + x.calls, 0); if (!n) return 'AI 비용은 사용 기록이 쌓이면 보여요.'; const won = d.reduce((a, x) => { const [i, o] = PRICE[x.model] ?? [1.5, 9]; return a + (x.tin * i + x.tout * o) / 1e6 * 1500; }, 0); return `최근 14일 AI ${n.toLocaleString()}번. 유료로 치면 한 번에 약 ${(won / n).toFixed(1)}원, 모두 약 ${Math.round(won).toLocaleString()}원`; };
+const NONE = { reported: 0, late: 0, posts: 0, comments: 0 };
 async function summary() {
-  const s = await call('summary'); const all = s.reported + s.flags; $('n').textContent = all ? `확인할 신고 ${all}건` : '확인할 신고가 없어요'; document.querySelector('[data-v=ai]').textContent = s.flags ? `AI ${s.flags}` : 'AI'; $('late').textContent = s.late ? `${s.late}건은 24시간이 지났어요. 먼저 처리해 주세요.` : s.reported ? '24시간 안에 처리해 주세요.' : s.flags ? 'AI 답변 신고예요. AI 탭에서 확인해 주세요.' : '새 신고가 들어오면 여기에 보여요.';
-  $('total').textContent = `${s.total.toLocaleString()}개`; $('ai').textContent = s.ai.on ? `${s.ai.used} / ${s.ai.limit}번` : '꺼짐'; $('cost').textContent = costText(s.ai.days); $('size').textContent = `${(s.bytes / 1048576).toFixed(0)}MB`; return s;
+  const [s, c, codes, rooms] = await Promise.all([call('summary'), call('community/summary').catch(() => NONE), call('barcodes?view=reported').then(r => r.items).catch(() => []), call('rooms').then(r => r.items).catch(() => [])]); const old = at => Date.now() - new Date(at) > 864e5;
+  const all = c.reported + rooms.length + s.reported + codes.length + s.flags, late = c.late + s.late + rooms.filter(x => old(x.created)).length + codes.filter(x => x.reports[0] && old(x.reports[0].at)).length; $('n').textContent = all ? `확인할 신고 ${all}건` : '확인할 신고가 없어요';
+  for (const [a, name, n] of [['people', '커뮤니티', c.reported], ['rooms', '모임방', rooms.length], ['meals', '식단', s.reported], ['codes', '바코드', codes.length], ['ai', 'AI', s.flags]]) document.querySelector(`[data-a=${a}]`).textContent = n ? `${name} ${n}` : name;
+  $('late').textContent = late ? `${late}건은 24시간이 지났어요. 먼저 처리해 주세요.` : all ? '24시간 안에 처리해 주세요.' : '새 신고가 들어오면 여기에 보여요.';
+  $('total').textContent = `${s.total.toLocaleString()}개`; $('posts').textContent = `${c.posts.toLocaleString()}개`; $('ai').textContent = s.ai.on ? `${s.ai.used} / ${s.ai.limit}번` : '꺼짐'; $('cost').textContent = costText(s.ai.days); $('size').textContent = `${(s.bytes / 1048576).toFixed(0)}MB`; return { ...s, rooms };
 }
 /** 되돌리기 어려운 버튼은 두 번 눌러야 실행된다 */
 function act(label, sure, cls, run) {
@@ -27,16 +31,44 @@ function card(x) {
   const kcal = Math.round(x.foods.reduce((a, f) => a + f.kcal, 0)); const id = x.id; const go = (a, m) => async () => { await call(`items/${id}/${a}`, 'POST'); say(m); };
   const a = el('article', {}); if (x.photo) { const i = el('img', { alt: `${x.title} 사진` }); a.append(i); const mine = turn; call(`items/${id}/photo`, 'GET', true).then(b => { if (mine !== turn) return; const u = URL.createObjectURL(b); urls.push(u); i.src = u; }).catch(() => { i.alt = '사진을 불러오지 못했어요'; }); }
   a.append(el('div', {}, el('h2', { textContent: x.title }), el('p', { className: 'sub', textContent: `${kcal.toLocaleString()}kcal, ${ago(x.created)} 공유, ${x.uses}명이 가져감` })),
-    el('div', { className: 'tags' }, el('span', { className: 'tag', textContent: `공유한 사람 ${x.author.slice(0, 6)}` }), x.hidden && el('span', { className: 'tag hot', textContent: '숨겨짐' }), x.banned && el('span', { className: 'tag hot', textContent: '공유 제한됨' })));
+    el('div', { className: 'tags' }, el('span', { className: 'tag', textContent: `공유한 사람 ${x.author.slice(0, 6)}` }), x.hidden && el('span', { className: 'tag hot', textContent: '숨겨짐' }), x.banned && el('span', { className: 'tag hot', textContent: '이용 제한됨' })));
   if (x.reports.length) { const n = new Map(); x.reports.forEach(r => n.set(r.reason || '이유 없음', (n.get(r.reason || '이유 없음') ?? 0) + 1)); a.append(el('div', { className: 'why' }, el('b', { textContent: `신고 ${x.reports.length}건, 첫 신고 ${ago(x.reports[0].at)}` }), ...[...n].map(([r, c]) => el('p', { textContent: `${r}${c > 1 ? ` (${c}명)` : ''}` })))); }
   a.append(el('ul', {}, ...x.foods.map(f => el('li', {}, el('span', { textContent: `${f.brand ? f.brand + " " : ""}${f.name} ${f.serving}` }), el('span', { textContent: `${Math.round(f.kcal)}kcal` }))), el('li', {}, el('span', { className: 'sub', textContent: `탄 ${sum(x, 'carb')}g, 단 ${sum(x, 'protein')}g, 지 ${sum(x, 'fat')}g` }), el('span', {}))));
   a.append(el('div', { className: 'acts' },
     x.reports.length || x.hidden ? act(x.hidden ? '다시 보이기' : '문제없음', '', 'main', go('restore', '문제없음으로 처리했어요')) : null, x.hidden ? (x.reports.length ? act('숨긴 채 두기', '', '', go('hide', '숨긴 상태로 처리했어요')) : null) : act('숨기기', '', '', go('hide', '숨겼어요')),
-    act('삭제', '정말 삭제하기', 'danger', go('delete', '삭제했어요')), x.banned ? null : act('공유 제한', '모두 숨기고 제한', 'danger', async () => { await call(`authors/${x.author}/ban`, 'POST'); say('이 사람의 공유를 제한했어요'); })));
+    act('삭제', '정말 삭제하기', 'danger', go('delete', '삭제했어요')), x.banned ? null : act('이용 제한', '모두 숨기고 제한', 'danger', ban(x.author))));
   return a;
 }
+// ---- 커뮤니티와 모임방 ----
+const TOPIC = { meal: '오늘의 한 끼', workout: '운동 인증', recipe: '레시피', worry: '고민', free: '자유' };
+const picture = (a, path, alt) => { const i = el('img', { alt }); a.append(i); const mine = turn; call(path, 'GET', true).then(b => { if (mine !== turn) return; const u = URL.createObjectURL(b); urls.push(u); i.src = u; }).catch(() => { i.alt = '사진을 불러오지 못했어요'; }); };
+const why = (reports, at) => { const n = new Map(); reports.forEach(r => n.set(r.reason || '이유 없음', (n.get(r.reason || '이유 없음') ?? 0) + 1)); return el('div', { className: 'why' }, el('b', { textContent: `신고 ${reports.length}건, 첫 신고 ${ago(at)}` }), ...[...n].map(([r, c]) => el('p', { textContent: `${r}${c > 1 ? ` (${c}명)` : ''}` }))); };
+/** 사람의 이용 제한은 커뮤니티와 식단 공유에 함께 걸린다 */
+const ban = author => async () => { await call(`community/authors/${author}/ban`, 'POST'); await call(`authors/${author}/ban`, 'POST'); say('이 사람의 이용을 제한했어요'); };
+function talk(x) {
+  const go = (a, m) => async () => { await call(`community/${x.kind}/${x.id}/${a}`, 'POST'); say(m); }; const a = el('article', {}); if (x.photo) picture(a, `community/photo/${x.id}`, '글에 올린 사진');
+  a.append(el('div', {}, el('p', { className: 'sub', textContent: [x.name, TOPIC[x.topic], ago(x.created)].filter(Boolean).join(', ') }), el('p', { className: 'said', textContent: x.body || '(글 없음)' }), x.parent != null && el('p', { className: 'sub', textContent: `원래 글: ${x.parent || '(사진)'}` }), x.meal && el('p', { className: 'sub', textContent: `붙인 식단: ${x.meal.foods.map(f => `${f.brand ? f.brand + ' ' : ''}${f.name}`).join(', ')}` }), x.workout && el('p', { className: 'sub', textContent: `붙인 운동: ${x.workout.name}` })),
+    el('div', { className: 'tags' }, el('span', { className: 'tag', textContent: x.nick ? `${x.nick} ${x.tag}` : `올린 사람 ${x.author.slice(0, 6)}` }), x.hidden && el('span', { className: 'tag hot', textContent: '숨겨짐' }), x.banned && el('span', { className: 'tag hot', textContent: '이용 제한됨' })), x.reports.length ? why(x.reports, x.reports[0].at) : '');
+  a.append(el('div', { className: 'acts' }, ...[x.reports.length || x.hidden ? act(x.hidden ? '다시 보이기' : '문제없음', '', 'main', go('restore', '문제없음으로 처리했어요')) : null, x.hidden ? (x.reports.length ? act('숨긴 채 두기', '', '', go('hide', '숨긴 상태로 처리했어요')) : null) : act('숨기기', '', '', go('hide', '숨겼어요')), act('삭제', '정말 삭제하기', 'danger', go('delete', '삭제했어요')),
+    x.nick && x.nick !== '이웃' ? act('별명 지우기', '별명을 지울까요?', '', async () => { await call(`community/authors/${x.author}/rename`, 'POST'); say('별명을 지웠어요'); }) : null, x.banned ? null : act('이용 제한', '모두 숨기고 제한', 'danger', ban(x.author))].filter(Boolean)));
+  return a;
+}
+function room(x) {
+  const go = (a, m) => async () => { await call(`rooms/${x.id}/${a}`, 'POST'); say(m); };
+  return el('article', {}, el('div', {}, el('p', { className: 'sub', textContent: x.is_room ? '모임방 이름' : `모임방 별명, ${x.room}` }), el('p', { className: 'said', textContent: x.body })), why([{ reason: x.reason }], x.created),
+    el('div', { className: 'acts' }, act('문제없음', '', 'main', go('keep', '문제없음으로 처리했어요')), act(x.is_room ? '방 이름 지우기' : '별명 가리기', '', '', go('hide', '가렸어요')), x.is_room ? '' : act('이용 제한', '정말 제한하기', 'danger', go('ban', '이 사람의 이용을 제한했어요'))));
+}
+// ---- 바코드 ----
+const FROM = { public: '공공 자료', off: 'Open Food Facts', user: '사용자 등록' };
+function code(x) {
+  const go = (a, m) => async () => { await call(`barcodes/${x.id}/${a}`, 'POST'); say(m); }; const g = v => Math.round((Number(v) || 0) * 10) / 10;
+  return el('article', {}, el('div', {}, el('p', { className: 'sub', textContent: [FROM[x.source] ?? x.source, x.code].join(', ') }), el('h2', { textContent: [x.brand, x.name].filter(Boolean).join(' ') }), el('p', { className: 'sub', textContent: x.serving })),
+    x.hidden || x.banned ? el('div', { className: 'tags' }, x.hidden ? el('span', { className: 'tag hot', textContent: '숨겨짐' }) : '', x.banned ? el('span', { className: 'tag hot', textContent: '이용 제한됨' }) : '') : '', x.reports.length ? why(x.reports, x.reports[0].at) : '',
+    el('ul', {}, ...[['열량', `${Math.round(x.kcal)}kcal`], ['탄수화물', `${g(x.carb)}g`], ['단백질', `${g(x.protein)}g`], ['지방', `${g(x.fat)}g`], ['당류', `${g(x.sugar)}g`], ['나트륨', `${g(x.sodium)}mg`]].map(([n, v]) => el('li', {}, el('span', { textContent: n }), el('span', { textContent: v })))),
+    el('div', { className: 'acts' }, ...[x.reports.length || x.hidden ? act(x.hidden ? '다시 보이기' : '문제없음', '', 'main', go('restore', '문제없음으로 처리했어요')) : null, x.hidden ? (x.reports.length ? act('숨긴 채 두기', '', '', go('hide', '숨긴 상태로 처리했어요')) : null) : act('숨기기', '', '', go('hide', '숨겼어요')), act('삭제', '정말 삭제하기', 'danger', go('delete', '삭제했어요')), x.source === 'user' && x.author && !x.banned ? act('이용 제한', '모두 숨기고 제한', 'danger', ban(x.author)) : null].filter(Boolean)));
+}
 const sum = (x, k) => Math.round(x.foods.reduce((a, f) => a + f[k], 0));
-const EMPTY = { reported: '처리할 신고가 없어요.', hidden: '숨긴 기록이 없어요.', all: '아직 공유된 식단이 없어요.', bans: '공유를 제한한 사람이 없어요.' };
+const EMPTY = { reported: '처리할 신고가 없어요.', hidden: '숨긴 기록이 없어요.', all: '아직 공유된 식단이 없어요.', bans: '이용을 제한한 사람이 없어요.' }; const QUIET = { ...EMPTY, hidden: '숨긴 글과 댓글이 없어요.', all: '아직 올라온 글이 없어요.' };
 // ---- 음식 자료 ----
 const KIND = { D: ['음식', '밥, 국, 반찬, 외식 메뉴', '15100070'], P: ['가공식품', '라면, 과자, 음료, 즉석식품', '15100066'], RA: ['원재료(농축산물)', '과일, 채소, 고기', '15100065'], RS: ['원재료(수산물)', '생선, 조개, 해조류', '15100065'] }; const SETS = Object.keys(KIND); let busy = false;
 async function putFoods(file, bar, note) {
@@ -59,17 +91,23 @@ function foodCards(sets) {
 }
 async function load() {
   if (busy) return;
-  const mine = ++turn; for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.v === view); $('q').hidden = ['bans', 'foods', 'ai'].includes(view);
-  if (view === 'ai') { const [, r] = await Promise.all([summary(), call('ai')]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; $('list').replaceChildren(...(r.items.length ? r.items.map(x => el('article', {}, el('div', {}, el('h2', { textContent: x.reason }), el('p', { className: 'sub', textContent: `${{ coach: '코치 답변', meal: '음식·운동 분석', report: '주간 분석' }[x.kind]}, ${ago(x.created)}` })), el('p', { textContent: x.body, style: 'white-space:pre-wrap;overflow-wrap:anywhere' }), act('확인했어요', '', 'main', async () => { await call(`ai/${x.id}/done`, 'POST'); say('처리했어요'); }))) : [el('p', { className: 'empty', textContent: '신고된 AI 답변이 없어요.' })])); } return; }
-  if (view === 'foods') { const [, f] = await Promise.all([summary(), call('foods')]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; $('list').replaceChildren(...foodCards(f.sets)); } return; }
-  const q = $('q').value.trim(); const [s, r] = await Promise.all([summary(), view === 'bans' ? null : call(`items?view=${view}&q=${encodeURIComponent(q)}`)]); if (mine !== turn) return;
+  const mine = ++turn; for (const b of document.querySelectorAll('[data-a]')) b.setAttribute('aria-selected', b.dataset.a === area); for (const b of document.querySelectorAll('[data-v]')) b.setAttribute('aria-selected', b.dataset.v === view); $('sub').hidden = ['foods', 'ai', 'rooms'].includes(area); document.querySelector('[data-v=user]').hidden = area !== 'codes'; document.querySelector('[data-v=bans]').hidden = area === 'codes'; $('q').placeholder = area === 'codes' ? '상품 이름이나 바코드 검색' : '음식 이름 검색'; $('q').setAttribute('aria-label', $('q').placeholder); $('q').hidden = !['meals', 'codes'].includes(area) || view === 'bans';
+  if (area === 'ai') { const [, r] = await Promise.all([summary(), call('ai')]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; $('list').replaceChildren(...(r.items.length ? r.items.map(x => el('article', {}, el('div', {}, el('h2', { textContent: x.reason }), el('p', { className: 'sub', textContent: `${{ coach: '코치 답변', meal: '음식·운동 분석', report: '주간 분석' }[x.kind]}, ${ago(x.created)}` })), el('p', { textContent: x.body, style: 'white-space:pre-wrap;overflow-wrap:anywhere' }), act('확인했어요', '', 'main', async () => { await call(`ai/${x.id}/done`, 'POST'); say('처리했어요'); }))) : [el('p', { className: 'empty', textContent: '신고된 AI 답변이 없어요.' })])); } return; }
+  if (area === 'foods') { const [, f] = await Promise.all([summary(), call('foods')]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; $('list').replaceChildren(...foodCards(f.sets)); } return; }
+  const q = $('q').value.trim();
+  if (['people', 'rooms', 'codes'].includes(area) && view !== 'bans') {
+    const [s, r] = await Promise.all([summary(), area === 'rooms' ? null : call(area === 'people' ? 'community?view=' + view : `barcodes?view=${view}&q=${encodeURIComponent(q)}`)]); if (mine !== turn) return; urls.forEach(URL.revokeObjectURL); urls = [];
+    const kids = area === 'rooms' ? s.rooms.map(room) : r.items.map(area === 'people' ? talk : code); const none = area === 'rooms' ? '처리할 신고가 없어요.' : area === 'people' ? QUIET[view] : q ? '검색 결과가 없어요.' : { reported: '처리할 신고가 없어요.', hidden: '숨긴 바코드가 없어요.', user: '사용자가 등록한 바코드가 없어요.', all: '저장된 바코드가 없어요.' }[view];
+    $('list').replaceChildren(...(kids.length ? kids : [el('p', { className: 'empty', textContent: none })])); return;
+  }
+  const [s, r] = await Promise.all([summary(), view === 'bans' ? null : call(`items?view=${view}&q=${encodeURIComponent(q)}`)]); if (mine !== turn) return;
   urls.forEach(URL.revokeObjectURL); urls = [];
-  const kids = view === 'bans' ? s.bans.map(b => el('article', {}, el('div', {}, el('h2', { textContent: `공유한 사람 ${b.author.slice(0, 6)}` }), el('p', { className: 'sub', textContent: `${ago(b.created)} 제한. 풀어도 숨긴 기록은 숨김에 남아요.` })), act('제한 풀기', '', '', async () => { await call(`authors/${b.author}/unban`, 'POST'); say('제한을 풀었어요'); }))) : r.items.map(card);
+  const kids = view === 'bans' ? s.bans.map(b => el('article', {}, el('div', {}, el('h2', { textContent: `사용자 ${b.author.slice(0, 6)}` }), el('p', { className: 'sub', textContent: `${ago(b.created)} 제한. 커뮤니티와 식단 공유에 함께 적용돼요. 풀어도 숨긴 것은 숨김에 남아요.` })), act('제한 풀기', '', '', async () => { await call(`authors/${b.author}/unban`, 'POST'); say('제한을 풀었어요'); }))) : r.items.map(card);
   $('list').replaceChildren(...(kids.length ? kids : [el('p', { className: 'empty', textContent: q && view !== 'bans' ? '검색 결과가 없어요.' : EMPTY[view] })]));
 }
 const start = async () => { try { await load(); $('login').hidden = true; $('app').hidden = false; return true; } catch (e) { $('err').textContent = e.message; return false; } };
 $('login').onsubmit = async e => { e.preventDefault(); key = $('key').value.trim(); if (!/^[\x21-\x7e]+$/.test(key)) { $('err').textContent = '관리자 키가 맞지 않아요.'; return; } $('err').textContent = '확인하고 있어요…'; if (await start()) { $('key').value = ''; $('err').textContent = ''; try { localStorage.setItem('hk-admin', key); } catch { /* */ } } };
-$('out').onclick = () => lock(); document.querySelector('nav').onclick = e => { const v = e.target.dataset.v; if (v && busy) say('음식 자료를 넣는 중이에요.'); else if (v) { view = v; load().catch(x => say(x.message)); } };
+$('out').onclick = () => lock(); for (const n of document.querySelectorAll('nav')) n.onclick = e => { const { a, v } = e.target.dataset; if (!a && !v) return; if (busy) return say('음식 자료를 넣는 중이에요.'); if (a) { area = a; view = 'reported'; $('q').value = ''; } else view = v; load().catch(x => say(x.message)); };
 let wait; $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(() => load().catch(x => say(x.message)), 350); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && key && !$('app').hidden) load().catch(() => {}); });
 if (key) start();

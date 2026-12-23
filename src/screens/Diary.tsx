@@ -39,8 +39,8 @@ function Day({ size, v, fill, id, over }: { size: number; v: number; fill: strin
   return <Svg width={size} height={size}><Defs><ClipPath id={id}><Circle cx={r} cy={r} r={r} /></ClipPath></Defs><Circle cx={r} cy={r} r={r} fill={C.soft} />{k > 0 && <Rect x={0} y={size * (1 - Math.max(0.12, k))} width={size} height={size} fill={fill} clipPath={`url(#${id})`} />}{over && <Circle cx={r} cy={r} r={r - 1} stroke="#A83200" strokeWidth={2} fill="none" />}</Svg>;
 }
 export function Diary() {
-  const st = useStore(); const nav = useNav(); const tabs = useNavigation<{ navigate: (n: string) => void }>(); const inset = useSafeAreaInsets(); const { width } = useWindowDimensions(); const today = ymd();
-  const [ym, setYm] = useState(() => { const d = new Date(); return [d.getFullYear(), d.getMonth()] as [number, number]; }); const [mode, setMode] = useState<Mode>('eat'); const [kind, setKind] = useState<Kind>('mood'); const [sel, setSel] = useState(today);
+  const st = useStore(); const nav = useNav(); const tabs = useNavigation<{ navigate: (n: string, p: { screen: string }) => void }>(); const inset = useSafeAreaInsets(); const { width } = useWindowDimensions(); const today = ymd();
+  const [ym, setYm] = useState(() => { const d = parse(st.date); return [d.getFullYear(), d.getMonth()] as [number, number]; }); const [mode, setMode] = useState<Mode>('eat'); const [kind, setKind] = useState<Kind>('mood'); const [sel, setSel] = useState(st.date);
   const kinds = mine(st.profile?.sex); const grid = monthGrid(...ym); const next = new Date(ym[0], ym[1] + 1, 1) > new Date(); const M = MODES.find(m => m.id === mode)!; const K = STICKERS.find(k => k.kind === kind)!;
   const cell = (Math.min(width, 620) - 24) / 7; const dot = Math.min(56, cell - 6);
   const x = useRef(new Animated.Value(0)).current; const N = Platform.OS !== 'web';
@@ -53,8 +53,8 @@ export function Diary() {
     onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 50) { go.current(g.dx > 0 ? -1 : 1); } Animated.spring(x, { toValue: 0, bounciness: 3, useNativeDriver: N }).start(); },
   })).current;
   const some = grid.some(d => d && (mode === 'mood' ? st.diary[d]?.[kind] : look(st, mode, dayStat(st, d)).text));
-  const head = <Block tone="plain" style={{ paddingTop: inset.top + 14, paddingBottom: 22, gap: 14 }}>
-    <View style={S.between}><D size={30} accessibilityRole="header" accessibilityLiveRegion="polite">{ym[0]}년 {ym[1] + 1}월</D><View style={{ flexDirection: 'row', marginRight: -8 }}><IconBtn name="back" label="이전 달" onPress={() => move(-1)} />{next ? <View aria-hidden style={[S.icon, { transform: [{ scaleX: -1 }] }]}><Icon name="back" color={C.off} width={2.2} /></View> : <View style={{ transform: [{ scaleX: -1 }] }}><IconBtn name="back" label="다음 달" onPress={() => move(1)} /></View>}</View></View>
+  const head = <Block tone="plain" style={{ paddingTop: inset.top + 6, paddingBottom: 22, gap: 14 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -11 }}><IconBtn name="back" label="뒤로" onPress={() => nav.goBack()} /><D size={width < 360 ? 23 : 27} accessibilityRole="header" accessibilityLiveRegion="polite" style={{ flex: 1 }}>{ym[0]}년 {ym[1] + 1}월</D><View style={{ flexDirection: 'row', marginRight: -8 }}><View style={{ transform: [{ scaleX: -1 }] }}><IconBtn name="next" label="이전 달" onPress={() => move(-1)} /></View>{next ? <View aria-hidden style={S.icon}><Icon name="next" color={C.off} width={2.2} /></View> : <IconBtn name="next" label="다음 달" onPress={() => move(1)} />}</View></View>
     <Chips>{MODES.map(m => <Chip key={m.id} label={m.name} dot={m.fill} on={mode === m.id} onPress={() => setMode(m.id)} />)}</Chips>
     {mode === 'mood' && <Seg tabs items={kinds.map(k => ({ id: k.kind, name: k.name }))} value={kind} onChange={setKind} />}
     <Animated.View {...pan.panHandlers} style={{ marginHorizontal: -8, transform: [{ translateX: x }] }}>
@@ -73,7 +73,7 @@ export function Diary() {
     </Animated.View>
     <T v="sub">{some ? mode === 'mood' ? '연필 표시가 있는 날에는 일기가 있어요.' : `${M.hint} 숫자는 ${{ eat: 'kcal', burn: 'kcal', body: 'kg', water: 'ml' }[mode]}예요.` : mode === 'mood' ? `이 달에는 ${K.name} 스티커가 아직 없어요.` : '이 달에는 아직 기록이 없어요.'}</T>
   </Block>;
-  return <Screen tone={mode as ToneName} hero={head}><DayPanel date={sel} mode={mode} onLog={() => { st.set({ date: sel }); tabs.navigate('오늘'); }} onWrite={() => nav.navigate('DiaryEdit', { date: sel })} /></Screen>;
+  return <Screen tone={mode as ToneName} hero={head}><DayPanel date={sel} mode={mode} onLog={() => { st.set({ date: sel }); tabs.navigate('Tabs', { screen: '오늘' }); }} onWrite={() => nav.navigate('DiaryEdit', { date: sel })} /></Screen>;
 }
 const ART_OF: Record<Mode, ArtName> = { eat: 'eat', burn: 'run', body: 'o_scale', water: 'o_water', mood: 'o_pencil' };
 /** 고른 날의 요약. 지금 보고 있는 주제를 가장 크게, 나머지는 한 줄씩 */

@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { StatusBar } from 'expo-status-bar';
 import { config } from '../config'; import { askConsent, askPersonal } from '../lib/ai'; import { ACTIVITY, DIETS, dietsFor, target } from '../lib/nutrition'; import { ymd } from '../lib/date'; 
-import { exportData } from '../services/exporter'; import { healthName, syncHealth } from '../services/healthSync'; import { askNotify } from '../services/notify'; import { getPlans, restore, type Plan } from '../services/purchases'; import { shared } from '../services/shared'; import { removePhoto } from '../services/photos';
-import { goalOn, uid, useStore, weightOn } from '../store'; import { useNav } from '../nav'; import { bodyError, CareRow, GoalFields, goalError, Pick, toProfile, type Draft } from './Onboarding';
-import { alert, Block, Btn, confirm, Count, D, DeepCard, Field, IconBtn, Row, Screen, Section, Seg, T, tap, TimePick, toast, Toggle } from '../ui/kit'; import { Icon } from '../ui/Icon'; import { Art, useTween } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { C, TONE } from '../ui/theme';
+import { exportData, importData } from '../services/exporter'; import { healthName, syncHealth } from '../services/healthSync'; import { askNotify } from '../services/notify'; import { getPlans, restore, type Plan } from '../services/purchases'; import { shared } from '../services/shared'; import { community, online, useFeed } from '../services/community'; import { leaveAll } from '../services/rooms'; import { clearFoods } from '../services/foods'; import { barcode } from '../services/barcode'; import { removePhoto } from '../services/photos';
+import { coinsOf, goalOn, uid, useStore, weightOn } from '../store'; import { useLayout } from './today/layout'; import { useNav } from '../nav'; import { bodyError, CareRow, GoalFields, goalError, Pick, toProfile, type Draft } from './Onboarding';
+import { alert, Block, Btn, confirm, Count, D, DeepCard, Field, IconBtn, Row, Screen, Section, Seg, Sheet, T, tap, TimePick, toast, Toggle } from '../ui/kit'; import { Coin, Dressed } from '../ui/RoomView'; import { Icon } from '../ui/Icon'; import { Art, useTween } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { C, TONE } from '../ui/theme';
 const open = (p: string) => (config.api ? Linking.openURL(`${config.api}/${p}`).catch(() => toast('페이지를 열지 못했어요')) : alert('아직 준비 중이에요', '서버를 연결하면 이 페이지가 열려요.'));
 const n1 = (x: number) => x.toLocaleString('ko-KR', { maximumFractionDigits: 1 });
 /** 시작에서 목표까지 얼마나 왔는지 보여주는 길. 되돌아가도 나무라지 않고 시작점에 둔다 */
@@ -17,8 +17,43 @@ function Road({ from, now, to }: { from: number; now: number; to: number }) {
 }
 /** 자주 여는 설정. 왼쪽에 3D 그림이 붙는 큰 줄 */
 const Main = ({ art, title, sub, onPress }: { art: ArtName; title: string; sub: string; onPress: () => void }) => <Pressable accessibilityRole="button" onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 84, opacity: pressed ? 0.55 : 1 })}><Art name={art} size={56} /><View style={{ flex: 1, gap: 2 }}><T v="strong" style={{ fontSize: 18, lineHeight: 25 }}>{title}</T><T v="sub" numberOfLines={1}>{sub}</T></View><Icon name="next" size={20} color={C.faint} /></Pressable>;
+const ON_YELLOW = '#5A4100';
+/** 코인과 그 코인으로 꾸미는 곳. 흰 네모를 눌러 들어간다 */
+function Den() {
+  const nav = useNav(); const n = useStore(coinsOf); const slim = useWindowDimensions().width < 360;
+  const room = useStore(s => s.room); const z = slim ? 50 : 58; const go = (pic: React.ReactNode, name: string, to: 'MyRoom' | 'Shop' | 'Badges') => <Pressable key={to} accessibilityRole="button" onPress={() => { tap(); nav.navigate(to); }} style={({ pressed }) => ({ flex: 1, minHeight: 116, borderRadius: 26, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6, transform: [{ scale: pressed ? 0.96 : 1 }] })}><View aria-hidden pointerEvents="none" style={{ height: z, alignItems: 'center', justifyContent: 'center' }}>{pic}</View><T v="strong">{name}</T></Pressable>;
+  return <View style={{ backgroundColor: C.yellow, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -28 }}><View style={{ width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 28, paddingBottom: 60, gap: 16 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><T v="strong" c={C.ink}>모은 코인</T><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Coin size={38} /><Count to={n} size={44} c={C.ink} /></View></View>
+    <View style={{ flexDirection: 'row', gap: 10 }}>{go(<Dressed room={room} size={z + 6} />, '키피네 집', 'MyRoom')}{go(<Coin size={z - 10} />, '상점', 'Shop')}{go(<Art name="o_trophy" size={z} />, '배지', 'Badges')}</View>
+    <T v="sub" c={ON_YELLOW}>코인은 기록하고 움직이면 모여요. 돈으로 사고팔 수 없어요.</T>
+  </View></View>;
+}
+/** 별명 바꾸기. 서버가 쓸 수 없는 별명을 알려 주면 그 말을 그대로 보여준다 */
+function NickSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const st = useStore(); const [v, setV] = useState(st.nick); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const nick = v.trim();
+  useEffect(() => { if (open) { setV(st.nick); setErr(''); } }, [open]);
+  const save = async () => { setBusy(true); setErr(''); try { await community.join(nick); toast('별명을 바꿨어요'); onClose(); } catch (e) { setErr(e instanceof Error ? e.message : '바꾸지 못했어요. 잠시 뒤 다시 해주세요.'); } finally { setBusy(false); } };
+  return <Sheet open={open} onClose={onClose} title={'함께에서\n뭐라고 부를까요?'}><Field label="별명" value={v} maxLength={10} onChangeText={x => { setV(x); setErr(''); }} />{!!err && <T v="strong" c={C.fireText} accessibilityLiveRegion="polite">{err}</T>}<T v="sub">이미 쓴 글과 댓글의 별명도 함께 바뀌어요. 이름이나 연락처는 적지 마세요.</T><Btn title="바꾸기" busy={busy} off={nick.length < 2 || nick === st.nick} onPress={save} /></Sheet>;
+}
+/** 차단은 기기에 번호로만 저장한다. 별명은 저장하지 않으므로 차단한 순서로 보여준다 */
+function BlockSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const st = useStore(); const free = (b: string[]) => { st.set({ blocked: b }); useFeed.setState({ at: 0 }); toast('차단을 풀었어요'); if (!b.length) onClose(); };
+  return <Sheet open={open} onClose={onClose} title="차단한 사람"><T v="sub" style={{ marginTop: -8 }}>별명은 저장하지 않아서 차단한 순서로 보여드려요. 차단을 풀면 그 사람의 글이 다시 보여요.</T><View>{st.blocked.map((b, x) => <Row key={b} last={x === st.blocked.length - 1} title={`${x + 1}번째로 차단한 사람`} right={<Btn title="풀기" kind="soft" onPress={() => free(st.blocked.filter(y => y !== b))} style={{ minHeight: 44 }} />} />)}</View>{st.blocked.length > 1 && <Btn title="모두 풀기" kind="soft" onPress={() => free([])} />}</Sheet>;
+}
+/** 서버에 남긴 것부터 지운다. 지울 것이 남아 있는데 닿지 못하면 오류를 던져 기기 기록도 그대로 둔다 */
+async function wipe() {
+  const st = useStore.getState(); const net = async (f: () => Promise<unknown>, must: boolean, what: string) => { try { await f(); } catch { if (must) throw new Error(what); } };
+  await net(barcode.removeAll, st.myFoods.some(f => f.posted), '등록한 바코드 정보를');
+  if (st.shareOk) await net(shared.removeAll, true, '공유한 식단을');
+  await net(community.removeAll, st.communityOk, '함께에 쓴 글을');
+  await net(leaveAll, true, '모임방 기록을'); Object.values(st.meals).forEach(d => Object.values(d).forEach(m => removePhoto(m?.photo))); useLayout.getState().save(null, []); clearFoods(); st.reset();
+}
 export function Me() {
-  const st = useStore(); const nav = useNav(); const p = st.profile!; const g = goalOn(st, ymd()); const [sync, setSync] = useState(false); const i = useSafeAreaInsets(); const win = useWindowDimensions(); const kg = weightOn(st, ymd()); const left = Math.round((p.goal === 'gain' ? p.goalWeight - kg : kg - p.goalWeight) * 10) / 10;
+  const st = useStore(); const nav = useNav(); const p = st.profile!; const g = goalOn(st, ymd()); const [sync, setSync] = useState(false); const i = useSafeAreaInsets(); const win = useWindowDimensions(); const [sheet, setSheet] = useState<'' | 'nick' | 'block'>(''); const kg = weightOn(st, ymd()); const left = Math.round((p.goal === 'gain' ? p.goalWeight - kg : kg - p.goalWeight) * 10) / 10;
+  const bring = async () => {
+    if (!(await confirm({ title: '기록을 가져올까요?', body: '지금 기록이 파일의 기록으로 바뀌어요. 남겨 두고 싶다면 먼저 내보내기를 해주세요. 사진은 파일에 들어 있지 않아요.', ok: '파일 고르기' }))) return;
+    try { const r = await importData(); if (r === 'ok') toast('기록을 가져왔어요'); else if (r === 'bad') await alert('가져올 수 없는 파일이에요', '헬스키퍼에서 내보낸 파일인지 확인해 주세요. 지금 기록은 그대로예요.'); } catch { toast('파일을 열지 못했어요'); }
+  };
   const health = async () => { setSync(true); try { toast(await syncHealth() ? '최근 30일 기록을 가져왔어요' : `${healthName}을 사용할 수 없어요`); } catch { toast('가져오지 못했어요. 권한을 확인해 주세요.'); } finally { setSync(false); } };
   return (
     <Screen hero={<>
@@ -27,18 +62,22 @@ export function Me() {
         {p.goal !== 'keep' && <Road from={p.startWeight} now={kg} to={p.goalWeight} />}
         <Btn title="몸무게 적기" kind="tone" icon="scale" onPress={() => nav.navigate('Weight', { date: ymd() })} />
       </Block>
+      {st.rewardsOn && <Den />}
       <Block tone="plain" round style={{ paddingTop: 24, paddingBottom: 0, gap: 6 }}>
         <Pressable accessibilityRole="button" onPress={() => { tap(); nav.navigate('Plus'); }} style={({ pressed }) => ({ backgroundColor: C.fire, borderRadius: 28, minHeight: 128, paddingLeft: 22, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', transform: [{ scale: pressed ? 0.985 : 1 }] })}><View style={{ flex: 1, gap: 6 }}><T v="strong" c={TONE.eat.sub}>헬스키퍼 Plus</T><D size={23} c={C.ink}>{st.plus ? '이용 중이에요' : `AI를 하루\n${config.plusLimit}번까지`}</D>{st.plus && <T v="sub" c={TONE.eat.sub}>눌러서 구독을 관리하세요</T>}</View><Art name="cheer" size={136} style={{ marginBottom: -34, marginRight: 6 }} /></Pressable>
         <View style={{ marginTop: 10 }}><Main art="o_scale" title="신체 정보와 목표" sub={`하루 ${g.kcal.toLocaleString()}kcal, ${DIETS.find(d => d.id === p.diet)!.name}`} onPress={() => nav.navigate('Profile')} /><Main art="o_bell" title="알림" sub={`${st.reminders.filter(r => r.on).length}개 켜짐`} onPress={() => nav.navigate('Reminders')} /><Main art="o_pill" title="영양제" sub={st.supplements.map(s => s.name).join(', ') || '등록한 영양제가 없어요'} onPress={() => nav.navigate('Supplements')} /><Main art="o_moon" title="단식" sub={st.fast ? '지금 단식 중이에요' : '시간과 요일을 정해요'} onPress={() => nav.navigate('Fasting')} /></View>
       </Block></>}>
-      <Section top title="연결과 데이터"><View>
+      {(st.communityOk || st.blocked.length > 0) && <Section top title="함께"><View>{st.communityOk && online() && <Row title="별명" sub={st.nick} last={!st.blocked.length} onPress={() => setSheet('nick')} />}{st.blocked.length > 0 && <Row last title="차단한 사람" sub={`${st.blocked.length}명`} onPress={() => setSheet('block')} />}</View></Section>}
+      <Section top={!(st.communityOk || st.blocked.length > 0)} title="연결과 데이터"><View>
         {healthName && <Row title={`${healthName} 연결`} sub="걸음 수, 몸무게, 운동을 읽어와요" right={<Btn title={st.healthOn ? '새로고침' : '연결'} kind="soft" busy={sync} onPress={health} style={{ minHeight: 44 }} />} />}
         <Row title="AI 기능 사용" sub="끄면 AI에 아무 정보도 보내지 않아요" right={<Toggle label="AI 기능 사용" on={config.freeAi ? st.freeAiConsent : st.aiConsent} onPress={async () => { if (config.freeAi ? st.freeAiConsent : st.aiConsent) st.set({ aiConsent: false, freeAiConsent: false, plusAiConsent: null }); else await askConsent(); }} />} />
         {config.plusAi && st.plus && st.freeAiConsent && <Row title="내 기록을 보고 답하기" sub="Plus 전용. 체중과 최근 7일 기록 요약을 함께 보내요" right={<Toggle label="내 기록을 보고 답하기" on={st.plusAiConsent === true} onPress={async () => { if (st.plusAiConsent) st.set({ plusAiConsent: false }); else await askPersonal(); }} />} />}
-        {Platform.OS !== 'web' && <Row title="기록 내보내기" sub="전체 기록을 파일로 저장해요" onPress={() => exportData().catch(() => toast('파일을 만들지 못했어요'))} />}
-        {st.blocked.length > 0 && <Row title="차단한 사람" sub={`${st.blocked.length}명`} right={<Btn title="모두 해제" kind="soft" onPress={() => { st.set({ blocked: [] }); toast('차단을 풀었어요'); }} style={{ minHeight: 44 }} />} />}
-        <Row last danger title="모든 기록 삭제" sub="기기의 기록과 공유한 식단을 모두 지워요" onPress={async () => { if (await confirm({ title: '모든 기록을 삭제할까요?', body: '식단, 운동, 몸무게, 일기, 사진과 내가 공유한 식단이 모두 사라지고 되돌릴 수 없어요. 구독은 스토어에서 따로 해지해야 해요.', ok: '모두 삭제', danger: true })) { if (st.shareOk) try { await shared.removeAll(); } catch { await alert('아직 지우지 않았어요', '공유한 식단을 지우려면 인터넷 연결이 필요해요. 연결한 뒤 다시 해주세요.'); return; } Object.values(st.meals).forEach(d => Object.values(d).forEach(m => removePhoto(m?.photo))); st.reset(); } }} /></View></Section>
+        <Row title="코인과 미션 보기" sub="꺼도 모은 것은 그대로 있어요" right={<Toggle label="코인과 미션 보기" on={st.rewardsOn} onPress={() => st.set({ rewardsOn: !st.rewardsOn })} />} />
+        <Row title="기록 내보내기" sub="전체 기록을 파일로 저장해요" onPress={() => exportData().catch(() => toast('파일을 만들지 못했어요'))} />
+        <Row title="기록 가져오기" sub="내보낸 파일의 기록으로 바꿔요" onPress={bring} />
+        <Row last danger title="모든 기록 삭제" sub="기기의 기록과 함께에 남긴 것을 모두 지워요" onPress={async () => { if (await confirm({ title: '모든 기록을 삭제할까요?', body: '식단, 운동, 몸무게, 일기, 사진, 코인과 키피네 집이 모두 사라지고 되돌릴 수 없어요. 공유한 식단, 커뮤니티 글과 댓글, 등록한 바코드 정보도 함께 지워지고 들어간 모임방에서도 나가요. 구독은 스토어에서 따로 해지해야 해요.', ok: '모두 삭제', danger: true })) { try { await wipe(); } catch (e) { await alert('아직 지우지 않았어요', `${e instanceof Error ? e.message : '서버에 남긴 것을'} 지우려면 인터넷 연결이 필요해요. 이 휴대폰의 기록은 그대로 있어요. 연결한 뒤 다시 해주세요.`); } } }} /></View></Section>
       <Section title="도움말"><View><Row title="고객 지원" onPress={() => open('support')} /><Row title="개인정보 처리방침" onPress={() => open('privacy')} /><Row last title="이용약관" onPress={() => open('terms')} /></View><T v="tiny">헬스키퍼는 일반적인 건강 정보를 제공하며 의료 서비스가 아니에요. 열량 계산은 Mifflin-St Jeor 공식, 운동 소모량은 Compendium of Physical Activities의 MET 값, 정상 체중 범위는 대한비만학회 기준(BMI 18.5~22.9)을 참고했어요.</T></Section>
+      <NickSheet open={sheet === 'nick'} onClose={() => setSheet('')} /><BlockSheet open={sheet === 'block'} onClose={() => setSheet('')} />
     </Screen>
   );
 }

@@ -6,7 +6,7 @@ const NAMES: Partial<Record<number, string>> = {
   [WorkoutActivityType.walking]: '걷기', [WorkoutActivityType.running]: '달리기', [WorkoutActivityType.cycling]: '자전거', [WorkoutActivityType.swimming]: '수영',
   [WorkoutActivityType.yoga]: '요가', [WorkoutActivityType.pilates]: '필라테스', [WorkoutActivityType.hiking]: '등산', [WorkoutActivityType.traditionalStrengthTraining]: '근력 운동', [WorkoutActivityType.functionalStrengthTraining]: '기능성 근력 운동',
 };
-export async function readHealth(days: number): Promise<HealthData | null> {
+export async function readHealth(days: number, _ask = false): Promise<HealthData | null> {
   if (!isHealthDataAvailable()) return null;
   await requestAuthorization({ toRead: ['HKQuantityTypeIdentifierStepCount', 'HKQuantityTypeIdentifierBodyMass', 'HKQuantityTypeIdentifierActiveEnergyBurned', 'HKWorkoutTypeIdentifier'] });
   const list = range(ymd(), days); const date = { startDate: parse(list[0]), endDate: new Date() };

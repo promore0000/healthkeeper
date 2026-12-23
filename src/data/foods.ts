@@ -1,4 +1,5 @@
 import type { Food } from '../lib/types';
+import { choMatch, expand, isCho, nearest, norm, settle, VOCAB } from '../../server/src/foodwords';
 // 1인분 기준의 일반적인 참고값. 출시 전 식약처 DB 연동(server)으로 보완한다.
 // 이름|분량|kcal|탄수화물|단백질|지방|당|나트륨(mg)
 const RAW = `흰쌀밥|1공기 210g|310|68|5.5|0.6|0|5
@@ -184,10 +185,13 @@ export const FOODS: Food[] = RAW.split('\n').map((l, i) => {
   const [name, serving, k, c, p, f, s, na] = l.split('|');
   return { id: `b${i}`, name, serving, kcal: n(k), carb: n(c), protein: n(p), fat: n(f), sugar: n(s), sodium: n(na), source: 'basic' };
 });
-const norm = (s: string) => s.toLowerCase().replace(/[\s()·]/g, '');
+const seg = (f: Food) => f.name.split(/[()]/).map(norm).filter(Boolean);
+/** 앱 안의 목록과 내가 등록한 음식에서 찾는다. 같은 말, 초성, 오타도 서버와 같은 방법으로 알아듣는다. 서버가 없어도 동작한다 */
 export function searchFoods(q: string, extra: Food[] = [], limit = 40): Food[] {
-  const k = norm(q); const all = [...extra, ...FOODS];
-  if (!k) return [];
-  return all.map(f => { const m = norm((f.brand ?? '') + f.name); const i = m.indexOf(k); return { f, r: i < 0 ? 99 : m === k ? -1 : i + m.length / 100 }; })
-    .filter(x => x.r < 99).sort((a, b) => a.r - b.r).slice(0, limit).map(x => x.f);
+  const words = q.split(/\s+/).map(norm).map(settle).filter(Boolean), k = words.join(''), all = [...extra, ...FOODS]; if (!k) return [];
+  const take = (r: (f: Food, name: string, key: string) => number) => all.map(f => { const name = norm(f.name); return { f, r: r(f, name, norm(f.brand ?? '') + name) }; }).filter(x => x.r < 99).sort((a, b) => a.r - b.r).slice(0, limit).map(x => x.f);
+  if (/^[ㄱ-ㅎ]+$/.test(k)) return isCho(k) ? take((f, name) => (seg(f).some(x => choMatch(k, x)) ? name.length / 100 + (choMatch(k, name) ? 0 : 1) : 99)) : [];
+  const find = (ws: string[]) => { const vs = expand(ws); return take((f, name, key) => Math.min(...vs.map((v, n) => { const j = v.join(''), i = key.indexOf(j); return (name === j || key === j ? -1 : seg(f).includes(j) ? 0 : i >= 0 ? i + 1 : v.length > 1 && v.every(w => key.includes(w)) ? 9 : 99) + n * 0.05 + name.length / 100; }))); };
+  const got = find(words); if (got.length || k.length < 2) return got;
+  const fixed = nearest(k, [...VOCAB, ...all.map(f => norm(f.name))]); return fixed && fixed !== k ? find([fixed]) : [];
 }

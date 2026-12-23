@@ -1,3 +1,38 @@
-import React from 'react';
-import { Screen, T } from '../ui/kit';
-export function Badges() { return <Screen title="배지"><T>준비하고 있어요.</T></Screen>; }
+import React, { useMemo, useState } from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native'; import Svg, { Path } from 'react-native-svg';
+import { addDays, label, monday, parse, short, WEEK, ymd } from '../lib/date'; import { BADGES, badgeCounts, loggedDays, missionsNow, restDays, streakNow, type Badge, type BadgeKind, type MissionNow } from '../lib/growth';
+import { useStore } from '../store'; import { useNav } from '../nav';
+import { Bar, Block, Btn, Count, D, Screen, Section, Sheet, T, tap } from '../ui/kit'; import { Art } from '../ui/fx'; import { Icon } from '../ui/Icon'; import type { ArtName } from '../ui/art'; import { C, TONE } from '../ui/theme'; import { Coin } from '../ui/RoomView';
+const KIND: Record<BadgeKind, { name: string; bg: string; rim: string; wave: number }> = { log: { name: '기록', bg: '#FF7A3D', rim: '#FFB08A', wave: 12 }, move: { name: '운동', bg: '#1F5B45', rim: '#D6F56B', wave: 8 }, water: { name: '물', bg: '#7CC8EE', rim: '#D5F0FC', wave: 6 }, food: { name: '음식', bg: '#FFC93C', rim: '#FFE9AE', wave: 10 }, mind: { name: '마음', bg: '#B9A3F7', rim: '#E6DCFF', wave: 5 }, together: { name: '함께', bg: '#FF9DB4', rim: '#FFDCE5', wave: 9 } };
+/** 물결 모양 테두리. 종류마다 물결 수가 달라 색을 못 보아도 구별된다 */
+const seal = (n: number, r: number, a: number) => { const p: string[] = []; for (let i = 0; i <= 144; i++) { const t = i / 144 * Math.PI * 2; const q = r + a * Math.cos(t * n); p.push(`${i ? 'L' : 'M'}${(50 + q * Math.sin(t)).toFixed(1)} ${(50 - q * Math.cos(t)).toFixed(1)}`); } return p.join('') + 'z'; };
+export function Medal({ b, size, got }: { b: Badge; size: number; got: boolean }) {
+  const k = KIND[b.kind]; return <View aria-hidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}><Svg width={size} height={size} viewBox="0 0 100 100" style={{ position: 'absolute' }}><Path d={seal(k.wave, 45, k.wave < 7 ? 3.6 : 2.6)} fill={got ? k.rim : C.soft2} /><Path d={seal(k.wave, 38, k.wave < 7 ? 3 : 2.2)} fill={got ? k.bg : C.soft} /></Svg><Art name={b.art as ArtName} size={size * 0.56} style={{ opacity: got ? 1 : 0.22 }} /></View>;
+}
+export function MissionLine({ m, last, dark }: { m: MissionNow; last?: boolean; dark?: boolean }) {
+  return <View accessible accessibilityLabel={`${m.name}, ${m.goal}${m.unit} 가운데 ${m.n}${m.unit}, ${m.coin}코인${m.done ? ', 끝냈어요' : ''}`} style={{ minHeight: 74, justifyContent: 'center', gap: 8, paddingVertical: 11, borderBottomWidth: last ? 0 : 1, borderBottomColor: dark ? 'rgba(23,24,26,.12)' : C.line }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><T v="strong">{m.name}</T><T v="sub">{m.waiting ? '끝냈어요. 코인은 내일 들어와요' : m.done ? '끝냈어요' : m.hint}</T></View>
+      {m.done ? <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={19} color={C.white} width={3} /></View> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Coin size={20} /><D size={19}>{m.coin}</D></View>}</View>
+    {!m.done && <View style={{ flexDirection: 'row', gap: 5 }}>{Array.from({ length: m.goal }, (_, i) => <View key={i} style={{ flex: 1, height: 9, borderRadius: 5, backgroundColor: i < m.n ? C.ink : dark ? TONE.mood.deep : C.soft2 }} />)}</View>}</View>;
+}
+/** 이번 주 일곱 칸. 기록한 날은 채우고, 지켜 준 쉬는 날은 달로 보여 준다 */
+function WeekDots({ today }: { today: string }) {
+  const meals = useStore(s => s.meals); const days = loggedDays({ meals }), rests = restDays(days, today), start = monday(today);
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{Array.from({ length: 7 }, (_, i) => addDays(start, i)).map(d => { const on = days.has(d), rest = rests.includes(d); return <View key={d} accessible accessibilityLabel={`${WEEK[parse(d).getDay()]}요일, ${on ? '기록함' : rest ? '쉬는 날' : d > today ? '아직 오지 않은 날' : '기록 없음'}`} style={{ alignItems: 'center', gap: 6 }}><View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: on ? C.ink : rest ? C.white : TONE.eat.deep, alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={20} color={C.white} width={3} /> : rest ? <Icon name="moon" size={20} color={C.ink} width={2.4} /> : null}</View><T v="tiny" style={{ fontWeight: d === today ? '800' : '500' }}>{WEEK[parse(d).getDay()]}</T></View>; })}</View>;
+}
+export function Badges() {
+  const st = useStore(); const nav = useNav(); const { width } = useWindowDimensions(); const wide = Math.min(width, 620); const today = ymd(); const run = useMemo(() => streakNow({ meals: st.meals }, today), [st.meals, today]); const count = useMemo(() => badgeCounts(st, today), [st, today]); const missions = missionsNow(st, today); const got = BADGES.filter(b => st.badges[b.id]).length;
+  const [open, setOpen] = useState<Badge | null>(null); const [last, setLast] = useState<Badge>(BADGES[0]); const show = open ?? last; const cols = wide < 350 ? 2 : wide < 520 ? 3 : 4, cell = (wide - 40 - (cols - 1) * 8) / cols; const n = Math.min(show.goal, count[show.id]); const art = Math.min(170, wide * 0.4);
+  const end = addDays(monday(today), 6);
+  return <Screen title="배지와 미션" big={false} hero={<Block tone="eat" style={{ paddingTop: 10, paddingBottom: 26, gap: 18 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1 }}><T v="strong">이어서 기록한 날</T><Count to={run.n} unit="일" size={wide < 350 ? 58 : 76} from={0} /></View><Art name={run.n > 1 ? 'cheer' : 'hi'} size={art} bob style={{ marginRight: -10 }} /></View>
+    <WeekDots today={today} /><T v="sub">{run.rested ? '어제는 쉬는 날로 지켜 드렸어요. 이어진 날은 그대로예요.' : run.restLeft ? '하루쯤 빠져도 괜찮아요. 일주일에 하루는 쉬는 날로 지켜 드려요.' : '이번 주 쉬는 날을 썼어요. 새로 시작하는 날도 똑같이 반가워요.'}</T></Block>}>
+    <Section top title="이번 주 미션"><View style={{ marginTop: -8 }}>{missions.map((m, i) => <MissionLine key={m.id} m={m} last={i === missions.length - 1} />)}</View><T v="sub">{`${short(end)} 일요일까지예요. 못 채워도 잃는 것은 없어요.`}</T></Section>
+    <Btn title="코인으로 키피 방 꾸미기" kind="soft" onPress={() => nav.navigate('MyRoom')} />
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 16 }}><D size={30} accessibilityRole="header">모은 배지</D><D size={30} c={C.fireText}>{got}</D><T v="sub">{`전체 ${BADGES.length}개`}</T></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, rowGap: 22 }}>{BADGES.map(b => { const day = st.badges[b.id]; const now = Math.min(b.goal, count[b.id]); return <Pressable key={b.id} accessibilityRole="button" accessibilityLabel={`${KIND[b.kind].name} 배지 ${b.name}, ${day ? '받음' : `아직, ${b.how}, ${b.goal}${b.unit} 가운데 ${now}${b.unit}`}`} onPress={() => { tap(); setLast(b); setOpen(b); }} style={({ pressed }) => ({ width: cell, alignItems: 'center', gap: 5, transform: [{ scale: pressed ? 0.96 : 1 }] })}><Medal b={b} size={Math.min(112, cell * 0.94)} got={!!day} /><T v="strong" style={{ fontSize: 15, textAlign: 'center' }} numberOfLines={2}>{b.name}</T>{day ? <T v="tiny">{`${short(day)} 받음`}</T> : <T v="tiny">{`${now} / ${b.goal}${b.unit}`}</T>}</Pressable>; })}</View>
+    <T v="sub" style={{ marginTop: 8 }}>몸무게가 줄거나 적게 먹었다고 주는 배지는 없어요. 받은 배지는 기록을 고쳐도 사라지지 않아요.</T>
+    <Sheet open={!!open} onClose={() => setOpen(null)}><View style={{ alignItems: 'center', gap: 6 }}><Medal b={show} size={190} got={!!st.badges[show.id]} /><D size={30} accessibilityRole="header" style={{ textAlign: 'center' }}>{show.name}</D><T style={{ textAlign: 'center' }} c={C.sub}>{show.how}</T></View>
+      {st.badges[show.id] ? <T v="strong" style={{ textAlign: 'center' }}>{`${label(st.badges[show.id])}에 받았어요`}</T> : <View style={{ gap: 8 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T v="strong">{`지금 ${n}${show.unit}`}</T><T v="strong">{`${show.goal}${show.unit}`}</T></View><Bar v={n / show.goal} h={12} /></View>}<Btn title="닫기" onPress={() => setOpen(null)} /></Sheet>
+  </Screen>;
+}

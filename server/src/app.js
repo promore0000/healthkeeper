@@ -138,7 +138,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   app.get('/v1/foods', async (req, res) => {
     const q = clip(req.query.q, 30); if (q.length < 2) return res.json({ foods: [] });
     if (seen.has(q)) return res.json({ foods: seen.get(q) });
-    try { const f = await foods(q); if (seen.size > 5000) seen.clear(); seen.set(q, f); res.json({ foods: f }); } catch (e) { console.error('foods', e?.message); res.json({ foods: [] }); }
+    try { const f = await foods(q); if (seen.size > 5000) seen.clear(); seen.set(q, f); res.json({ foods: f }); } catch (e) { console.error('foods', e?.message); res.status(503).json({ error: '음식 자료를 불러오지 못했어요.' }); }
   });
   app.use((err, _q, res, _n) => res.status(err.type === 'entity.too.large' ? 413 : 400).json({ error: '요청을 처리하지 못했어요.' }));
   return app;

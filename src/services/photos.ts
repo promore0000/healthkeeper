@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { randomUUID } from 'expo-crypto';
 /** iOS는 앱 업데이트 때 저장 경로가 바뀌므로 파일 이름만 저장하고, 읽을 때 경로를 붙인다 */
 export const photoUri = (p: string) => (Platform.OS === 'web' || p.includes(':') ? p : new File(Paths.document, p).uri);
@@ -19,7 +19,9 @@ export async function pickPhoto(from: 'camera' | 'library'): Promise<{ saved: st
     const small = await (await ImageManipulator.manipulate(a.uri).resize(a.width >= a.height ? { width: 400 } : { height: 400 }).renderAsync()).saveAsync({ compress: 0.6, format: SaveFormat.JPEG, base64: true });
     return { saved: `data:image/jpeg;base64,${(small.base64 ?? '').replace(/^data:[^,]+,/, '')}`, base64 };
   }
-  const name = `meal-${randomUUID()}.jpg`; await new File(out.uri).copy(new File(Paths.document, name));
+  // 사진은 따로 모아 자동 백업에서 뺀다. 사진 때문에 용량이 넘치면 기록까지 백업되지 않는다
+  const dir = new Directory(Paths.document, 'photos'); if (!dir.exists) dir.create();
+  const name = `photos/meal-${randomUUID()}.jpg`; await new File(out.uri).copy(new File(Paths.document, name));
   return { saved: name, base64 };
 }
 export function removePhoto(p?: string) { if (!p || Platform.OS === 'web' || p.includes(':')) return; try { const f = new File(Paths.document, p); if (f.exists) f.delete(); } catch { /* 이미 지워진 사진 */ } }

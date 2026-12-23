@@ -13,7 +13,7 @@ export interface Profile {
   hard?: Hard;
 }
 export interface Nutri { kcal: number; carb: number; protein: number; fat: number; sugar: number; sodium: number }
-export interface Food extends Nutri { id: string; name: string; brand?: string; /** 포장의 바코드 번호 */ barcode?: string; serving: string; source: 'basic' | 'public' | 'mine' | 'recipe' | 'ai' | 'shared' }
+export interface Food extends Nutri { id: string; name: string; brand?: string; /** 포장의 바코드 번호 */ barcode?: string; /** 자료 출처 표시 */ credit?: string; /** 바코드로 공개 등록함 */ posted?: boolean; serving: string; source: 'basic' | 'public' | 'mine' | 'recipe' | 'ai' | 'shared' }
 export interface Eaten extends Food { key: string; qty: number }
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export interface Meal { foods: Eaten[]; memo?: string; photo?: string; time?: string }

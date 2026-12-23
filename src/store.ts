@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { randomUUID } from 'expo-crypto';
 import { addDays, range, ymd } from './lib/date';
+import { splitStorage } from './lib/split';
 import { sum, target, waterGoal, ZERO } from './lib/nutrition';
 import type { DayStat } from './lib/report';
 import type { AiReport, ChatMsg, Coin, Diary, Eaten, FastRecord, FastSchedule, FastSession, Food, Meal, MyRoomState, Profile, Reminder, RoomRef, Routine, SavedMeal, Slot, Supplement, Workout } from './lib/types';
@@ -18,6 +19,7 @@ interface Data {
   reminders: Reminder[]; chat: ChatMsg[]; reports: AiReport[]; aiConsent: boolean; healthOn: boolean; plus: boolean; shareOk: boolean; freeAiConsent: boolean; plusAiConsent: boolean | null; blocked: string[];
   /** 즐겨찾는 음식 */ favs: Food[]; rooms: RoomRef[]; routines: Routine[]; /** 배지 이름 → 받은 날 */ badges: Record<string, string>; /** 연속 기록을 지켜 준 날(하루 쉼) */ rests: string[]; /** 끝낸 주간 미션 */ missions: Record<string, string>;
   /** 커뮤니티와 배틀에서 쓰는 별명 */ nick: string; communityOk: boolean; coins: Coin[]; owned: string[]; room: MyRoomState;
+  /** 코인·미션·축하 표시를 볼지 */ rewardsOn: boolean;
 }
 const fresh = (): Data => ({
   userId: uid(), profile: null, date: ymd(), meals: {}, workouts: [], weights: {}, water: {}, steps: {},
@@ -26,7 +28,7 @@ const fresh = (): Data => ({
   reminders: [
     { id: 'weight', label: '몸무게 재기', hour: 7, minute: 30, on: false }, { id: 'water', label: '물 마시기', hour: 14, minute: 0, on: false }, { id: 'move', label: '운동하기', hour: 19, minute: 0, on: false },
   ],
-  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' },
+  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true,
 });
 interface Actions {
   set: (p: Partial<Data>) => void;
@@ -43,6 +45,11 @@ interface Actions {
   spend: (key: string, label: string, n: number) => boolean;
   reset: () => void;
 }
+/** 저장소를 읽거나 쓰지 못했을 때 알릴 곳. App이 채운다 */
+export const trouble: { on: (kind: 'read' | 'write') => void } = { on: () => {} };
+const disk = splitStorage<Store>(AsyncStorage, k => trouble.on(k));
+/** 밀린 저장이 끝날 때까지 기다린다. 위젯처럼 곧 꺼질 수 있는 곳에서 쓴다 */
+export const saved = () => disk.idle();
 export const coinsOf = (s: Pick<Data, 'coins'>) => s.coins.reduce((a, c) => a + c.n, 0);
 export type Store = Data & Actions;
 export const useStore = create<Store>()(persist((set, get) => ({
@@ -57,7 +64,7 @@ export const useStore = create<Store>()(persist((set, get) => ({
   addFoods: (date, slot, foods, qty = 1) => {
     const now = new Date();
     get().meal(date, slot, m => ({ ...m, time: m.time ?? (date === ymd() ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` : undefined), foods: [...m.foods, ...foods.map(f => ({ ...f, key: uid(), qty: (f as Eaten).qty ?? qty }))] }));
-    set(s => ({ recent: [...foods.map(f => { const { key: _k, qty: _q, ...r } = f as Eaten; return r as Food; }), ...s.recent].filter((f, i, a) => a.findIndex(x => x.name === f.name) === i).slice(0, 20) }));
+    set(s => ({ recent: [...foods.map(f => { const { key: _k, qty: _q, ...r } = f as Eaten; return r as Food; }), ...s.recent].filter((f, i, a) => a.findIndex(x => x.name === f.name && x.brand === f.brand) === i).slice(0, 20) }));
   },
   setWeight: (date, kg) => set(s => { const w = { ...s.weights }; if (kg) w[date] = kg; else delete w[date]; return { weights: w }; }),
   addWater: (date, ml) => set(s => ({ water: { ...s.water, [date]: Math.min(6000, Math.max(0, (s.water[date] ?? 0) + ml)) } })),
@@ -73,9 +80,20 @@ export const useStore = create<Store>()(persist((set, get) => ({
   name: 'healthkeeper-v1', version: 2,
   // v1 미리보기에 저장된 고정 답변과 그 질문을 지운다
   migrate: (old, v) => { const d = old as Data; if (v < 2) { if (d.chat?.some(m => m.demo)) d.chat = []; d.reports = (d.reports ?? []).filter(r => !r.demo); } return d as Store; },
-  storage: createJSONStorage(() => AsyncStorage),
+  storage: disk,
   partialize: ({ date: _d, set: _s, meal: _m, addFoods: _a, setWeight: _w, addWater: _wa, toggleTaken: _t, setDiary: _di, startFast: _sf, endFast: _e, earn: _ea, spend: _sp, reset: _r, ...d }) => d as Store,
 }));
+
+/** 내보낸 파일에서 되살릴 수 있는 값만 고른다. 우리 파일이 아니면 null */
+export function readBackup(text: string): Partial<Data> | null {
+  let o: Record<string, unknown>; try { o = JSON.parse(text); } catch { return null; }
+  if (!o || typeof o !== 'object' || !o.profile || typeof o.meals !== 'object' || !Array.isArray(o.workouts)) return null;
+  const base = fresh() as unknown as Record<string, unknown>; const out: Record<string, unknown> = {};
+  // 결제와 서버에 이어진 값은 이 기기의 것을 그대로 쓴다
+  const skip = ['userId', 'plus', 'date', 'fast', 'rooms', 'nick', 'communityOk', 'blocked', 'healthOn'];
+  for (const k of Object.keys(base)) { if (skip.includes(k) || o[k] === undefined || o[k] === null) continue; if (k !== 'profile' && (typeof o[k] !== typeof base[k] || Array.isArray(o[k]) !== Array.isArray(base[k]))) return null; out[k] = o[k]; }
+  return out as Partial<Data>;
+}
 
 /** 그 날짜 이전의 가장 최근 몸무게 */
 export function weightOn(s: Pick<Data, 'weights' | 'profile'>, date: string): number {

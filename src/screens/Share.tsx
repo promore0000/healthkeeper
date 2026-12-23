@@ -2,25 +2,25 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
 import { config } from '../config'; import { amountText } from '../lib/amount'; import { sum } from '../lib/nutrition'; import { SLOTS, type Eaten, type Slot } from '../lib/types';
-import { shared, type SharedItem } from '../services/shared'; import { photoForShare, photoUri } from '../services/photos';
+import { shared, type SharedItem } from '../services/shared'; import { wakeServer } from '../services/foods'; import { photoForShare, photoUri } from '../services/photos';
 import { uid, useStore } from '../store'; import { useNav, type Stack } from '../nav'; import { BrandLine, AddDot, Blank, FoodHero, FoodRow, MacroLine } from './Food';
 import { alert, Btn, confirm, Count, D, Field, s as S, Screen, Section, Sheet, T, tap, toast, Toggle } from '../ui/kit'; import { Icon } from '../ui/Icon'; import { C } from '../ui/theme';
 const err = (e: unknown) => alert('잠시 문제가 생겼어요', e instanceof Error ? e.message : undefined);
 const eaten = (x: SharedItem): Eaten[] => x.foods.map(f => ({ ...f, id: uid(), key: uid(), qty: 1, source: 'shared' as const }));
 export const sharedPhoto = (x: SharedItem) => x.image ?? (x.photo ? `${config.api}/v1/shared/${x.id}/photo` : null);
-/** 검색어로 공유 식단을 찾는다. 차단한 사람의 기록은 뺀다. */
+/** 검색어로 공유 식단을 찾는다. 차단한 사람의 기록은 뺀다. 서버가 쉬고 있었으면 깨운 뒤 한 번 더 묻는다 */
 export function useShared(q: string, on: boolean) {
   const blocked = useStore(s => s.blocked); const [items, setItems] = useState<SharedItem[] | null>(null); const [msg, setMsg] = useState(''); const [n, setN] = useState(0);
   useFocusEffect(useCallback(() => setN(x => x + 1), []));
-  useEffect(() => { if (!on) return; let live = true; const t = setTimeout(() => shared.find(q.trim()).then(r => { if (live) { setItems(r); setMsg(''); } }).catch(e => { if (live) { setItems([]); setMsg(e.message); } }), 350); return () => { live = false; clearTimeout(t); }; }, [q, on, n]);
-  return { items: items?.filter(x => !blocked.includes(x.author)) ?? null, msg };
+  useEffect(() => { if (!on) return; let live = true; const t = setTimeout(() => shared.find(q.trim()).catch(async e => { if (live && await wakeServer()) return shared.find(q.trim()); throw e; }).then(r => { if (live) { setItems(r); setMsg(''); } }).catch(e => { if (live) { setItems([]); setMsg(e.message); } }), 350); return () => { live = false; clearTimeout(t); }; }, [q, on, n]);
+  return { items: items?.filter(x => !blocked.includes(x.author)) ?? null, msg, retry: () => { setItems(null); setMsg(''); setN(x => x + 1); } };
 }
 /** 사진이 있으면 피드처럼 크게, 없으면 이름과 열량을 크게 보여준다. limit을 주면 검색 결과 사이에 끼우는 작은 줄이 된다 */
-export function SharedList({ items, msg, q, slot, date, limit }: { items: SharedItem[] | null; msg: string; q: string; slot: Slot; date: string; limit?: number }) {
+export function SharedList({ items, msg, retry, q, slot, date, limit }: { items: SharedItem[] | null; msg: string; retry?: () => void; q: string; slot: Slot; date: string; limit?: number }) {
   const nav = useNav(); const st = useStore(); const [got, setGot] = useState<Record<string, number>>({});
   if (!items) return <View style={{ paddingVertical: 48 }}><ActivityIndicator color={C.ink} accessibilityLabel="불러오는 중" /></View>;
   const list = limit ? items.slice(0, limit) : items;
-  if (!list.length) return <Blank art={msg ? 'think' : 'empty'} title={msg ? '불러오지 못했어요' : q.trim() ? '아직 공유된 기록이 없어요' : '첫 식단을 기다리고 있어요'} text={msg || (q.trim() ? `'${q.trim()}' 기록을 공유한 사람이 없어요.\n기록한 뒤 첫 번째로 공유해 보세요.` : '아직 공유된 식단이 없어요.')} />;
+  if (!list.length) return <Blank art={msg ? 'think' : 'empty'} title={msg ? '불러오지 못했어요' : q.trim() ? '아직 공유된 기록이 없어요' : '첫 식단을 기다리고 있어요'} text={msg || (q.trim() ? `'${q.trim()}' 기록을 공유한 사람이 없어요.\n기록한 뒤 첫 번째로 공유해 보세요.` : '아직 공유된 식단이 없어요.')}>{msg && retry ? <Btn title="다시 시도" onPress={retry} /> : null}</Blank>;
   const take = (x: SharedItem) => { st.addFoods(date, slot, eaten(x)); if (!x.mine && !got[x.id]) shared.use(x.id).catch(() => {}); setGot({ ...got, [x.id]: (got[x.id] ?? 0) + 1 }); };
   return <View style={{ gap: limit ? 0 : 14, marginTop: limit ? -8 : 0 }}>{list.map((x, i) => {
     const p = sharedPhoto(x); const open = () => nav.navigate('Shared', { item: x, slot, date }); const kcal = sum(eaten(x)).kcal; const dot = <AddDot n={got[x.id] ?? 0} label={x.title} onPress={() => take(x)} />;

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/android-test.yml', 'app.json', 'package.json', 'scripts/android-smoke.sh']
+    paths: ['.github/workflows/android-test.yml', 'app.json', 'package.json', 'index.ts', 'plugins/**', 'src/widget/**', 'scripts/android-smoke.sh']
 permissions:
   contents: read
 jobs:

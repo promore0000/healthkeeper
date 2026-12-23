@@ -1,11 +1,11 @@
 import { FlagAi } from '../ui/Flag';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Platform, useWindowDimensions, View } from 'react-native';
+import { Animated, Image, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { config } from '../config'; import { askConsent } from '../lib/ai'; import { ymd } from '../lib/date'; import { burn } from '../data/exercises';
-import { SLOTS, type Eaten, type Slot } from '../lib/types'; import { api, ApiError, type AiWorkout } from '../services/api'; import { photoUri, pickPhoto, removePhoto } from '../services/photos';
+import { SLOTS, type Eaten, type Slot } from '../lib/types'; import { amountText, fromQty, okQty, toQty, units, type Unit } from '../lib/amount'; import { parseNum } from '../lib/nutrition'; import { api, ApiError, type AiWorkout } from '../services/api'; import { wakeServer } from '../services/foods'; import { photoUri, pickPhoto, removePhoto } from '../services/photos';
 import { uid, useStore, weightOn } from '../store'; import { useNav, type Stack } from '../nav'; import { BrandLine, FoodHero, MacroLine } from './Food';
-import { alert, Btn, Bubble, Chip, confirm, D, DeepCard, Field, IconBtn, Screen, Section, Seg, Stepper, T, toast } from '../ui/kit'; import { Art, isStill } from '../ui/fx'; import { C } from '../ui/theme'; import { StatusBar } from 'expo-status-bar';
+import { alert, Btn, Bubble, Chip, Chips, confirm, D, DeepCard, Field, IconBtn, Screen, Section, Seg, Sheet, Stepper, T, tap, toast } from '../ui/kit'; import { Art, isStill } from '../ui/fx'; import { Icon } from '../ui/Icon'; import { C } from '../ui/theme'; import { StatusBar } from 'expo-status-bar';
 export async function aiError(e: unknown, nav: ReturnType<typeof useNav>) {
   if (e instanceof ApiError && e.code === 'quota' && !useStore.getState().plus) { if (await confirm({ title: '무료 횟수를 다 썼어요', body: e.message, ok: 'Plus 보기' })) nav.navigate('Plus'); return; }
   await alert('AI를 불러오지 못했어요', e instanceof Error ? e.message : undefined);
@@ -15,12 +15,15 @@ const nowSlot = (): Slot => { const h = new Date().getHours(); return h < 10 ? '
 export type AiStart = Stack['Ai'] & { by?: 'photo' | 'text'; text?: string };
 export function Ai() {
   const r = useRoute<RouteProp<Stack, 'Ai'>>().params as AiStart; const meal = r.kind === 'meal'; const nav = useNav(); const st = useStore(); const [text, setText] = useState(r.text ?? ''); const [pic, setPic] = useState<{ saved: string; base64: string } | null>(null); const [slot, setSlot] = useState<Slot>(r.slot ?? (r.date === ymd() ? nowSlot() : 'lunch')); const [busy, setBusy] = useState(false); const [foods, setFoods] = useState<Eaten[] | null>(null); const [works, setWorks] = useState<AiWorkout[] | null>(null); const [note, setNote] = useState(''); const [fix, setFix] = useState('');
+  /** AI가 양을 짐작한 음식. 양을 한 번 고치거나 확인하면 빠진다 */
+  const [guess, setGuess] = useState<string[]>([]); const [size, setSize] = useState<Eaten | null>(null); const sure = (k: string) => setGuess(g => g.filter(x => x !== k));
   const [by, setBy] = useState<'photo' | 'text'>(meal ? r.by ?? 'photo' : 'text'); const kg = weightOn(st, r.date); const { width, height } = useWindowDimensions();
+  useEffect(() => { wakeServer(); }, []); // 사진을 고르거나 적는 동안 서버를 깨워 둔다
   const photo = async (from: 'camera' | 'library') => { try { const p = await pickPhoto(from); if (p === 'denied') return void alert('카메라를 쓸 수 없어요', '휴대폰 설정에서 헬스키퍼의 카메라 권한을 켜주세요.'); if (p) { removePhoto(pic?.saved); setPic(p); } } catch { toast('사진을 불러오지 못했어요'); } };
   const go = async (again = false) => {
     if (!(await askConsent())) return; setBusy(true);
     try {
-      if (meal) { const x = await api.meal({ text: [text.trim(), again && fix.trim()].filter(Boolean).join('\n') || undefined, image: pic?.base64, before: again ? foods?.map(f => `${f.brand ? f.brand + ' ' : ''}${f.name} ${f.serving}`).join(', ') : undefined }); setNote(x.note); if (!x.foods.length) { await alert('음식을 찾지 못했어요', x.note || '조금 더 자세히 적거나 다른 사진으로 해보세요.'); return; } setFoods(x.foods.map(({ guess: _g, ...f }) => ({ ...f, id: uid(), key: uid(), qty: 1, source: 'ai' as const }))); setFix(''); }
+      if (meal) { const x = await api.meal({ text: [text.trim(), again && fix.trim()].filter(Boolean).join('\n') || undefined, image: pic?.base64, before: again ? foods?.map(f => `${f.brand ? f.brand + ' ' : ''}${f.name} ${f.serving}`).join(', ') : undefined }); setNote(x.note); if (!x.foods.length) { await alert('음식을 찾지 못했어요', x.note || '조금 더 자세히 적거나 다른 사진으로 해보세요.'); return; } const got = x.foods.map(({ guess: g, ...f }) => ({ g, f: { ...f, id: uid(), key: uid(), qty: 1, source: 'ai' as const } })); setFoods(got.map(y => y.f)); setGuess(got.filter(y => y.g).map(y => y.f.key)); setFix(''); }
       else { const x = await api.workout(text.trim()); if (!x.items.length) { await alert('운동을 찾지 못했어요', '운동 이름과 시간을 함께 적어보세요.'); return; } setWorks(x.items); }
     } catch (e) { setBusy(false); await aiError(e, nav); } finally { setBusy(false); }
   };
@@ -39,9 +42,10 @@ export function Ai() {
         hero={<FoodHero tone={tone} from={0} photo={pic ? photoUri(pic.saved) : null} photoLabel="분석한 음식 사진" short art={meal ? `o_${slot}` : 'run'} title="이렇게 기록할까요?" kcal={kcal} note={meal ? undefined : `${works!.reduce((a, w) => a + w.minutes, 0)}분 움직였어요`}>{foods && <MacroLine foods={foods} />}</FoodHero>}>
         {bar}
         <T v="sub" style={{ fontWeight: '600' }}>{`${note ? note + '\n' : ''}AI가 추정한 값이라 실제와 다를 수 있어요. 양을 확인하고 기록해 주세요.`}</T>
-        {foods && <><Section top title={`찾은 음식 ${foods.length}개`}><View style={{ marginTop: -8 }}>{foods.map((f, i) => <Line key={f.key} last={i === foods.length - 1} title={f.name} brand={f.brand} sub={f.serving} kcal={f.kcal * f.qty} value={`×${f.qty}`} onDown={() => setFoods(foods.flatMap(x => (x.key !== f.key ? [x] : x.qty <= 0.5 ? [] : [{ ...x, qty: x.qty - 0.5 }])))} onUp={() => setFoods(foods.map(x => (x.key === f.key ? { ...x, qty: x.qty + 0.5 } : x)))} />)}{!foods.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>
+        {foods && <><Section top title={`찾은 음식 ${foods.length}개`}><View style={{ marginTop: -8 }}>{foods.map((f, i) => <Line key={f.key} last={i === foods.length - 1} title={f.name} brand={f.brand} sub={f.qty === 1 ? f.serving : amountText(f, f.qty)} kcal={f.kcal * f.qty} value={`×${Math.round(f.qty * 100) / 100}`} guess={guess.includes(f.key)} onPress={() => setSize(f)} onDown={() => { sure(f.key); setFoods(foods.flatMap(x => (x.key !== f.key ? [x] : x.qty <= 0.5 ? [] : [{ ...x, qty: x.qty - 0.5 }]))); }} onUp={() => { sure(f.key); setFoods(foods.map(x => (x.key === f.key ? { ...x, qty: x.qty + 0.5 } : x))); }} />)}{!foods.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>
           <Section title="언제 드셨어요?"><Seg items={SLOTS} value={slot} onChange={setSlot} /></Section>
           <Section title="다르게 나왔나요?"><Field accessibilityLabel="다르게 나온 점" value={fix} onChangeText={setFix} maxLength={200} placeholder="예) 샐러드가 아니라 버섯 국수예요" /><Btn title="고쳐서 다시 분석" kind="soft" icon="spark" off={!fix.trim()} onPress={() => go(true)} /></Section></>}
+        {size && <HowMuch key={size.key} food={size} onClose={() => setSize(null)} onDone={q => { sure(size.key); setFoods(foods!.map(x => (x.key === size.key ? { ...x, qty: q } : x))); setSize(null); }} />}
         <FlagAi kind="meal" text={`${note} / ${(foods ?? works ?? []).map(x => x.name).join(', ')}`} />
         {works && <Section top title={`찾은 운동 ${works.length}개`}><View style={{ marginTop: -8 }}>{works.map((w, i) => { const min = (n: number) => setWorks(works.map((x, k) => (k === i ? { ...x, minutes: n } : x))); return <Line key={i} last={i === works.length - 1} title={w.name} kcal={burn(w.met, kg, w.minutes)} value={`${w.minutes}분`} onX={() => setWorks(works.filter((_, k) => k !== i))} onDown={() => min(Math.max(1, w.minutes - 5))} onUp={() => min(Math.min(600, w.minutes === 1 ? 5 : w.minutes + 5))} />; })}{!works.length && <T c={C.sub} style={{ paddingVertical: 16 }}>모두 뺐어요. 다시 하기를 눌러 주세요.</T>}</View></Section>}
       </Screen>
@@ -77,6 +81,19 @@ function Dot({ k }: { k: number }) {
   return <Animated.View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: C.white, opacity: v }} />;
 }
 /** 찾은 결과 한 줄. 이름과 열량은 위에, 양을 바꾸는 버튼은 오른쪽에 */
-function Line({ title, brand, sub, kcal, value, onDown, onUp, onX, last }: { title: string; brand?: string; sub?: string; kcal: number; value: string; onDown: () => void; onUp: () => void; onX?: () => void; last: boolean }) {
-  return <View style={{ minHeight: 84, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}><View style={{ flex: 1, gap: 1 }}><T v="strong" style={{ fontSize: 17 }} numberOfLines={3}>{title}</T>{!!(brand || sub) && <BrandLine brand={brand} text={sub} />}<D size={19} c={C.ink}>{Math.round(kcal).toLocaleString('ko-KR')}<T v="tiny"> kcal</T></D></View><Stepper label={title} value={value} onDown={onDown} onUp={onUp} />{onX && <IconBtn name="x" label={`${title} 빼기`} color={C.faint} onPress={onX} />}</View>;
+function Line({ title, brand, sub, kcal, value, guess, onPress, onDown, onUp, onX, last }: { title: string; brand?: string; sub?: string; kcal: number; value: string; guess?: boolean; onPress?: () => void; onDown: () => void; onUp: () => void; onX?: () => void; last: boolean }) {
+  const text = <><T v="strong" style={{ fontSize: 17 }} numberOfLines={3}>{title}</T>{!!(brand || sub) && <BrandLine brand={brand} text={sub} />}<D size={19} c={C.ink}>{guess ? '약 ' : ''}{Math.round(kcal).toLocaleString('ko-KR')}<T v="tiny"> kcal</T></D></>; const press = () => { tap(); onPress?.(); };
+  return <View style={{ borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line, paddingVertical: 12, gap: 8 }}>
+    <View style={{ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 6 }}>{onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${title}, ${sub}, ${Math.round(kcal)}kcal. 양 고치기`} onPress={press} style={({ pressed }) => ({ flex: 1, gap: 1, opacity: pressed ? 0.6 : 1 })}>{text}</Pressable> : <View style={{ flex: 1, gap: 1 }}>{text}</View>}<Stepper label={title} value={value} onDown={onDown} onUp={onUp} />{onX && <IconBtn name="x" label={`${title} 빼기`} color={C.faint} onPress={onX} />}</View>
+    {guess && <Pressable accessibilityRole="button" accessibilityLabel={`${title} 양은 짐작이에요. 눌러서 고칠 수 있어요`} onPress={press} style={({ pressed }) => ({ minHeight: 44, borderRadius: 22, backgroundColor: C.fireSoft, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}><T v="sub" c={C.fireText} style={{ flex: 1, fontWeight: '700' }}>양은 짐작이에요. 눌러서 고칠 수 있어요</T><Icon name="pen" size={16} color={C.fireText} width={2.2} /></Pressable>}</View>;
+}
+/** 찾은 음식의 양을 무게, 인분, 열량으로 고친다 */
+function HowMuch({ food, onClose, onDone }: { food: Eaten; onClose: () => void; onDone: (q: number) => void }) {
+  const us = units(food); const [u, setU] = useState<Unit>(us[0].id); const [v, setV] = useState(String(fromQty(food, food.qty, us[0].id))); const q = toQty(food, parseNum(v), u), ok = okQty(q);
+  return <Sheet open onClose={onClose} title="얼마나 드셨어요?"><T v="strong" c={C.sub}>{food.name}, {food.serving}</T>
+    {us.length > 1 && <Seg items={us} value={u} onChange={n => { setV(ok ? String(fromQty(food, q, n)) : ''); setU(n); }} />}
+    <Field accessibilityLabel="먹은 양" keyboardType="decimal-pad" selectTextOnFocus maxLength={6} value={v} onChangeText={setV} unit={us.find(x => x.id === u)!.name} />
+    <Chips>{([[1, '1인분'], [1 / 2, '1/2'], [1 / 3, '1/3'], [1.5, '1.5인분'], [2, '2인분']] as const).map(([n, name]) => <Chip key={name} label={name} on={Math.abs(q - n) < 0.01} onPress={() => setV(String(fromQty(food, n, u)))} />)}</Chips>
+    {ok ? <D size={34} c={C.ink}>{Math.round(food.kcal * q).toLocaleString('ko-KR')}<D size={17} c={C.ink}> kcal</D></D> : <T v="sub" c={C.fireText} style={{ fontWeight: '600' }}>0보다 크고 50인분을 넘지 않게 적어주세요.</T>}
+    <Btn title="이 양으로 할게요" off={!ok} onPress={() => onDone(q)} /></Sheet>;
 }
