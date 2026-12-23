@@ -89,7 +89,7 @@ export interface Badge { id: string; kind: BadgeKind; name: string; how: string;
 export const BADGES: Badge[] = [
   { id: 'log1', kind: 'log', name: '첫 숟갈', how: '음식을 처음 기록하기', goal: 1, unit: '일', art: 'o_pencil' }, { id: 'log7', kind: 'log', name: '일곱 날', how: '기록한 날 모두 7일', goal: 7, unit: '일', art: 'o_note' },
   { id: 'log30', kind: 'log', name: '서른 날', how: '기록한 날 모두 30일', goal: 30, unit: '일', art: 'o_calendar' }, { id: 'log100', kind: 'log', name: '백 날', how: '기록한 날 모두 100일', goal: 100, unit: '일', art: 'o_trophy' },
-  { id: 'run7', kind: 'log', name: '일주일 이어 쓰기', how: '7일 이어서 기록하기. 쉬는 날은 지켜 드려요', goal: 7, unit: '일', art: 'o_fire' }, { id: 'run30', kind: 'log', name: '한 달 이어 쓰기', how: '30일 이어서 기록하기. 쉬는 날은 지켜 드려요', goal: 30, unit: '일', art: 'o_star' },
+  { id: 'run7', kind: 'log', name: '일주일 이어 쓰기', how: '7일 이어서 기록하기. 쉬는 날은 지켜드려요', goal: 7, unit: '일', art: 'o_fire' }, { id: 'run30', kind: 'log', name: '한 달 이어 쓰기', how: '30일 이어서 기록하기. 쉬는 날은 지켜드려요', goal: 30, unit: '일', art: 'o_star' },
   { id: 'meal3', kind: 'log', name: '든든한 세 끼', how: '아침, 점심, 저녁을 모두 적은 날 7일', goal: 7, unit: '일', art: 'o_rice' },
   { id: 'move1', kind: 'move', name: '첫걸음', how: '운동을 처음 기록하기', goal: 1, unit: '번', art: 'o_shoe' }, { id: 'move10', kind: 'move', name: '몸이 풀렸다', how: '운동한 날 모두 10일', goal: 10, unit: '일', art: 'run' },
   { id: 'move50', kind: 'move', name: '움직이는 사람', how: '운동한 날 모두 50일', goal: 50, unit: '일', art: 'gain' }, { id: 'hour10', kind: 'move', name: '열 시간', how: '운동한 시간 모두 600분', goal: 600, unit: '분', art: 'o_bell' },
@@ -99,7 +99,7 @@ export const BADGES: Badge[] = [
   { id: 'protein7', kind: 'food', name: '단백질 챙김', how: '단백질 목표를 채운 날 7일', goal: 7, unit: '일', art: 'o_chicken' }, { id: 'food50', kind: 'food', name: '넓은 식탁', how: '서로 다른 음식 50가지 기록하기', goal: 50, unit: '가지', art: 'eat' },
   { id: 'diary1', kind: 'mind', name: '오늘의 마음', how: '일기를 처음 쓰기', goal: 1, unit: '번', art: 'o_chat' }, { id: 'diary20', kind: 'mind', name: '마음 스무 장', how: '일기 쓴 날 모두 20일', goal: 20, unit: '일', art: 'o_moon' },
   { id: 'back', kind: 'mind', name: '다시 만난 날', how: '일주일 넘게 쉬었다가 다시 기록하기', goal: 1, unit: '번', art: 'hi' },
-  { id: 'crew', kind: 'together', name: '함께라서', how: '모임방에 들어가기', goal: 1, unit: '번', art: 'o_people' }, { id: 'home5', kind: 'together', name: '키피네 집', how: '마이룸에 물건 5개 놓기', goal: 5, unit: '개', art: 'sofa' },
+  { id: 'crew', kind: 'together', name: '함께라서', how: '모임방에 들어가기', goal: 1, unit: '번', art: 'o_people' }, { id: 'home5', kind: 'together', name: '키피네 집', how: '키피네 집에 물건 5개 놓기', goal: 5, unit: '개', art: 'sofa' },
 ];
 /** 배지마다 지금까지 한 만큼 */
 export function badgeCounts(s: Grow, today = ymd()): Record<string, number> {
@@ -158,5 +158,5 @@ export function newsLine(news: News[]): string {
   const b = news.filter(n => n.type === 'badge'), m = news.find(n => n.type === 'mission'), c = news.filter(n => n.type === 'coin').reduce((a, n) => a + n.n, 0);
   if (b.length) return b.length > 1 ? `새 배지 ${b.length}개를 받았어요` : `'${b[0].name}' 배지를 받았어요`;
   if (m) return `미션을 끝냈어요: ${m.name}`; const w = news.find(n => n.type === 'welcome'); if (w) return `선물로 ${w.n}코인을 드려요`;
-  if (c) return `${c}코인을 받았어요`; return news.some(n => n.type === 'rest') ? '어제는 쉬는 날로 지켜 드렸어요' : '';
+  if (c) return `${c}코인을 받았어요`; return news.some(n => n.type === 'rest') ? '어제는 쉬는 날로 지켜드렸어요' : '';
 }

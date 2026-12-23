@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { create } from 'zustand';
 import { C, DISPLAY, FONT, TONE, type Tone, type ToneName } from './theme';
-import { Art, useTween } from './fx'; import type { ArtName } from './art';
+import { Art, isStill, useTween } from './fx'; import type { ArtName } from './art';
 import { Icon, type IconName } from './Icon';
 
 const V = StyleSheet.create({
@@ -64,7 +64,7 @@ export function Seg<K extends string | number>({ items, value, onChange, tabs }:
 export const Card = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ gap: 12 }, StyleSheet.flatten(style)?.backgroundColor ? s.note : null, style]}>{children}</View>;
 /** 제목이 붙은 묶음. 맨 위에서는 top으로 위 여백을 뺀다 */
 export function Section({ title, action, onAction, children, top }: { title: string; action?: string; onAction?: () => void; children: React.ReactNode; top?: boolean }) {
-  return <View style={{ gap: 14, marginTop: top ? 0 : 16 }}><View style={s.between}><T v="h2" accessibilityRole="header">{title}</T>{action && <Pressable accessibilityRole="button" hitSlop={14} onPress={onAction} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><T v="sub" style={{ fontWeight: '600' }}>{action}</T><Icon name="next" size={15} color={C.sub} width={2.2} /></Pressable>}</View>{children}</View>;
+  return <View style={{ gap: 14, marginTop: top ? 0 : 16 }}><View style={s.between}><T v="h2" accessibilityRole="header">{title}</T>{action && <Pressable accessibilityRole="button" hitSlop={14} onPress={onAction} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, marginVertical: -12 }}><T v="sub" style={{ fontWeight: '600' }}>{action}</T><Icon name="next" size={15} color={C.sub} width={2.2} /></Pressable>}</View>{children}</View>;
 }
 export function Row({ title, sub, right, onPress, last, danger, checked }: { checked?: boolean; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; last?: boolean; danger?: boolean }) {
   const inner = <><View style={{ flex: 1, gap: 2 }}><T v="strong" c={danger ? C.fireText : undefined}>{title}</T>{!!sub && <T v="sub" numberOfLines={2}>{sub}</T>}</View>{typeof right === 'string' ? <T v="strong">{right}</T> : right}{onPress && right === undefined && <Icon name="next" size={18} color={C.faint} />}</>;
@@ -123,7 +123,7 @@ export function Bubble({ text, bg = C.white, c = C.ink, tail = 'down', size = 17
 /** 아래에서 올라오는 창 */
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: React.ReactNode; title?: string }) {
   const i = useSafeAreaInsets();
-  return <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}><ToneCtx.Provider value={TONE.plain}><View style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(23,24,26,.5)' }]} /><View accessibilityViewIsModal style={[s.sheet, { paddingBottom: Math.max(i.bottom, 16) + 8 }]}><View style={s.grip} /><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16, paddingHorizontal: 20, paddingTop: 8 }}>{!!title && <T v="h1" accessibilityRole="header">{title}</T>}{children}</ScrollView></View></View></ToneCtx.Provider></Modal>;
+  return <Modal visible={open} transparent animationType={isStill() ? 'none' : 'slide'} onRequestClose={onClose}><ToneCtx.Provider value={TONE.plain}><View style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(23,24,26,.5)' }]} /><View accessibilityViewIsModal style={[s.sheet, { paddingBottom: Math.max(i.bottom, 16) + 8 }]}><View style={s.grip} /><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16, paddingHorizontal: 20, paddingTop: 8 }}>{!!title && <T v="h1" accessibilityRole="header">{title}</T>}{children}</ScrollView></View></View></ToneCtx.Provider></Modal>;
 }
 /** 위아래로 굴려 고르는 숫자판. 눌러서도, 키보드 위아래로도 고를 수 있다 */
 const RH = 58;
