@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { randomUUID } from 'expo-crypto';
-import { addDays, range, ymd } from './lib/date';
+import { range, ymd } from './lib/date';
+import { streakNow } from './lib/growth';
 import { splitStorage } from './lib/split';
 import { sum, target, waterGoal, ZERO } from './lib/nutrition';
 import type { DayStat } from './lib/report';
@@ -107,4 +108,5 @@ export function dayStat(s: Data, date: string): DayStat {
 }
 export const daysBack = (s: Data, end: string, n: number) => range(end, n).map(d => dayStat(s, d));
 export const waterGoalOn = (s: Data, date: string) => waterGoal(weightOn(s, date));
-export function streak(s: Data) { let d = ymd(); if (!dayStat(s, d).logged) d = addDays(d, -1); let n = 0; while (dayStat(s, d).logged) { n++; d = addDays(d, -1); } return n; }
+/** 쉬는 날을 하루 지켜 준 연속 기록 */
+export const streak = (s: Pick<Data, 'meals'>) => streakNow(s).n;

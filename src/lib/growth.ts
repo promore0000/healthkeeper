@@ -123,8 +123,8 @@ export function dueOn(s: Grow, d: string): Due[] {
   if (weight) out.push({ key: `weight:${monday(d)}`, label: '이번 주 몸무게', n: COIN.weight });
   return out;
 }
-/** 오늘 받은 코인. 처음 받는 선물은 세지 않는다 */
-export const earnedOn = (coins: Coin[], day: string) => coins.reduce((a, c) => a + (c.n > 0 && c.key !== 'welcome' && ymd(new Date(c.at)) === day ? c.n : 0), 0);
+/** 오늘 받은 코인. 처음 받는 선물과 배틀 보상은 하루 상한에 세지 않는다 */
+export const earnedOn = (coins: Coin[], day: string) => coins.reduce((a, c) => a + (c.n > 0 && c.key !== 'welcome' && !c.key.startsWith('battle:') && ymd(new Date(c.at)) === day ? c.n : 0), 0);
 export type News = { type: 'coin'; n: number; label: string } | { type: 'badge'; id: string; name: string } | { type: 'mission'; id: string; name: string; coin: number } | { type: 'rest'; date: string } | { type: 'welcome'; n: number };
 export type Patch = Partial<Pick<Grow, 'coins' | 'badges' | 'rests' | 'missions' | 'owned' | 'room'>>;
 /** 저장된 값을 보고 새로 줄 코인, 배지, 미션을 한 번에 계산한다. 줄 것이 없으면 null.

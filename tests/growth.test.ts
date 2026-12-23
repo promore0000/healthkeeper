@@ -63,6 +63,7 @@ describe('마이룸', () => {
   const table = { id: 'f_table', x: 0.5, y: 0.8 }; const above = boxOf(table, 0)!.y / TALL - 0.03; const radio = settle({ id: 's_radio', x: 0.5, y: above }, [table]);
   it('소품은 탁자 위에 붙고 탁자보다 앞에 그린다', () => { expect(radio.y).toBeLessThan(0.8); expect(boxes([radio, table]).map(x => x.item.id)).toEqual(['f_table', 's_radio']); expect(settle({ id: 's_radio', x: 0.05, y: 0.3 }, [table]).y).toBeGreaterThan(HORIZON); });
   it('탁자를 옮기면 위에 올린 소품도 같이 간다', () => { const [r, t] = moveItem([radio, table], { ...table, x: 0.3, y: 0.7 }); expect(t.x).toBeCloseTo(0.3); expect(r.x).toBeCloseTo(0.3); expect(boxes([r, t]).map(x => x.item.id)).toEqual(['f_table', 's_radio']); expect(r.y).toBeLessThan(t.y); });
+  it('살짝 떠 있던 소품도 선반과 함께 움직인다', () => { const shelf = { id: 'w_shelf', x: 0.27, y: 0.3 }; const out = moveItem([shelf, { id: 's_plant', x: 0.16, y: 0.26 }], { ...shelf, x: 0.66, y: 0.38 }); expect(out[1].x).toBeCloseTo(out[0].x - 0.11); expect(out[1].y).toBeGreaterThan(0.3); expect(out[1].y).toBeLessThan(0.4); });
   it('탁자를 치우면 소품이 바닥으로 내려온다', () => { const b = boxes([{ ...radio, y: 0.35 }])[0]; expect((b.y + b.h) / TALL).toBeGreaterThan(HORIZON); });
   it('물건을 모두 사서 놓아도 방 안에 있다', () => { let all = GIFT_ROOM; for (const i of ITEMS.filter(x => x.place)) { const p = spotFor(i.id, all); all = [...all.filter(q => q.id !== i.id), p]; expect(p.x).toBeGreaterThan(0); expect(p.x).toBeLessThan(1); expect(p.y).toBeLessThanOrEqual(1); } });
 });

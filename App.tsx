@@ -27,7 +27,8 @@ let growing: ReturnType<typeof setTimeout> | undefined;
 function grow() {
   clearTimeout(growing); growing = setTimeout(() => {
     const s = useStore.getState(); if (!s.profile) return; const r = checkGrowth(s); if (!r) return;
-    s.set(r.patch); if (s.rewardsOn && r.news.length) { const t = newsLine(r.news); if (t) toast(t); }
+    s.set(r.patch); // 한 끼마다 뜨면 다른 알림을 덮는다. 배지와 미션처럼 드문 일만 알린다
+    if (s.rewardsOn && r.news.some(n => n.type !== 'coin')) { const t = newsLine(r.news); if (t) toast(t); }
   }, 400);
 }
 export default function App() {

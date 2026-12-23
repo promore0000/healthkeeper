@@ -80,7 +80,9 @@ export function settle(p: Placed, others: Placed[], ratio: Ratio = own): Placed 
   return { ...p, x, y: clamp(p.y, HORIZON + 0.03, 0.985) };
 }
 /** 물건 하나를 옮긴다. 가구나 선반이 움직이면 위에 올린 소품도 같이 간다 */
-export function moveItem(items: Placed[], next: Placed, ratio: Ratio = own): Placed[] {
+export function moveItem(from: Placed[], next: Placed, ratio: Ratio = own): Placed[] {
+  // 화면에 보이는 자리에서 시작한다. 저장된 값은 그림이 바뀌기 전의 자리일 수 있다
+  const items = from.map(p => (itemOf(p.id)?.place === 'small' ? settle(p, from.filter(q => q !== p), ratio) : p));
   const all = items.map((p, i) => boxOf(p, i, ratio)); const i = items.findIndex(p => p.id === next.id); const old = all[i]; if (!old) return items;
   const real = all.filter(b => !!b); const riders = old.item.top ? new Set(real.filter(b => b.item.place === 'small' && under(b, real) === old).map(b => b.item.id)) : new Set<string>();
   const put = settle(next, items.filter(p => p.id !== next.id && !riders.has(p.id)), ratio); const now = boxOf(put, i, ratio)!;
