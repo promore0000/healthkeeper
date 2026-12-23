@@ -15,7 +15,7 @@ interface Data {
   supplements: Supplement[]; taken: Record<string, string[]>; condition: Record<string, number>; diary: Record<string, Diary>;
   myFoods: Food[]; saved: SavedMeal[]; recent: Food[];
   fast: FastSession | null; fasts: FastRecord[]; schedule: FastSchedule;
-  reminders: Reminder[]; chat: ChatMsg[]; reports: AiReport[]; aiConsent: boolean; healthOn: boolean; plus: boolean; shareOk: boolean; freeAiConsent: boolean; blocked: string[];
+  reminders: Reminder[]; chat: ChatMsg[]; reports: AiReport[]; aiConsent: boolean; healthOn: boolean; plus: boolean; shareOk: boolean; freeAiConsent: boolean; plusAiConsent: boolean | null; blocked: string[];
 }
 const fresh = (): Data => ({
   userId: uid(), profile: null, date: ymd(), meals: {}, workouts: [], weights: {}, water: {}, steps: {},
@@ -24,7 +24,7 @@ const fresh = (): Data => ({
   reminders: [
     { id: 'weight', label: '몸무게 재기', hour: 7, minute: 30, on: false }, { id: 'water', label: '물 마시기', hour: 14, minute: 0, on: false }, { id: 'move', label: '운동하기', hour: 19, minute: 0, on: false },
   ],
-  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, blocked: [],
+  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, plusAiConsent: null, blocked: [],
 });
 interface Actions {
   set: (p: Partial<Data>) => void;

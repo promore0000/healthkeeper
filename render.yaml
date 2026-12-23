@@ -23,6 +23,10 @@ services:
         value: gemini
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_PAID_KEY
+        sync: false # Plus 전용. 결제를 연결한 별도 프로젝트의 키
+      - key: PLUS_LIMIT
+        value: "30"
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: RC_SECRET_KEY

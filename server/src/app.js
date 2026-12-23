@@ -11,57 +11,59 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Gemini 무료 API를 쓸 수 없는 지역: EEA, 스위스, 영국
 const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB'.split(' '));
 /** ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
-export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', shared = null, adminKey = '' }) {
-  const L = { free: 3, plus: 60, ip: 40, total: 2000, share: 20, ...limits };
-  let day = today(); let used = new Map(); let total = 0;
+export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', aiPlus = null, shared = null, adminKey = '' }) {
+  const L = { free: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
+  let day = today(); let used = new Map(); let total = 0; let plusTotal = 0;
   const bump = (k, max) => { const n = used.get(k) ?? 0; if (n >= max) return false; used.set(k, n + 1); return true; };
   const app = express();
   app.set('trust proxy', 1); app.disable('x-powered-by');
   app.use((req, res, next) => { res.set({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,x-user-id', 'x-content-type-options': 'nosniff' }); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
   app.use(express.json({ limit: '4mb' }));
-  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, shared: !!shared }));
-  for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, provider)));
+  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, shared: !!shared, plus: !!aiPlus }));
+  for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, provider, !!aiPlus)));
 
   if (webDir) app.use(express.static(webDir, { setHeaders: (res, p) => res.set('cache-control', p.endsWith('index.html') ? 'no-cache' : 'public, max-age=86400') }));
 
   const guard = async (req, res, next) => {
     const id = req.get('x-user-id') ?? ''; if (!UUID.test(id)) return res.status(401).json({ error: '잘못된 요청이에요.' });
     if (!aiReady) return res.status(503).json({ error: 'AI 키가 아직 연결되지 않았어요. 운영자가 설정을 마치면 바로 쓸 수 있어요.' });
-    if (provider === 'gemini' && NO_FREE.has(req.get('cf-ipcountry') ?? '')) return res.status(503).json({ error: '이 지역에서는 AI 기능을 쓸 수 없어요.' });
-    if (day !== today()) { day = today(); used = new Map(); total = 0; }
-    const plus = await isPlus(id).catch(() => false);
-    if (total >= L.total) return res.status(429).json({ error: '오늘은 이용이 많아 AI 기능을 잠시 쉬고 있어요. 내일 다시 이용해 주세요.' });
+    const plus = await isPlus(id).catch(e => { console.error('plus', e?.message); return false; });
+    // Plus는 유료 AI를 따로 쓴다. 무료 한도와 섞이지 않는다
+    const paid = plus && !!aiPlus; req.ai = paid ? aiPlus : ai; req.paid = paid;
+    if (!paid && provider === 'gemini' && NO_FREE.has(req.get('cf-ipcountry') ?? '')) return res.status(503).json({ error: '이 지역에서는 AI 기능을 쓸 수 없어요.' });
+    if (day !== today()) { day = today(); used = new Map(); total = 0; plusTotal = 0; }
+    if (paid ? plusTotal >= L.plusTotal : total >= L.total) return res.status(429).json({ error: '오늘은 이용이 많아 AI 기능을 잠시 쉬고 있어요. 내일 다시 이용해 주세요.' });
     const ip = 'ip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16);
     if (!plus && !bump(ip, L.ip)) return res.status(429).json({ error: '잠시 후 다시 이용해 주세요.' });
     if (!bump(id, plus ? L.plus : L.free)) return res.status(402).json({ error: plus ? '오늘 사용할 수 있는 횟수를 모두 썼어요. 내일 다시 이용해 주세요.' : `무료 AI ${L.free}회를 모두 썼어요. 내일 다시 쓰거나 Plus로 계속할 수 있어요.` });
-    total++; req.refund = () => { used.set(id, Math.max(0, (used.get(id) ?? 1) - 1)); total--; };
+    if (paid) plusTotal++; else total++; req.refund = () => { used.set(id, Math.max(0, (used.get(id) ?? 1) - 1)); if (paid) plusTotal--; else total--; };
     next();
   };
   const run = f => async (req, res) => {
-    try { const out = await f(req.body ?? {}); if (!out) { req.refund(); return res.status(400).json({ error: '내용을 입력해 주세요.' }); } res.json(out); }
+    try { const out = await f(req.body ?? {}, req.ai, req.paid); if (!out) { req.refund(); return res.status(400).json({ error: '내용을 입력해 주세요.' }); } res.json(out); }
     catch (e) { req.refund(); console.error('ai', e?.status ?? '', e?.message); if (e?.busy) return res.status(429).json({ error: '지금은 무료 AI 사용량이 다 찼어요. 잠시 후나 내일 다시 이용해 주세요.' }); res.status(502).json({ error: '지금은 답을 가져오지 못했어요.' }); }
   };
 
-  app.post('/v1/meal', guard, run(async b => {
+  app.post('/v1/meal', guard, run(async (b, ai) => {
     const text = clip(b.text, 500); const image = typeof b.image === 'string' && b.image.length < 3500000 && /^[A-Za-z0-9+/=]+$/.test(b.image) ? b.image : '';
     if (!text && !image) return null;
     const content = [...(image ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }] : []), { type: 'text', text: mealText(text, clip(b.before, 500)) }];
     return shapeMeal(JSON.parse(await ai({ system: mealSystem, messages: [{ role: 'user', content }], schema: mealSchema, maxTokens: 1500 })));
   }));
-  app.post('/v1/workout', guard, run(async b => {
+  app.post('/v1/workout', guard, run(async (b, ai) => {
     const text = clip(b.text, 500); if (!text) return null;
     return shapeWorkout(JSON.parse(await ai({ system: workoutSystem, messages: [{ role: 'user', content: text }], schema: workoutSchema, maxTokens: 800 })));
   }));
-  app.post('/v1/coach', guard, run(async b => {
+  app.post('/v1/coach', guard, run(async (b, ai, paid) => {
     const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12).map(m => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: clip(m?.text, m?.role === 'assistant' ? 1800 : 1000) })).filter(m => m.content);
     while (msgs.length && msgs[0].role !== 'user') msgs.shift();
     if (!msgs.length || msgs.at(-1).role !== 'user') return null;
-    // 무료 Gemini에는 개인 기록을 보내지 않는다. 앱이 보내더라도 버린다.
-    const system = provider === 'gemini' ? `${coachPublic}\n현재 한국 시각: ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16)}` : `${coachSystem}\n\n<user_data>\n${clip(b.context, 3000).replace(/[<>]/g, '')}\n</user_data>`;
+    // 무료 Gemini에는 개인 기록을 보내지 않는다. 앱이 보내더라도 버린다. Plus도 동의해서 앱이 보낸 때만 쓴다.
+    const system = (provider === 'gemini' && !paid) || (paid && !clip(b.context, 3000)) ? `${coachPublic}\n현재 한국 시각: ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16)}` : `${coachSystem}\n\n<user_data>\n${clip(b.context, 3000).replace(/[<>]/g, '')}\n</user_data>`;
     const out = shapeCoach(await ai({ system, messages: msgs, schema: coachSchema, maxTokens: 2500, fast: true })); if (!out.text) throw new Error('empty'); return out;
   }));
-  app.post('/v1/report', guard, run(async b => {
-    const c = clip(b.context, 3000); if (!c || provider === 'gemini') return null;
+  app.post('/v1/report', guard, run(async (b, ai, paid) => {
+    const c = clip(b.context, 3000); if (!c || (provider === 'gemini' && !paid)) return null;
     return shapeReport(JSON.parse(await ai({ system: reportSystem, messages: [{ role: 'user', content: c }], schema: reportSchema, maxTokens: 800 })));
   }));
   // ---- 식단 공유 ----
@@ -71,7 +73,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     if (req.params.id && !UUID.test(req.params.id)) return res.status(404).json({ error: '찾을 수 없어요.' }); next();
   };
   const safe = f => async (req, res) => { try { await f(req, res); } catch (e) { console.error('shared', e?.message); if (!res.headersSent) res.status(500).json({ error: '잠시 후 다시 시도해 주세요.' }); } };
-  const roll = () => { if (day !== today()) { day = today(); used = new Map(); total = 0; } };
+  const roll = () => { if (day !== today()) { day = today(); used = new Map(); total = 0; plusTotal = 0; } };
   app.get('/v1/shared', who, safe(async (req, res) => res.json({ items: await shared.find(req.user, clip(req.query.q, 30)) })));
   app.post('/v1/shared', who, safe(async (req, res) => {
     const b = req.body ?? {}; const v = shared.check(b); if (typeof v === 'string') return res.status(400).json({ error: v });

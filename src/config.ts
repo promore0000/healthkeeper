@@ -13,6 +13,9 @@ export const config = {
   entitlement: 'plus',
   /** Gemini 무료 API: 개인 기록을 보내지 않고, 만 18세 이상만 쓴다. 서버의 제공사와 같아야 한다. */
   freeAi: process.env.EXPO_PUBLIC_AI === 'gemini',
+  /** Plus에서 유료 AI로 내 기록을 보고 답한다. 서버에 GEMINI_PAID_KEY를 넣은 뒤에만 켠다 */
+  plusAi: process.env.EXPO_PUBLIC_PLUS_AI === '1',
+  plusLimit: 30,
   aiName: process.env.EXPO_PUBLIC_AI === 'gemini' ? 'Google Gemini' : 'Anthropic',
   minAge: process.env.EXPO_PUBLIC_AI === 'gemini' ? 18 : 14,
 };

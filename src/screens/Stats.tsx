@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { addDays, monday, parse, range, short, WEEK, ymd } from '../lib/date'; import { macroPct, ZERO, add } from '../lib/nutrition'; import { score, smooth, tips } from '../lib/report';
-import { daysBack, dayStat, goalOn, useStore, waterGoalOn } from '../store'; import { config } from '../config'; import { useNav } from '../nav'; import { aiContext, askConsent } from '../lib/ai'; import { api } from '../services/api'; import { aiError } from './Ai';
+import { daysBack, dayStat, goalOn, useStore, waterGoalOn } from '../store'; import { config } from '../config'; import { useNav } from '../nav'; import { aiContext, askConsent, askPersonal, canPersonal } from '../lib/ai'; import { api } from '../services/api'; import { aiError } from './Ai';
 import { Bar, Btn, Card, Empty, s as S, Screen, Section, Seg, T } from '../ui/kit'; import { KcalChart, Ring, WeightChart } from '../ui/Charts'; import { Keepy } from '../ui/Keepy'; import { C, MACRO } from '../ui/theme';
 export function Stats() {
   const st = useStore(); const nav = useNav(); const today = ymd(); const [n, setN] = useState(30); const [m, setM] = useState(7); const goal = goalOn(st, today);
@@ -22,14 +22,14 @@ export function Stats() {
 }
 export function Report() {
   const st = useStore(); const nav = useNav(); const [back, setBack] = useState(1); const [busy, setBusy] = useState(false); const start = addDays(monday(ymd()), -7 * back), end = addDays(start, 6); const days = range(end, 7).map(d => dayStat(st, d)); const goal = goalOn(st, end); const sc = score(days, goal, waterGoalOn(st, end)); const ai = st.reports.find(r => r.week === start);
-  const make = async () => { if (!(await askConsent())) return; setBusy(true); try { const r = await api.report(aiContext(end)); st.set({ reports: [{ ...r, week: start }, ...useStore.getState().reports.filter(x => x.week !== start)].slice(0, 26) }); } catch (e) { setBusy(false); await aiError(e, nav); } finally { setBusy(false); } };
+  const make = async () => { if (!st.plus && config.freeAi) { nav.navigate('Plus'); return; } if (!(await askConsent()) || (!canPersonal() && !(await askPersonal()))) return; setBusy(true); try { const r = await api.report(aiContext(end)); st.set({ reports: [{ ...r, week: start }, ...useStore.getState().reports.filter(x => x.week !== start)].slice(0, 26) }); } catch (e) { setBusy(false); await aiError(e, nav); } finally { setBusy(false); } };
   return (
     <Screen title="주간 리포트">
       <View style={S.between}><Btn title="이전 주" kind="soft" onPress={() => setBack(back + 1)} style={{ minHeight: 44 }} /><T v="strong">{short(start)} ~ {short(end)}</T><Btn title="다음 주" kind="soft" off={back <= 1} onPress={() => setBack(back - 1)} style={{ minHeight: 44 }} /></View>
       <View style={{ backgroundColor: C.green, borderRadius: 28, padding: 26, alignItems: 'center', gap: 6 }}><Keepy size={150} mood={sc.total >= 80 ? 'proud' : sc.total >= 50 ? 'great' : 'good'} body={C.glass} liquid={C.fire} level={sc.total / 100} face={C.ink} /><T v="big" c={C.white}>{sc.total}<T c={C.glass}>점</T></T><T c={C.glass} style={{ textAlign: 'center' }}>{!sc.days ? '이 주에는 식사 기록이 없어요' : sc.total >= 80 ? '몸을 정말 잘 돌본 한 주였어요' : sc.total >= 50 ? '좋은 흐름을 만들어가고 있어요' : '작은 기록부터 다시 시작해요'}</T></View>
       <Section title="점수 구성"><Card>{sc.parts.map(p => <View key={p.name} style={{ gap: 6 }}><View style={S.between}><T v="strong">{p.name}</T><T v="sub">{p.score} / {p.max}</T></View><Bar v={p.score / p.max} color={C.green} /><T v="sub">{p.note}</T></View>)}</Card><T v="tiny">적게 먹는다고 점수가 오르지 않아요. 목표에 가까울수록 높아요.</T></Section>
       <Section title="다음 주에 해볼 것"><Card>{tips(sc, days, goal).map(t => <T key={t}>{t}</T>)}</Card></Section>
-      {sc.days > 0 && !config.freeAi && <Section title="키피의 분석">{ai ? <Card><T>{ai.summary}</T><T v="strong">잘한 점</T>{ai.good.map(x => <T key={x} v="sub">{x}</T>)}<T v="strong">바꿔볼 점</T>{ai.improve.map(x => <T key={x} v="sub">{x}</T>)}</Card> : <Btn title="AI 분석 받기" icon="spark" busy={busy} onPress={make} />}</Section>}
+      {sc.days > 0 && (!config.freeAi || config.plusAi) && <Section title="키피의 분석">{ai ? <Card><T>{ai.summary}</T><T v="strong">잘한 점</T>{ai.good.map(x => <T key={x} v="sub">{x}</T>)}<T v="strong">바꿔볼 점</T>{ai.improve.map(x => <T key={x} v="sub">{x}</T>)}</Card> : <Btn title={config.freeAi && !st.plus ? 'Plus로 AI 분석 받기' : 'AI 분석 받기'} icon="spark" busy={busy} onPress={make} />}</Section>}
     </Screen>
   );
 }

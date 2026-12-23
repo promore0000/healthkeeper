@@ -13,7 +13,7 @@ const DOC = {
     ['서비스', '헬스키퍼는 식단과 운동을 기록하고 일반적인 건강 정보를 제공하는 앱이에요. 의료기기가 아니며 진단이나 치료를 대신하지 않아요.'],
     ['영양 정보와 AI 답변', '칼로리와 영양소, AI 답변은 추정값이라 실제와 다를 수 있어요. 질환이 있거나 임신 중이라면 먼저 의료진과 상의하세요.'],
     ['식단 공유 규칙', '직접 먹거나 만든 음식의 기록만 공유해 주세요. 욕설, 광고, 개인정보, 음식과 관련 없는 사진, 굶기나 구토를 부추기는 내용은 허용하지 않아요. 부적절한 기록은 앱에서 신고하고 공유한 사람을 차단할 수 있어요. 신고가 쌓이면 자동으로 숨기고, 운영자가 24시간 안에 확인해 삭제하거나 이용을 제한해요. 공유한 영양 정보는 다른 사용자가 자신의 기록에 가져갈 수 있어요.'],
-    ['구독', '헬스키퍼 Plus는 자동 갱신 구독이에요. 결제는 Apple 또는 Google 계정으로 청구되고, 현재 기간이 끝나기 24시간 전까지 해지하지 않으면 갱신돼요. 스토어 계정 설정에서 언제든 해지할 수 있어요.'],
+    ['구독', '헬스키퍼 Plus는 자동 갱신 구독이에요. 결제는 Apple 또는 Google 계정으로 청구되고, 현재 기간이 끝나기 24시간 전까지 해지하지 않으면 갱신돼요. 스토어 계정 설정에서 언제든 해지할 수 있고, 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요. 환불은 결제한 스토어의 정책과 관련 법에 따라 처리돼요. 하루 이용 횟수 등 Plus의 내용은 구독 화면에 적혀 있어요.'],
     ['미성년자', '미성년자는 법정대리인의 동의를 받고 구독해야 해요. 동의 없이 결제했다면 취소할 수 있어요.'],
     ['문의', `운영자: ${OWNER}, 문의: ${MAIL}`]]],
   support: ['고객 지원', [['문의하기', `사용 중 불편한 점은 ${MAIL}(으)로 보내주세요.`], ['구독 해지', 'iPhone은 설정 > 내 이름 > 구독, Android는 Play 스토어 > 프로필 > 결제 및 정기 결제에서 해지할 수 있어요.'], ['기록 옮기기', '내 정보의 기록 내보내기로 전체 기록을 파일로 받을 수 있어요.']]],
@@ -23,4 +23,6 @@ const forFree = d => ({ ...d,
   privacy: [d.privacy[0], d.privacy[1].map(([h, p]) => h.startsWith('AI 기능') ? FREE_AI : [h, p.replace('AI 제공사 Anthropic이', 'Google Gemini가').replace(' AI 기능에 동의하셨다면 체중과 운동 시간이 위 요약에 포함될 수 있어요.', ' AI에는 보내지 않아요.')])],
   terms: [d.terms[0], [['이용 연령', '만 18세 이상만 이용할 수 있어요.'], ...d.terms[1].filter(([h]) => h !== '미성년자')]],
 });
-export const page = (k, provider) => { const [t, s] = (provider === 'gemini' ? forFree(DOC) : DOC)[k]; return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t} | 헬스키퍼</title><style>body{font:16px/1.7 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:32px 20px 64px;color:#14302a}h1{font-size:28px}h2{font-size:18px;margin:28px 0 4px}p{margin:0}</style><h1>헬스키퍼 ${t}</h1>${s.map(([h, p]) => `<h2>${h}</h2><p>${esc(p)}</p>`).join('')}</html>`; };
+const PLUS_AI = ['Plus의 AI 기능', 'Plus 이용자가 따로 동의하신 경우에만, 나이대, 성별, 키, 체중, 목표, 건강 상태 확인 여부, 최근 7일의 식사·운동·물 기록 요약을 질문과 함께 Google(미국)의 Gemini 유료 API에 보내 내 기록에 맞춘 답을 만들어요. 유료 API에 보낸 내용은 Google이 제품 개선에 쓰지 않으며, 부정 사용을 막기 위해 일정 기간 보관할 수 있어요. 이름과 일기는 보내지 않아요. 동의하지 않아도 Plus의 다른 기능은 쓸 수 있어요.'];
+const withPlus = d => ({ ...d, privacy: [d.privacy[0], d.privacy[1].flatMap(([h, p]) => h.startsWith('AI 기능') ? [[h, p.replace('이름은 보내지 않아요. 무료', '이름은 보내지 않아요(아래 Plus 동의는 예외). 무료')], PLUS_AI] : [[h, p.replace(' AI에는 보내지 않아요.', ' 동의한 Plus 이용자의 체중과 운동 시간만 아래 요약에 포함될 수 있어요.').replace('아래 요약', 'Plus의 AI 요약')]])] });
+export const page = (k, provider, plus = false) => { const base = provider === 'gemini' ? forFree(DOC) : DOC; const [t, s] = (plus && provider === 'gemini' ? withPlus(base) : base)[k]; return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t} | 헬스키퍼</title><style>body{font:16px/1.7 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:32px 20px 64px;color:#14302a}h1{font-size:28px}h2{font-size:18px;margin:28px 0 4px}p{margin:0}</style><h1>헬스키퍼 ${t}</h1>${s.map(([h, p]) => `<h2>${h}</h2><p>${esc(p)}</p>`).join('')}</html>`; };

@@ -7,10 +7,17 @@ import { score } from './report'; import { waterGoalOn } from '../store';
 export async function askConsent(): Promise<boolean> {
   const age = useStore.getState().profile?.age ?? 0;
   if (age < config.minAge) { await alert('AI 기능을 쓸 수 없어요', `AI 기능은 만 ${config.minAge}세부터 쓸 수 있어요.`); return false; }
-  if (config.freeAi) return askFree();
+  if (config.freeAi) { if (!(await askFree())) return false; const s = useStore.getState(); if (config.plusAi && s.plus && s.plusAiConsent === null) await askPersonal(); return true; }
   if (useStore.getState().aiConsent) return true;
   const y = await confirm({ title: 'AI 기능을 켤까요?', ok: '동의하고 켜기', body: '답변을 만들기 위해 아래 정보를 AI 제공사 Anthropic(미국)에 보내요.\n\n• 직접 입력한 글과 선택한 음식 사진\n• 나이대, 성별, 키, 체중, 목표, 건강 상태 확인 여부\n• 최근 7일의 식사, 운동, 물 기록 요약\n\n이름과 일기는 보내지 않아요. 동의하지 않아도 다른 기능은 모두 쓸 수 있고, 내 정보에서 언제든 끌 수 있어요.' });
   if (y) { useStore.getState().set({ aiConsent: true }); toast('AI 기능을 켰어요'); } return y;
+}
+/** 내 기록을 AI에 보내도 되는 상태: 유료 AI를 쓰는 Plus이고, 따로 동의했을 때만 */
+export const canPersonal = (s = useStore.getState()) => !config.freeAi || (config.plusAi && s.plus && s.plusAiConsent === true);
+/** 기록을 보낼지는 켜고 끌 수 있고, 거절해도 AI는 그대로 쓴다 */
+export async function askPersonal(): Promise<boolean> {
+  const y = await confirm({ title: '내 기록을 보고 답할까요?', ok: '동의하기', body: '더 정확한 답을 위해 질문과 함께 아래 정보를 Google(미국)의 Gemini 유료 API에 보내요.\n\n• 나이대, 성별, 키, 체중, 목표, 건강 상태 확인 여부\n• 최근 7일의 식사, 운동, 물 기록 요약\n\n유료 API에 보낸 내용은 Google이 제품 개선에 쓰지 않아요. 이름과 일기는 보내지 않아요. 동의하지 않아도 Plus를 쓸 수 있고, 내 정보에서 언제든 바꿀 수 있어요.' });
+  useStore.getState().set({ plusAiConsent: y }); return y;
 }
 async function askFree(): Promise<boolean> {
   if (useStore.getState().freeAiConsent) return true;
@@ -19,7 +26,7 @@ async function askFree(): Promise<boolean> {
 }
 /** AI에 보낼 최소한의 요약. 이름과 일기는 넣지 않는다. */
 export function aiContext(end = ymd()): string {
-  const s = useStore.getState(), p = s.profile; if (!p || config.freeAi) return ''; const kg = weightOn(s, end), g = goalOn(s, end), days = daysBack(s, end, 7), sc = score(days, g, waterGoalOn(s, end));
+  const s = useStore.getState(), p = s.profile; if (!p || !canPersonal(s)) return ''; const kg = weightOn(s, end), g = goalOn(s, end), days = daysBack(s, end, 7), sc = score(days, g, waterGoalOn(s, end));
   const goalName = { lose: '감량', keep: '유지', gain: '증량' }[p.goal];
   const today = days[days.length - 1]; const now = new Date();
   return [
