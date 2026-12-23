@@ -9,8 +9,8 @@ permissions:
   contents: read
 jobs:
   app:
-    runs-on: macos-26
-    timeout-minutes: 90
+    runs-on: macos-26-intel # Apple 칩 서버는 자주 꽉 찬다
+    timeout-minutes: 150
     env:
       EXPO_PUBLIC_API_URL: https://healthkeeper-bknw.onrender.com
       EXPO_PUBLIC_AI: gemini
@@ -33,7 +33,7 @@ jobs:
       - name: 만들기
         run: |
           set -o pipefail; cd ios; W=$(ls -d *.xcworkspace | head -1); S="${W%.xcworkspace}"; echo "$W"
-          xcodebuild -workspace "$W" -scheme "$S" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E 'error:|❌|fatal' "$RUNNER_TEMP/build.log" | sort -u | head -40; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+          xcodebuild -workspace "$W" -scheme "$S" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E 'error:|❌|fatal' "$RUNNER_TEMP/build.log" | sort -u | head -40; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
           A=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1); ditto "$A" "$RUNNER_TEMP/harukkini.app"; du -sh "$A"; plutil -p "$A/Info.plist" | grep -E 'CFBundleDisplayName|CFBundleIdentifier|MinimumOS|UsageDescription'
       - name: 시뮬레이터에서 켜 보기
         run: |
