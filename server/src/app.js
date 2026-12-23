@@ -1,5 +1,6 @@
 import express from 'express';
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { checkSchema, checkSystem, coachPublic, coachSystem, mealSchema, mealSystem, reportSchema, reportSystem, workoutSchema, workoutSystem } from './prompts.js';
 import { clip, mealText, shapeMeal, shapeReport, shapeWorkout } from './shape.js';
 import { page } from './pages.js';
@@ -74,6 +75,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   app.get('/v1/shared', who, safe(async (req, res) => res.json({ items: await shared.find(req.user, clip(req.query.q, 30)) })));
   app.post('/v1/shared', who, safe(async (req, res) => {
     const b = req.body ?? {}; const v = shared.check(b); if (typeof v === 'string') return res.status(400).json({ error: v });
+    if (await shared.banned(req.user)) return res.status(403).json({ error: '운영 규칙을 어겨 식단 공유가 제한됐어요. 기록 기능은 계속 쓸 수 있어요.' });
     roll(); const ip = 'sip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16);
     if (!bump('share:' + req.user, L.share) || !bump(ip, L.share * 3)) return res.status(429).json({ error: `하루에 ${L.share}개까지 공유할 수 있어요.` });
     const image = typeof b.image === 'string' && b.image.length < 700000 && /^\/9j[A-Za-z0-9+/=]+$/.test(b.image) ? b.image : ''; let photo = null, note = '';
@@ -93,9 +95,22 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   app.post('/v1/shared/:id/report', who, safe(async (req, res) => { roll(); if (!bump('report:' + req.user, 20)) return res.status(429).json({ error: '내일 다시 신고해 주세요.' }); await shared.report(req.user, req.params.id, req.body?.reason); res.json({ ok: true }); }));
   app.delete('/v1/shared', who, safe(async (req, res) => { await shared.removeAll(req.user); res.json({ ok: true }); }));
   app.delete('/v1/shared/:id', who, safe(async (req, res) => { (await shared.remove(req.user, req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ error: '찾을 수 없어요.' }); }));
-  const admin = (req, res, next) => (shared && adminKey.length >= 16 && req.get('x-admin-key') === adminKey ? next() : res.sendStatus(404));
-  app.get('/admin/shared', admin, safe(async (_q, res) => res.json({ items: await shared.reported() })));
-  app.post('/admin/shared/:id/:action', admin, safe(async (req, res) => { if (!UUID.test(req.params.id) || !['delete', 'restore'].includes(req.params.action)) return res.sendStatus(404); await shared.moderate(req.params.id, req.params.action); res.json({ ok: true }); }));
+  // ---- 관리자 ----
+  const dig = v => createHash('sha256').update(v).digest(); const tries = new Map();
+  const admin = (req, res, next) => {
+    res.set('cache-control', 'no-store'); if (!shared || adminKey.length < 16) return res.status(503).json({ error: '관리자 기능이 꺼져 있어요.' });
+    const ip = req.get('cf-connecting-ip') ?? req.ip ?? ''; const t = tries.get(ip); const open = !t || t.until < Date.now();
+    if (!open && t.n >= 10) return res.status(429).json({ error: '여러 번 틀려서 잠시 막았어요. 1시간 뒤에 다시 해주세요.' });
+    if (timingSafeEqual(dig(req.get('x-admin-key') ?? ''), dig(adminKey))) { tries.delete(ip); return next(); }
+    if (tries.size > 5000) tries.clear(); tries.set(ip, { n: open ? 1 : t.n + 1, until: open ? Date.now() + 3600e3 : t.until }); res.status(401).json({ error: '관리자 키가 맞지 않아요.' });
+  };
+  const adminFile = f => (_q, res) => res.set({ 'cache-control': 'no-cache', 'x-robots-tag': 'noindex', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" }).sendFile(fileURLToPath(new URL('../admin/' + f, import.meta.url)));
+  app.get('/admin', adminFile('index.html')); app.get('/admin/app.js', adminFile('app.js'));
+  app.get('/admin/api/summary', admin, safe(async (_q, res) => { roll(); res.json({ ...await shared.adminSummary(), ai: { used: total, limit: L.total, on: aiReady } }); }));
+  app.get('/admin/api/items', admin, safe(async (req, res) => { const v = req.query.view; if (!['reported', 'hidden', 'all'].includes(v)) return res.sendStatus(400); res.json({ items: await shared.adminList(v, clip(req.query.q, 30)) }); }));
+  app.get('/admin/api/items/:id/photo', admin, safe(async (req, res) => { const p = UUID.test(req.params.id) ? await shared.adminPhoto(req.params.id) : null; p ? res.type('jpeg').send(p) : res.sendStatus(404); }));
+  app.post('/admin/api/items/:id/:action', admin, safe(async (req, res) => { if (!UUID.test(req.params.id) || !['delete', 'restore', 'hide'].includes(req.params.action)) return res.sendStatus(404); await shared.moderate(req.params.id, req.params.action); res.json({ ok: true }); }));
+  app.post('/admin/api/authors/:author/:action', admin, safe(async (req, res) => { if (!/^[0-9a-f]{20}$/.test(req.params.author) || !['ban', 'unban'].includes(req.params.action)) return res.sendStatus(404); await shared.ban(req.params.author, req.params.action === 'ban'); res.json({ ok: true }); }));
 
   const seen = new Map();
   app.get('/v1/foods', async (req, res) => {

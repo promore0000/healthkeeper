@@ -10,6 +10,7 @@ export async function createShared(db) {
     `create table if not exists shares (id uuid primary key, author text not null, title text not null, foods jsonb not null, search text not null, photo bytea, uses int not null default 0, hidden boolean not null default false, created timestamptz not null default now())`,
     `create index if not exists shares_author on shares(author)`,
     `create table if not exists share_marks (share uuid not null references shares(id) on delete cascade, who text not null, kind text not null, reason text, created timestamptz not null default now(), primary key (share, who, kind))`,
+    `create table if not exists share_bans (author text primary key, created timestamptz not null default now())`,
   ]) await db.query(q);
   const out = me => r => ({ id: r.id, title: r.title, foods: r.foods, photo: r.photo, uses: r.uses, mine: r.author === me, author: r.author });
   const COLS = 'id, author, title, foods, (photo is not null) as photo, uses';
@@ -29,7 +30,7 @@ export async function createShared(db) {
     },
     async find(user, q) {
       const k = norm(q).replace(/[\\%_]/g, '\\$&'); const me = authorOf(user);
-      const r = await db.query(`select ${COLS} from shares where not hidden and ($1 = '' or search like '%' || $1 || '%') and not exists (select 1 from share_marks m where m.share = shares.id and m.who = $2 and m.kind = 'report') order by uses desc, created desc limit 30`, [k, me]);
+      const r = await db.query(`select ${COLS} from shares where not hidden and ($1 = '' or search like '%' || $1 || '%') and not exists (select 1 from share_marks m where m.share = shares.id and m.who = $2 and m.kind in ('report', 'done')) order by uses desc, created desc limit 30`, [k, me]);
       return r.rows.map(out(me));
     },
     async photo(id) { const r = await db.query('select photo from shares where id = $1 and not hidden', [id]); return r.rows[0]?.photo ? Buffer.from(r.rows[0].photo) : null; },
@@ -43,7 +44,33 @@ export async function createShared(db) {
     },
     async remove(user, id) { return (await db.query('delete from shares where id = $1 and author = $2 returning id', [id, authorOf(user)])).rows.length > 0; },
     async removeAll(user) { const me = authorOf(user); await db.query('delete from shares where author = $1', [me]); await db.query('delete from share_marks where who = $1', [me]); },
-    async reported() { return (await db.query(`select ${COLS}, hidden, (select json_agg(m.reason) from share_marks m where m.share = shares.id and m.kind = 'report') as reasons from shares where hidden or exists (select 1 from share_marks m where m.share = shares.id and m.kind = 'report') order by created desc limit 100`)).rows; },
-    async moderate(id, action) { if (action === 'delete') await db.query('delete from shares where id = $1', [id]); else { await db.query(`delete from share_marks where share = $1 and kind = 'report'`, [id]); await db.query('update shares set hidden = false where id = $1', [id]); } },
+    async banned(user) { return (await db.query('select 1 from share_bans where author = $1', [authorOf(user)])).rows.length > 0; },
+    // ---- 운영자용 ----
+    async adminList(view, q) {
+      const where = { reported: `exists (select 1 from share_marks m where m.share = shares.id and m.kind = 'report')`, hidden: 'hidden', all: 'true' }[view];
+      const r = await db.query(`select ${COLS}, hidden, created, exists (select 1 from share_bans b where b.author = shares.author) as banned,
+        (select coalesce(json_agg(json_build_object('reason', m.reason, 'at', m.created) order by m.created), '[]'::json) from share_marks m where m.share = shares.id and m.kind = 'report') as reports
+        from shares where ${where} and ($1 = '' or search like '%' || $1 || '%')
+        order by ${view === 'reported' ? `(select min(m.created) from share_marks m where m.share = shares.id and m.kind = 'report')` : 'created desc'} limit 100`, [norm(q).replace(/[\\%_]/g, '\\$&')]);
+      return r.rows;
+    },
+    async adminSummary() {
+      const r = await db.query(`select (select count(*)::int from shares) as total, (select count(*)::int from shares where created > now() - interval '24 hours') as fresh, (select count(*)::int from shares where hidden) as hidden,
+        (select count(distinct share)::int from share_marks where kind = 'report') as reported, (select count(distinct share)::int from share_marks where kind = 'report' and created < now() - interval '24 hours') as late, pg_database_size(current_database())::float8 as bytes`);
+      return { ...r.rows[0], bans: (await db.query('select author, created from share_bans order by created desc limit 200')).rows };
+    },
+    async adminPhoto(id) { const r = await db.query('select photo from shares where id = $1', [id]); return r.rows[0]?.photo ? Buffer.from(r.rows[0].photo) : null; },
+    async moderate(id, action) {
+      if (action === 'delete') return void await db.query('delete from shares where id = $1', [id]);
+      // 처리한 신고는 done으로 남겨서, 신고한 사람에게는 계속 보이지 않게 한다
+      await db.query(`delete from share_marks d using share_marks r where d.share = $1 and d.kind = 'done' and r.share = d.share and r.who = d.who and r.kind = 'report'`, [id]);
+      await db.query(`update share_marks set kind = 'done' where share = $1 and kind = 'report'`, [id]);
+      await db.query('update shares set hidden = $2 where id = $1', [id, action === 'hide']);
+    },
+    async ban(author, on) {
+      if (!on) return void await db.query('delete from share_bans where author = $1', [author]);
+      await db.query('insert into share_bans (author) values ($1) on conflict do nothing', [author]);
+      for (const r of (await db.query('select id from shares where author = $1', [author])).rows) await this.moderate(r.id, 'hide');
+    },
   };
 }

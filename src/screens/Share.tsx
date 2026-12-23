@@ -19,9 +19,11 @@ export function SharedList({ items, msg, q, slot, date, limit }: { items: Shared
   const nav = useNav(); if (!items) return <Card><ActivityIndicator color={C.green} /></Card>; const list = limit ? items.slice(0, limit) : items;
   return <Card style={{ paddingVertical: 4 }}>{list.length ? list.map((x, i) => { const p = sharedPhoto(x); return <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{p && <Image source={{ uri: p }} accessibilityLabel={`${x.title} 사진`} style={{ width: 52, height: 52, borderRadius: 13, backgroundColor: C.soft }} />}<View style={{ flex: 1 }}><Row last={i === list.length - 1} title={x.title} sub={`${x.sample ? '예시, ' : x.mine ? '내가 공유함, ' : ''}${x.foods.length > 1 ? `음식 ${x.foods.length}개` : x.foods[0].serving}${x.uses ? `, ${x.uses}명이 가져감` : ''}`} right={`${Math.round(sum(eaten(x)).kcal)}kcal`} onPress={() => nav.navigate('Shared', { item: x, slot, date })} /></View></View>; }) : <Empty text={msg || (q.trim() ? `'${q.trim()}'을(를) 공유한 사람이 아직 없어요.\n기록한 뒤 첫 번째로 공유해 보세요.` : '아직 공유된 식단이 없어요.')} />}</Card>;
 }
+const REASONS = ['영양 정보가 틀려요', '음식과 관련 없어요', '불쾌하거나 부적절해요', '광고나 개인정보가 있어요'];
 export function Shared() {
   const { item: x, slot, date } = useRoute<RouteProp<Stack, 'Shared'>>().params; const nav = useNav(); const st = useStore(); const [foods] = useState(() => eaten(x)); const p = sharedPhoto(x); const slotName = SLOTS.find(y => y.id === slot)!.name;
-  const report = async () => { if (!(await confirm({ title: '이 기록을 신고할까요?', body: '영양 정보가 틀렸거나 부적절한 내용이라면 알려주세요. 신고하면 바로 보이지 않아요.', ok: '신고하기', danger: true }))) return; try { await shared.report(x.id, '사용자 신고'); toast('신고했어요. 확인할게요.'); nav.goBack(); } catch (e) { err(e); } };
+  const [why, setWhy] = useState(false);
+  const report = async (reason: string) => { try { await shared.report(x.id, reason); toast('신고했어요. 확인할게요.'); nav.goBack(); } catch (e) { err(e); } };
   const block = async () => { if (await confirm({ title: '이 사람을 차단할까요?', body: '이 사람이 공유한 식단이 모두 보이지 않아요. 내 정보에서 되돌릴 수 있어요.', ok: '차단하기', danger: true })) { st.set({ blocked: [...st.blocked, x.author] }); toast('차단했어요'); nav.goBack(); } };
   const remove = async () => { if (!(await confirm({ title: '공유를 지울까요?', body: '다른 사람에게 더 이상 보이지 않아요. 내 식사 기록은 그대로 남아요.', ok: '지우기', danger: true }))) return; try { await shared.remove(x.id); toast('공유를 지웠어요'); nav.goBack(); } catch (e) { err(e); } };
   return (
@@ -30,7 +32,8 @@ export function Shared() {
       <View style={{ gap: 2 }}><T v="h1">{x.title}</T><T v="sub">{x.sample ? '미리보기용 예시 기록' : `다른 사용자가 직접 입력한 정보예요${x.uses ? `. ${x.uses}명이 가져갔어요` : ''}`}</T></View>
       <Card><MacroLine foods={foods} /></Card>
       <Section title="음식"><Card style={{ paddingVertical: 4 }}>{foods.map((f, i) => <Row key={f.key} last={i === foods.length - 1} title={f.name} sub={f.serving} right={`${Math.round(f.kcal)}kcal`} />)}</Card><T v="tiny">추가한 뒤 먹은 양을 바꿀 수 있어요. 포장지의 영양 정보와 다르면 포장지를 따라주세요.</T></Section>
-      {x.mine ? <Btn title="공유 지우기" kind="danger" onPress={remove} /> : !x.sample && <View style={{ flexDirection: 'row', gap: 8 }}><Btn title="신고" kind="soft" onPress={report} style={{ flex: 1 }} /><Btn title="이 사람 차단" kind="soft" onPress={block} style={{ flex: 1 }} /></View>}
+      {why && <Card><T v="strong">무엇이 문제인가요?</T><T v="sub">이유를 누르면 신고돼요. 이 기록은 바로 보이지 않아요.</T><View style={{ gap: 8 }}>{REASONS.map(r => <Btn key={r} title={r} kind="soft" onPress={() => report(r)} />)}</View></Card>}
+      {x.mine ? <Btn title="공유 지우기" kind="danger" onPress={remove} /> : !x.sample && <View style={{ flexDirection: 'row', gap: 8 }}><Btn title={why ? '신고 취소' : '신고'} kind="soft" onPress={() => setWhy(!why)} style={{ flex: 1 }} /><Btn title="이 사람 차단" kind="soft" onPress={block} style={{ flex: 1 }} /></View>}
     </Screen>
   );
 }

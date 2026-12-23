@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>헬스키퍼 관리자</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<style>
+:root{--g:#17453A;--ink:#14302A;--sub:#5A6F68;--line:#E1E8E0;--soft:#E8EEE6;--fire:#C7431A;--fs:#FFE6DB}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#F3F6F1;color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}button{min-height:46px;border:0;border-radius:14px;padding:0 16px;background:var(--soft);font-weight:600;cursor:pointer}button:disabled{opacity:.45}
+button.main{background:var(--g);color:#fff}button.danger{background:var(--fs);color:var(--fire)}button.sure{background:var(--fire);color:#fff}
+:focus-visible{outline:3px solid #3F8FCB;outline-offset:2px}
+input{width:100%;min-height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:#fff}
+.w{max-width:680px;margin:0 auto;padding:0 18px}
+header{background:var(--g);color:#fff;padding:20px 0 22px}header .w{display:grid;gap:16px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:0;font-size:22px;letter-spacing:-.4px}h2{margin:0;font-size:18px}p{margin:0}
+.top button{background:#23594C;color:#fff;min-height:44px}
+.big{font-size:40px;font-weight:800;line-height:1.1;letter-spacing:-1px}.dim{color:#D9EAE0}.sub{color:var(--sub);font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px}.nums b{display:block;font-size:17px}
+#login{padding-top:64px;display:grid;gap:14px}#login img{width:96px;border-radius:24px}
+main.w{padding-top:18px;padding-bottom:60px;display:grid;gap:14px}
+nav{display:flex;gap:4px;background:var(--soft);border-radius:14px;padding:4px}nav button{flex:1;padding:0 6px;background:none;min-height:44px;color:var(--sub)}nav button[aria-selected=true]{background:#fff;color:var(--ink)}
+#list{display:grid;gap:14px}article{background:#fff;border-radius:20px;padding:16px;display:grid;gap:12px}
+article>img{width:100%;max-height:340px;object-fit:cover;border-radius:14px;background:var(--soft)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:13px;font-weight:600;padding:4px 10px;border-radius:9px;background:var(--soft)}.tag.hot{background:var(--fs);color:var(--fire)}
+ul{margin:0;padding:0;list-style:none}li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}li span:last-child{white-space:nowrap}
+.why{background:var(--fs);border-radius:14px;padding:12px 14px}.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.empty{text-align:center;padding:44px 16px;color:var(--sub)}
+#msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:12px 18px;width:max-content;max-width:88%;font-weight:600}
+</style></head><body>
+<form id="login" class="w"><img src="/icon.png" alt=""><h1>헬스키퍼 관리자</h1><p class="sub">Render의 ADMIN_KEY 값을 넣어주세요. 이 기기에만 저장돼요.</p>
+<input name="username" autocomplete="username" value="healthkeeper-admin" hidden><label for="key"><b>관리자 키</b></label><input id="key" type="password" autocomplete="current-password" required><button class="main">들어가기</button><p id="err" role="alert" style="color:var(--fire)"></p></form>
+<div id="app" hidden><header><div class="w"><div class="top"><h1>헬스키퍼 관리자</h1><button id="out">잠그기</button></div><div><p class="big" id="n"></p><p class="dim" id="late"></p></div><div class="nums dim"><div>공유된 식단<b id="total"></b></div><div>오늘 AI 사용<b id="ai"></b></div><div>저장 공간<b id="size"></b></div></div></div></header>
+<main class="w"><nav role="tablist"><button role="tab" data-v="reported">신고</button><button role="tab" data-v="hidden">숨김</button><button role="tab" data-v="all">전체</button><button role="tab" data-v="bans">제한됨</button></nav><input id="q" type="search" placeholder="음식 이름 검색" aria-label="음식 이름 검색"><div id="list" aria-live="polite"></div></main></div>
+<div id="msg" role="status" hidden></div><script src="/admin/app.js"></script></body></html>
