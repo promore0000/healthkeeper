@@ -42,7 +42,9 @@ jobs:
           xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b; xcrun simctl install "$U" "$RUNNER_TEMP/harukkini.app"
           xcrun simctl launch "$U" com.harukkini.app; sleep 20; xcrun simctl io "$U" screenshot smoke/0-open.png
           xcrun simctl spawn "$U" launchctl list | grep com.harukkini.app || { echo '앱이 꺼졌어요'; ls ~/Library/Logs/DiagnosticReports | tail; cp ~/Library/Logs/DiagnosticReports/*.ips smoke/ 2>/dev/null; exit 1; }
-          curl -fsSL https://get.maestro.mobile.dev | bash; cd smoke; "$HOME/.maestro/bin/maestro" --device "$U" test ../scripts/ios-smoke.yaml
+          curl -fsSL https://get.maestro.mobile.dev | bash; cd smoke
+          # 서버가 느려 조종 프로그램이 켜지는 데 오래 걸린다. 기본 2분으로는 모자라다
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=900000 MAESTRO_CLI_NO_ANALYTICS=1; for i in 1 2; do "$HOME/.maestro/bin/maestro" --device "$U" test ../scripts/ios-smoke.yaml && exit 0; echo "$i번째 시도가 실패했어요"; done; exit 1
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: ios-smoke, path: smoke/, if-no-files-found: ignore, retention-days: 14 }
