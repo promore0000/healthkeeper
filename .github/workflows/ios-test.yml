@@ -16,6 +16,7 @@ jobs:
       EXPO_PUBLIC_AI: gemini
       EXPO_PUBLIC_FREE_LIMIT: '10'
       EXPO_PUBLIC_ADS: test
+      EXPO_PUBLIC_SAMPLE: '1' # 첫 화면에 샘플 기록 단추를 보인다. 시험용 앱에만 있다
       CI: '1'
       LANG: en_US.UTF-8
     steps:
@@ -44,7 +45,8 @@ jobs:
           xcrun simctl spawn "$U" launchctl list | grep com.harukkini.app || { echo '앱이 꺼졌어요'; ls ~/Library/Logs/DiagnosticReports | tail; cp ~/Library/Logs/DiagnosticReports/*.ips smoke/ 2>/dev/null; exit 1; }
           curl -fsSL https://get.maestro.mobile.dev | bash; cd smoke
           # 서버가 느려 조종 프로그램이 켜지는 데 오래 걸린다. 기본 2분으로는 모자라다
-          export MAESTRO_DRIVER_STARTUP_TIMEOUT=900000 MAESTRO_CLI_NO_ANALYTICS=1; for i in 1 2; do "$HOME/.maestro/bin/maestro" --device "$U" test ../scripts/ios-smoke.yaml && exit 0; echo "$i번째 시도가 실패했어요"; done; exit 1
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=900000 MAESTRO_CLI_NO_ANALYTICS=1; for i in 1 2; do "$HOME/.maestro/bin/maestro" --device "$U" test ../scripts/ios-smoke.yaml && exit 0; echo "${i}번째 시도가 실패했어요"; done
+          echo '--- 멈춘 화면에 보이는 글자'; "$HOME/.maestro/bin/maestro" --device "$U" hierarchy 2>/dev/null | grep -E '"(accessibilityText|text|title|value)" *: *"[^"]+"' | sort -u | head -80; xcrun simctl io "$U" screenshot 9-fail.png; exit 1
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: ios-smoke, path: smoke/, if-no-files-found: ignore, retention-days: 14 }
