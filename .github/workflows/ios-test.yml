@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/ios-test.yml', 'scripts/ios-smoke.yaml', 'app.json', 'app.config.js', 'package.json', 'index.ts']
+    paths: ['.github/workflows/ios-test.yml', 'scripts/ios/**', 'app.json', 'app.config.js', 'package.json', 'index.ts']
 permissions:
   contents: read
 jobs:
@@ -45,8 +45,11 @@ jobs:
           xcrun simctl spawn "$U" launchctl list | grep com.harukkini.app || { echo '앱이 꺼졌어요'; ls ~/Library/Logs/DiagnosticReports | tail; cp ~/Library/Logs/DiagnosticReports/*.ips smoke/ 2>/dev/null; exit 1; }
           curl -fsSL https://get.maestro.mobile.dev | bash; cd smoke
           # 서버가 느려 조종 프로그램이 켜지는 데 오래 걸린다. 기본 2분으로는 모자라다
-          export MAESTRO_DRIVER_STARTUP_TIMEOUT=900000 MAESTRO_CLI_NO_ANALYTICS=1; for i in 1 2; do "$HOME/.maestro/bin/maestro" --device "$U" test ../scripts/ios-smoke.yaml && exit 0; echo "${i}번째 시도가 실패했어요"; done
-          echo '--- 멈춘 화면에 보이는 글자'; "$HOME/.maestro/bin/maestro" --device "$U" hierarchy 2>/dev/null | grep -E '"(accessibilityText|text|title|value)" *: *"[^"]+"' | sort -u | head -80; xcrun simctl io "$U" screenshot 9-fail.png; exit 1
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=900000 MAESTRO_CLI_NO_ANALYTICS=1; M="$HOME/.maestro/bin/maestro"; BAD=
+          look() { "$M" --device "$U" hierarchy 2>/dev/null | grep -oE '"(accessibilityText|text|title)" *: *"[^"]+"' | sort -u | head -70; }
+          # 화면마다 따로 시험해, 하나가 멈춰도 나머지를 본다
+          for f in ../scripts/ios/*.yaml; do n=$(basename "$f" .yaml); "$M" --device "$U" test "$f" || "$M" --device "$U" test "$f" || { BAD="$BAD $n"; echo "--- ${n}에서 멈춘 화면에 보이는 글자"; look; xcrun simctl io "$U" screenshot "fail-$n.png"; }; done
+          echo "--- 마지막 화면"; look; if [ -n "$BAD" ]; then echo "실패:$BAD"; exit 1; fi; echo "화면이 모두 열려요"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: ios-smoke, path: smoke/, if-no-files-found: ignore, retention-days: 14 }

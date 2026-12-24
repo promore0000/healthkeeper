@@ -1,0 +1,12 @@
+appId: com.harukkini.app
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil: { visible: "시작하기", timeout: 180000 }
+- takeScreenshot: 0-start
+- tapOn: "샘플 기록으로 둘러보기"
+# 이틀 넘게 기록한 사람에게는 의견함 인사가 한 번 뜬다. 인사가 떠 있는 동안에는 아래 탭이 가려진다
+- extendedWaitUntil: { visible: "닫기", timeout: 120000 }
+- takeScreenshot: 0-voice
+- tapOn: "닫기"
+- extendedWaitUntil: { visible: ".*통계.*", timeout: 60000 }
+- takeScreenshot: 0-today

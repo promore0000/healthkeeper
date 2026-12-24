@@ -1,0 +1,8 @@
+appId: com.harukkini.app
+---
+- launchApp
+- extendedWaitUntil: { visible: ".*통계.*", timeout: 120000 }
+- tapOn: ".*통계.*"
+- waitForAnimationToEnd
+- extendedWaitUntil: { visible: ".*(열량|체중|몸무게|평균).*", timeout: 30000 }
+- takeScreenshot: 1-stats

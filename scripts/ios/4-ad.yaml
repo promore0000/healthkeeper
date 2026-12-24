@@ -1,0 +1,13 @@
+appId: com.harukkini.app
+---
+- launchApp
+- extendedWaitUntil: { visible: ".*통계.*", timeout: 120000 }
+- tapOn: "코인.*하루네 집 열기"
+- extendedWaitUntil: { visible: "가진 코인.*", timeout: 60000 }
+- takeScreenshot: 4-room
+- tapOn: "가진 코인.*"
+- extendedWaitUntil: { visible: "광고 보고 받기", timeout: 30000 }
+- takeScreenshot: 4-coin
+- tapOn: "광고 보고 받기"
+- extendedWaitUntil: { visible: ".*Test Ad.*|.*Test mode.*|.*(광고가 없어요|코인을 받았어요).*", timeout: 60000 }
+- takeScreenshot: 4-ad

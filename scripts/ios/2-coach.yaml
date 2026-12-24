@@ -1,0 +1,7 @@
+appId: com.harukkini.app
+---
+- launchApp
+- extendedWaitUntil: { visible: ".*통계.*", timeout: 120000 }
+- tapOn: ".*코치.*"
+- extendedWaitUntil: { visible: ".*AI가 답해요.*", timeout: 30000 }
+- takeScreenshot: 2-coach

@@ -1,0 +1,7 @@
+appId: com.harukkini.app
+---
+- launchApp
+- extendedWaitUntil: { visible: ".*통계.*", timeout: 120000 }
+- tapOn: ".*내 정보.*"
+- extendedWaitUntil: { visible: ".*모은 코인.*", timeout: 30000 }
+- takeScreenshot: 3-me
