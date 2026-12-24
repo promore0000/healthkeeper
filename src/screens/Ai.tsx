@@ -4,12 +4,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { config } from '../config'; import { askConsent } from '../lib/ai'; import { ymd } from '../lib/date'; import { burn } from '../data/exercises';
-import { SLOTS, type Eaten, type Slot } from '../lib/types'; import { amountText, fromQty, okQty, toQty, units, type Unit } from '../lib/amount'; import { parseNum } from '../lib/nutrition'; import { api, ApiError, type AiWorkout } from '../services/api'; import { wakeServer } from '../services/foods'; import { photoUri, pickPhoto, removePhoto } from '../services/photos';
+import { SLOTS, type Eaten, type Slot } from '../lib/types'; import { amountText, fromQty, okQty, toQty, units, type Unit } from '../lib/amount'; import { parseNum } from '../lib/nutrition'; import { api, ApiError, type AiWorkout } from '../services/api'; import { adForAi, adsOn, claim, extraLeft } from '../services/reward'; import { wakeServer } from '../services/foods'; import { photoUri, pickPhoto, removePhoto } from '../services/photos';
 import { uid, useStore, weightOn } from '../store'; import { useNav, type Stack } from '../nav'; import { BrandLine, FoodHero, MacroLine } from './Food';
-import { alert, Btn, Bubble, Chip, Chips, confirm, D, DeepCard, Field, IconBtn, Screen, Section, Seg, Sheet, Stepper, T, tap, toast } from '../ui/kit'; import { Art, isStill } from '../ui/fx'; import { Icon } from '../ui/Icon'; import { C } from '../ui/theme'; import { StatusBar } from 'expo-status-bar';
-export async function aiError(e: unknown, nav: ReturnType<typeof useNav>) {
-  if (e instanceof ApiError && e.code === 'quota' && !useStore.getState().plus) { if (await confirm({ title: '무료 횟수를 다 썼어요', body: e.message, ok: 'Plus 보기' })) nav.navigate('Plus'); return; }
-  await alert('AI를 불러오지 못했어요', e instanceof Error ? e.message : undefined);
+import { alert, Btn, Bubble, Chip, Chips, choose, confirm, D, DeepCard, Field, IconBtn, Screen, Section, Seg, Sheet, Stepper, T, tap, toast } from '../ui/kit'; import { Art, isStill } from '../ui/fx'; import { Icon } from '../ui/Icon'; import { C } from '../ui/theme'; import { StatusBar } from 'expo-status-bar';
+/** 오류를 알린다. 광고를 보고 횟수를 받아 바로 다시 해도 되면 true */
+export async function aiError(e: unknown, nav: ReturnType<typeof useNav>): Promise<boolean> {
+  if (e instanceof ApiError && e.mine && adsOn() && !useStore.getState().plus) {
+    if (await claim(1)) return true; const left = await extraLeft();
+    if (left > 0) {
+      const c = await choose({ title: '오늘 무료 횟수를 다 썼어요', body: `짧은 광고를 끝까지 보면 AI를 1번 더 쓸 수 있어요. 오늘 ${left}번 더 받을 수 있어요.\n\nGoogle 광고가 보이고, 내 기록은 보내지 않아요.`, ok: '광고 보고 1번 받기', alt: 'Plus 보기' });
+      if (c === 'alt') nav.navigate('Plus'); if (c !== true) return false;
+      toast('광고를 불러오고 있어요'); const r = await adForAi(); if (r === 'done') return true;
+      if (r === 'none') await alert('지금은 볼 수 있는 광고가 없어요', '잠시 후 다시 해주세요.'); else if (r === 'late') await alert('아직 횟수를 더하지 못했어요', '인터넷이 이어지면 오늘 안에 다시 더해드려요. 광고를 또 보지 않아도 돼요.'); else toast('끝까지 보면 받을 수 있어요');
+      return false;
+    }
+  }
+  if (e instanceof ApiError && e.code === 'quota' && !useStore.getState().plus) { if (await confirm({ title: '무료 횟수를 다 썼어요', body: e.message, ok: 'Plus 보기' })) nav.navigate('Plus'); return false; }
+  await alert('AI를 불러오지 못했어요', e instanceof Error ? e.message : undefined); return false;
 }
 const nowSlot = (): Slot => slotAt(new Date().getHours());
 /** by는 처음에 사진과 글 중 무엇을 보여줄지, text는 미리 채울 글 */
@@ -26,7 +37,7 @@ export function Ai() {
     try {
       if (meal) { const x = await api.meal({ text: [text.trim(), again && fix.trim()].filter(Boolean).join('\n') || undefined, image: pic?.base64, before: again ? foods?.map(f => `${f.brand ? f.brand + ' ' : ''}${f.name} ${f.serving}`).join(', ') : undefined }); setNote(x.note); if (!x.foods.length) { await alert('음식을 찾지 못했어요', x.note || '조금 더 자세히 적거나 다른 사진으로 해보세요.'); return; } const got = x.foods.map(({ guess: g, ...f }) => ({ g, f: { ...f, id: uid(), key: uid(), qty: 1, source: 'ai' as const } })); setFoods(got.map(y => y.f)); setGuess(got.filter(y => y.g).map(y => y.f.key)); setFix(''); }
       else { const x = await api.workout(text.trim()); if (!x.items.length) { await alert('운동을 찾지 못했어요', '운동 이름과 시간을 함께 적어보세요.'); return; } setWorks(x.items); }
-    } catch (e) { setBusy(false); await aiError(e, nav); } finally { setBusy(false); }
+    } catch (e) { setBusy(false); if (await aiError(e, nav)) return void go(again); } finally { setBusy(false); }
   };
   const save = () => {
     if (foods) { st.addFoods(r.date, slot, foods); if (pic) st.meal(r.date, slot, m => { removePhoto(m.photo); return { ...m, photo: pic.saved }; }); }

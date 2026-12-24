@@ -56,6 +56,10 @@ sleep 8; dump "함께"; adb exec-out screencap -p > smoke/4.png; alive "함께";
 # 위젯이 쓰는 주소로 화면이 열리는지 함께 본다
 open() { adb shell am start -W -a android.intent.action.VIEW -d "harukkini://$1" $P >/dev/null; sleep 6; dump "$1"; adb exec-out screencap -p > "smoke/link-$1.png"; alive "$1"; has "$2" || { echo "$1 화면이 열리지 않아요"; exit 1; }; }
 open room "꾸미기|옷장|상점"; open food "검색|찾기|이름"; open workout "어떤 운동을"
+# 광고 보고 받기: 시험 광고가 뜨는지 본다. 광고가 없는 날도 있으니 뜨지 않은 것만으로는 실패로 보지 않는다
+adb shell am start -W -a android.intent.action.VIEW -d "harukkini://room" $P >/dev/null; sleep 5; dump "마이룸"; begin "가진 코인"; sleep 3; dump "코인"; has "광고 보고 받기" || { echo "광고 버튼이 없어요"; exit 1; }
+press "광고 보고 받기"; for i in $(seq 1 12); do sleep 2; adb shell dumpsys activity activities | grep -q "AdActivity" && { echo "시험 광고가 떴어요"; sleep 4; break; }; done; adb exec-out screencap -p > smoke/ad.png; dump "광고"; alive "광고"
+adb shell am force-stop $P; start; sleep 8; alive "광고 뒤 다시 켜기"
 # 이름은 com.harukkini.app/com.harukkini.app.widget.Quick처럼 길게 나온다
 adb shell dumpsys appwidget > smoke/widgets.txt; for w in Eat Quick; do grep -qE "$P/($P)?\.widget\.$w" smoke/widgets.txt || { echo "홈 화면 위젯 $w가 등록되지 않았어요"; grep -n "harukkini" smoke/widgets.txt | head; exit 1; }; done
 adb logcat -d > smoke/logcat.txt; grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|error)" smoke/logcat.txt | tail -20 | cut -c1-400

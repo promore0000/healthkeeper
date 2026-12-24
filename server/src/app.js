@@ -16,7 +16,7 @@ const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU M
 /** ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
 const MOVED = /^\/(about\/?|privacy|terms|support|index\.html)?$/;
 export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, adminKey = '' }) {
-  const L = { free: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
+  const L = { free: 3, ad: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
   let day = today(); let used = new Map(); let total = 0; let plusTotal = 0;
   const bump = (k, max) => { const n = used.get(k) ?? 0; if (n >= max) return false; used.set(k, n + 1); return true; };
   const app = express();
@@ -28,7 +28,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   app.use(packedJson);
   // 옛 주소의 화면은 새 사이트로 넘긴다. 앱이 쓰는 /v1, 상태 확인, 관리자 화면은 여기 남는다
   app.get(MOVED, (req, res, next) => (req.hostname === 'healthkeeper-bknw.onrender.com' ? res.set('cache-control', 'public, max-age=3600').redirect(301, 'https://harukkini.onrender.com' + (req.path === '/index.html' ? '/' : req.path)) : next()));
-  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, shared: !!shared, plus: !!aiPlus, limits: { free: L.free, plus: L.plus } }));
+  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, shared: !!shared, plus: !!aiPlus, limits: { free: L.free, plus: L.plus, ad: L.ad } }));
   for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, provider, !!aiPlus)));
 
   if (webDir) app.use(packedStatic(webDir), express.static(webDir, { setHeaders: (res, p) => res.set('cache-control', cacheFor(p)) }));
@@ -44,7 +44,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     if (paid ? plusTotal >= L.plusTotal : total >= L.total) return res.status(429).json({ error: '오늘은 이용이 많아 AI 기능을 잠시 쉬고 있어요. 내일 다시 이용해 주세요.' });
     const ip = 'ip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16);
     if (!plus && !bump(ip, L.ip)) return res.status(429).json({ error: '잠시 후 다시 이용해 주세요.' });
-    if (!bump(id, plus ? L.plus : L.free)) return res.status(402).json({ error: plus ? '오늘 사용할 수 있는 횟수를 모두 썼어요. 내일 다시 이용해 주세요.' : `무료 AI ${L.free}회를 모두 썼어요. 내일 다시 쓰거나 Plus로 계속할 수 있어요.` });
+    if (!bump(id, plus ? L.plus : L.free + (used.get('ad:' + id) ?? 0))) return res.status(402).json({ error: plus ? '오늘 사용할 수 있는 횟수를 모두 썼어요. 내일 다시 이용해 주세요.' : `오늘 쓸 수 있는 무료 AI를 모두 썼어요. 내일 다시 쓰거나 Plus로 계속할 수 있어요.` });
     if (paid) plusTotal++; else total++; req.refund = () => { used.set(id, Math.max(0, (used.get(id) ?? 1) - 1)); if (paid) plusTotal--; else total--; };
     next();
   };
@@ -52,6 +52,13 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     try { const out = await f(req.body ?? {}, req.ai, req.paid); if (!out) { req.refund(); return res.status(400).json({ error: '내용을 입력해 주세요.' }); } res.json(out); }
     catch (e) { req.refund(); console.error('ai', e?.status ?? '', e?.message); if (e?.busy) return res.status(429).json({ error: '지금은 무료 AI 사용량이 다 찼어요. 잠시 후나 내일 다시 이용해 주세요.' }); res.status(502).json({ error: '지금은 답을 가져오지 못했어요.' }); }
   };
+
+  // ---- 광고를 보고 받는 추가 횟수 ----
+  // 번호는 앱이 스스로 만든 값이라 광고를 정말 봤는지 따져도 막는 힘이 없다. 하루 L.ad번, 접속 주소 한도, 전체 한도로 지킨다
+  const mine = (req, res, next) => { req.user = req.get('x-user-id') ?? ''; if (!UUID.test(req.user)) return res.status(401).json({ error: '잘못된 요청이에요.' }); roll(); res.set('cache-control', 'no-store'); next(); };
+  const extra = id => (!aiReady || total >= L.total ? 0 : Math.max(0, L.ad - (used.get('ad:' + id) ?? 0)));
+  app.get('/v1/extra', mine, (req, res) => res.json({ left: extra(req.user) }));
+  app.post('/v1/extra', mine, (req, res) => { const ip = 'adip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); if (!bump(ip, L.ip) || !bump('ad:' + req.user, L.ad)) return res.status(429).json({ error: '오늘은 더 받을 수 없어요.' }); res.json({ left: extra(req.user) }); });
 
   app.post('/v1/meal', guard, run(async (b, ai) => {
     const text = clip(b.text, 500); const image = typeof b.image === 'string' && b.image.length < 3500000 && /^[A-Za-z0-9+/=]+$/.test(b.image) ? b.image : '';

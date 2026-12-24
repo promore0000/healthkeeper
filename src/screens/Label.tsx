@@ -22,13 +22,16 @@ export function Label() {
     if (!(await askConsent())) return; let p: Awaited<ReturnType<typeof pickPhoto>>;
     try { p = await pickPhoto(from); } catch { toast('사진을 불러오지 못했어요'); return; }
     if (p === 'denied') return void alert('카메라를 쓸 수 없어요', '휴대폰 설정에서 하루끼니의 카메라 권한을 켜거나 앨범에서 골라 주세요.'); if (!p) return;
-    removePhoto(p.saved); setStep('read'); // 성분표 사진은 읽기만 하고 남기지 않는다
+    removePhoto(p.saved); await ask(p.base64); // 성분표 사진은 읽기만 하고 남기지 않는다
+  };
+  const ask = async (pic: string): Promise<void> => {
+    setStep('read');
     try {
-      const r = await barcode.label(p.base64); if (!live.current) return;
+      const r = await barcode.label(pic); if (!live.current) return;
       if (!r.found) { setStep('start'); await alert('영양성분표를 찾지 못했어요', r.note || '표가 크게 보이도록 가까이에서 다시 찍어주세요.'); return; }
       setAi(r); setName(n => r.name || n); setBrand(b => r.brand || b); setBasis(r.basis); setMl(r.measure === 'ml');
       setD({ ...Object.fromEntries(NUTS.map(([k]) => [k, show(r[k])])) as Record<Key, string>, unit: show(r.unitAmount), total: show(r.totalAmount), pieces: r.pieces > 1 ? String(r.pieces) : '' }); setStep('form');
-    } catch (e) { if (live.current) { setStep('start'); await aiError(e, nav); } }
+    } catch (e) { if (live.current) { setStep('start'); if (await aiError(e, nav) && live.current) return ask(pic); } }
   };
   if (step === 'read') return <Screen tone="eat"><View accessibilityLiveRegion="polite" style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingBottom: 60 }}><Bubble text="숫자를 옮겨 적고 있어요" size={19} /><Art name="plan" size={260} bob /><T v="sub" style={{ fontWeight: '600', textAlign: 'center' }}>{'다 읽으면 포장과 같은지 보여드릴게요.\n이 화면을 나가면 결과를 볼 수 없어요.'}</T></View></Screen>;
   if (step === 'start') { const art = Math.min(210, width * 0.5, Math.max(110, height - 560)); return (

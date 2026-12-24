@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/ios-test.yml', 'scripts/ios-smoke.yaml', 'app.json', 'package.json', 'index.ts']
+    paths: ['.github/workflows/ios-test.yml', 'scripts/ios-smoke.yaml', 'app.json', 'app.config.js', 'package.json', 'index.ts']
 permissions:
   contents: read
 jobs:
@@ -15,6 +15,7 @@ jobs:
       EXPO_PUBLIC_API_URL: https://healthkeeper-bknw.onrender.com
       EXPO_PUBLIC_AI: gemini
       EXPO_PUBLIC_FREE_LIMIT: '10'
+      EXPO_PUBLIC_ADS: test
       CI: '1'
       LANG: en_US.UTF-8
     steps:

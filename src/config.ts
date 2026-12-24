@@ -10,6 +10,9 @@ export const config = {
   site: 'https://harukkini.onrender.com',
   /** 무료 하루 횟수. 앱이 켜질 때 서버의 FREE_LIMIT 값으로 바뀐다 */
   free: Number(process.env.EXPO_PUBLIC_FREE_LIMIT ?? 3),
+  /** 광고 보고 받기. 비우면 없음, test는 시험 광고, on은 진짜 광고 */
+  ads: process.env.EXPO_PUBLIC_ADS ?? '', adAndroid: process.env.EXPO_PUBLIC_AD_ANDROID ?? '', adIos: process.env.EXPO_PUBLIC_AD_IOS ?? '',
+  /** 광고를 보고 더 받을 수 있는 하루 AI 횟수. 서버의 AD_LIMIT 값으로 바뀐다 */ adMax: 3,
   sample: process.env.EXPO_PUBLIC_WEB === '1' || process.env.EXPO_PUBLIC_DEMO === '1',
   rcIos: process.env.EXPO_PUBLIC_RC_IOS_KEY ?? '',
   rcAndroid: process.env.EXPO_PUBLIC_RC_ANDROID_KEY ?? '',

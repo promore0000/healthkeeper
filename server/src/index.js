@@ -6,7 +6,7 @@ import { createShared } from './shared.js';
 import { createFoodbank } from './foodbank.js';
 import { createBarcode } from './barcode.js'; import { createRooms } from './rooms.js'; import { createSuggest } from './suggest.js'; import { createCommunity } from './community.js'; import { createVoice } from './voice.js';
 import { createApp } from './app.js';
-const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, GEMINI_PAID_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', PLUS_LIMIT = '30', RC_SECRET_KEY, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3' } = process.env;
+const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, GEMINI_PAID_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', PLUS_LIMIT = '30', RC_SECRET_KEY, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3', AD_LIMIT = '3' } = process.env;
 const provider = GEMINI_API_KEY ? 'gemini' : ANTHROPIC_API_KEY ? 'claude' : AI_PROVIDER; const aiReady = !!(GEMINI_API_KEY || ANTHROPIC_API_KEY);
 if (!aiReady) console.warn('AI 키가 없어 AI 기능이 꺼져 있습니다.');
 let shared = null; // 저장소가 이어지면 채워진다
@@ -23,7 +23,7 @@ const isPlus = async id => {
   const e = (await r.json()).subscriber?.entitlements?.plus; const v = !!e && (e.expires_date === null || new Date(e.expires_date) > new Date());
   if (cache.size > 20000) cache.clear(); cache.set(id, { v, until: Date.now() + (v ? 300e3 : 30e3) }); return v;
 };
-const base = { adminKey: ADMIN_KEY, ai, aiPlus, isPlus, foods: async () => [], aiReady, provider, webDir: fileURLToPath(new URL('../public', import.meta.url)), limits: { total: Number(DAILY_LIMIT), free: Number(FREE_LIMIT), plus: Number(PLUS_LIMIT) } };
+const base = { adminKey: ADMIN_KEY, ai, aiPlus, isPlus, foods: async () => [], aiReady, provider, webDir: fileURLToPath(new URL('../public', import.meta.url)), limits: { total: Number(DAILY_LIMIT), free: Number(FREE_LIMIT), ad: Number(AD_LIMIT), plus: Number(PLUS_LIMIT) } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** 무료 저장소는 쉬고 있다가 늦게 깬다. 이어질 때까지 간격을 늘려 가며 계속 시도한다 */
 async function connect() {
@@ -35,7 +35,7 @@ async function connect() {
 }
 // 서버를 먼저 열고 저장소는 뒤에서 잇는다. 앱 화면, 상태 확인, AI는 바로 되고, 저장소가 필요한 요청만 잠깐 기다린다
 let app = createApp(base), ready = !DATABASE_URL; const linked = DATABASE_URL ? connect().then(x => { app = createApp({ ...base, ...x }); ready = true; }).catch(e => console.error('connect', e)) : null;
-const NEEDS = /^\/(v1\/(?!(meal|workout|coach|report)\b)|admin\/api\/)/;
+const NEEDS = /^\/(v1\/(?!(meal|workout|coach|report|extra)\b)|admin\/api\/)/;
 const server = createServer(async (req, res) => { if (!ready && NEEDS.test(req.url ?? '')) await Promise.race([linked, wait(12000)]); app(req, res); });
 server.listen(PORT, () => console.log('healthkeeper-server', PORT));
 process.on('SIGTERM', () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 8000).unref(); });

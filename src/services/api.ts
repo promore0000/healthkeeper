@@ -10,7 +10,7 @@ export async function call<T>(path: string, body?: unknown, onText?: (t: string)
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 60000);
   try {
     const r = await fetch(config.api + path, { method: method ?? (body ? 'POST' : 'GET'), signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-user-id': useStore.getState().userId }, body: body ? JSON.stringify(body) : undefined });
-    if (r.status === 429 || r.status === 402) throw new ApiError('quota', (await r.json().catch(() => ({}))).error ?? '오늘 사용할 수 있는 횟수를 모두 썼어요.');
+    if (r.status === 429 || r.status === 402) throw new ApiError('quota', (await r.json().catch(() => ({}))).error ?? '오늘 사용할 수 있는 횟수를 모두 썼어요.', r.status === 402);
     if (!r.ok) throw new ApiError('server', (await r.json().catch(() => ({}))).error ?? '지금은 답을 가져오지 못했어요. 잠시 후 다시 시도해주세요.');
     return await r.json() as T;
   } catch (e) {
@@ -31,5 +31,5 @@ export const api = {
 /** 하루 횟수는 서버 설정을 따른다. 실패하면 앱에 든 값을 쓴다 */
 export async function loadLimits() {
   if (config.demo || !config.api) return;
-  try { const l = (await (await fetch(config.api + '/health')).json()).limits; if (l?.free > 0) config.free = l.free; if (l?.plus > 0) config.plusLimit = l.plus; } catch { /* 오프라인 */ }
+  try { const l = (await (await fetch(config.api + '/health')).json()).limits; if (l?.free > 0) config.free = l.free; if (l?.plus > 0) config.plusLimit = l.plus; if (Number.isInteger(l?.ad)) config.adMax = l.ad; } catch { /* 오프라인 */ }
 }

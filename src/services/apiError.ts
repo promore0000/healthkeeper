@@ -1,1 +1,1 @@
-export class ApiError extends Error { constructor(public code: 'offline' | 'quota' | 'server' | 'preview', message: string) { super(message); } }
+export class ApiError extends Error { constructor(public code: 'offline' | 'quota' | 'server' | 'preview', message: string, /** 내 하루 횟수를 다 쓴 때. 광고를 보면 더 쓸 수 있다 */ public mine = false) { super(message); } }

@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useIsFocused } from '@react-navigation/native'; import { StatusBar } from 'expo-status-bar'; import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { short, ymd } from '../lib/date'; import { DAY_MAX, earnedOn, RULES } from '../lib/growth'; import type { MyRoomState } from '../lib/types';
+import { short, ymd } from '../lib/date'; import { AD_COIN, adCoinsLeft, DAY_MAX, earnedOn, RULES } from '../lib/growth'; import type { MyRoomState } from '../lib/types';
 import { has, itemOf, ITEMS, MAX_PLACED, SHELVES, spotFor, TALL, type Item } from '../data/items'; import { ratio } from '../data/roomArt';
-import { coinsOf, useStore } from '../store'; import { useNav } from '../nav';
+import { adForCoin, adsOn } from '../services/reward'; import { coinsOf, useStore } from '../store'; import { useNav } from '../nav';
 import { alert, Bar, Btn, Chip, Chips, confirm, D, IconBtn, Section, Sheet, T, tap, toast } from '../ui/kit'; import { isStill } from '../ui/fx'; import { Icon } from '../ui/Icon'; import { C } from '../ui/theme';
 import { Coin, Dressed, ItemPic, RoomView, Swatch } from '../ui/RoomView';
 const won = (n: number) => n.toLocaleString('ko-KR');
@@ -16,12 +16,19 @@ export function CoinSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const coins = useStore(s => s.coins); /** 0은 배틀을 확인했다는 표시라 내역에 보이지 않는다 */ const list = coins.filter(c => c.n !== 0); const all = useStore(coinsOf); const now = Math.min(DAY_MAX, earnedOn(coins, ymd())); const [more, setMore] = useState(false);
   return <Sheet open={open} onClose={onClose}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Coin size={64} /><View><T v="strong" accessibilityRole="header">가진 코인</T><D size={44} style={{ marginTop: -4 }}>{won(all)}</D></View></View>
-    <View style={{ gap: 8 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T v="strong">오늘 모은 코인</T><T v="strong">{`${now} / ${DAY_MAX}`}</T></View><Bar v={now / DAY_MAX} color="#FFB31F" h={12} /><T v="sub">하루에 60개까지 받아요. 넘친 미션 코인은 다음 날 들어와요.</T></View>
+    <View style={{ gap: 8 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T v="strong">오늘 모은 코인</T><T v="strong">{`${now} / ${DAY_MAX}`}</T></View><Bar v={now / DAY_MAX} color="#FFB31F" h={12} /><T v="sub">기록으로 하루 60개까지 받아요. 넘친 미션 코인은 다음 날 들어와요.</T></View>
+    <AdCoins />
     <View>{RULES.map((r, i) => <View key={r.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, borderBottomWidth: i < RULES.length - 1 ? 1 : 0, borderBottomColor: C.line }}><View style={{ flex: 1 }}><T v="strong">{r.name}</T><T v="sub">{r.hint}</T></View><Coin size={20} /><D size={19} style={{ minWidth: 24 }}>{r.n}</D></View>)}</View>
-    <View style={{ backgroundColor: C.soft, borderRadius: 20, padding: 18, gap: 6 }}><T v="strong">덜 먹어도, 몸무게가 줄어도 코인은 같아요</T><T v="sub">코인은 기록하고 움직인 것에만 드려요. 지난 날짜는 이틀 전까지 받을 수 있고, 돈으로는 살 수 없어요.</T></View>
+    <View style={{ backgroundColor: C.soft, borderRadius: 20, padding: 18, gap: 6 }}><T v="strong">덜 먹어도, 몸무게가 줄어도 코인은 같아요</T><T v="sub">먹은 양이나 몸무게로는 코인을 주지 않아요. 지난 날짜는 이틀 전까지 받을 수 있고, 돈으로는 살 수 없어요.</T></View>
     {list.length > 0 && <Section top title="코인 기록" action={list.length > 6 ? (more ? '접기' : '더 보기') : undefined} onAction={() => setMore(!more)}><View style={{ marginTop: -6 }}>{list.slice(0, more ? 60 : 6).map(c => <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 }}><T v="sub" style={{ width: 48 }}>{short(ymd(new Date(c.at)))}</T><T style={{ flex: 1 }} numberOfLines={1}>{c.label}</T><T v="strong">{c.n > 0 ? `+${c.n}` : won(c.n)}</T></View>)}</View></Section>}
     <Btn title="닫기" kind="soft" onPress={onClose} />
   </Sheet>;
+}
+/** 광고 보고 코인 받기. 하루에 정한 수만큼만 */
+function AdCoins() {
+  const left = useStore(s => adCoinsLeft(s.coins, ymd())); const [busy, setBusy] = useState(false); const [say, setSay] = useState(''); if (!adsOn()) return null;
+  const go = async () => { setBusy(true); setSay(''); const r = await adForCoin(); setBusy(false); setSay(r === 'done' ? `${AD_COIN}코인을 받았어요.${adCoinsLeft(useStore.getState().coins, ymd()) ? ` 오늘 ${adCoinsLeft(useStore.getState().coins, ymd())}번 더 받을 수 있어요` : ''}` : r === 'closed' ? '끝까지 보면 받을 수 있어요' : '지금은 볼 수 있는 광고가 없어요. 잠시 후 다시 해주세요'); };
+  return <View style={{ backgroundColor: C.soft, borderRadius: 20, padding: 18, gap: 10 }}><View style={{ gap: 2 }}><T v="strong">{`광고 하나에 ${AD_COIN}코인`}</T><T v="sub" accessibilityLiveRegion="polite">{say || (left ? `오늘 ${left}번 더 받을 수 있어요. Google 광고가 보이고, 내 기록은 보내지 않아요.` : '오늘 받을 수 있는 만큼 다 받았어요.')}</T></View><Btn title={left ? '광고 보고 받기' : '내일 다시 받을 수 있어요'} off={!left} busy={busy} onPress={go} /></View>;
 }
 /** 물건 하나의 그림. 옷과 색은 하루에게 입혀서 보여 준다 */
 export function Thumb({ item, size, room }: { item: Item; size: number; room: MyRoomState }) {

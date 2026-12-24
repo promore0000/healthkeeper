@@ -9,6 +9,9 @@ export interface Grow {
 }
 export const COIN = { first: 10, meal: 5, move: 10, water: 5, weight: 5, diary: 5, welcome: 100 };
 export const DAY_MAX = 60;
+/** 광고 하나에 주는 코인과 하루에 볼 수 있는 수. 기록으로 모으는 60개보다 적게 두어 기록이 먼저가 되게 한다 */
+export const AD_COIN = 10, AD_DAY = 3;
+export const adCoinsLeft = (coins: Coin[], day: string) => Math.max(0, AD_DAY - coins.filter(c => c.key.startsWith(`ad:${day}:`)).length);
 /** 지난 날짜를 적어도 이틀 전까지만 코인을 준다 */
 export const BACK_DAYS = 2;
 export const RULES: { name: string; hint: string; n: number }[] = [
@@ -124,7 +127,7 @@ export function dueOn(s: Grow, d: string): Due[] {
   return out;
 }
 /** 오늘 받은 코인. 처음 받는 선물과 배틀 보상은 하루 상한에 세지 않는다 */
-export const earnedOn = (coins: Coin[], day: string) => coins.reduce((a, c) => a + (c.n > 0 && c.key !== 'welcome' && !c.key.startsWith('battle:') && ymd(new Date(c.at)) === day ? c.n : 0), 0);
+export const earnedOn = (coins: Coin[], day: string) => coins.reduce((a, c) => a + (c.n > 0 && c.key !== 'welcome' && !c.key.startsWith('battle:') && !c.key.startsWith('ad:') && ymd(new Date(c.at)) === day ? c.n : 0), 0);
 export type News = { type: 'coin'; n: number; label: string } | { type: 'badge'; id: string; name: string } | { type: 'mission'; id: string; name: string; coin: number } | { type: 'rest'; date: string } | { type: 'welcome'; n: number };
 export type Patch = Partial<Pick<Grow, 'coins' | 'badges' | 'rests' | 'missions' | 'owned' | 'room'>>;
 /** 저장된 값을 보고 새로 줄 코인, 배지, 미션을 한 번에 계산한다. 줄 것이 없으면 null.

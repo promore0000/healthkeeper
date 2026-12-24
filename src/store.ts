@@ -21,6 +21,7 @@ interface Data {
   /** 즐겨찾는 음식 */ favs: Food[]; rooms: RoomRef[]; routines: Routine[]; /** 배지 이름 → 받은 날 */ badges: Record<string, string>; /** 연속 기록을 지켜 준 날(하루 쉼) */ rests: string[]; /** 끝낸 주간 미션 */ missions: Record<string, string>;
   /** 커뮤니티와 배틀에서 쓰는 별명 */ nick: string; communityOk: boolean; coins: Coin[]; owned: string[]; room: MyRoomState;
   /** 코인·미션·축하 표시를 볼지 */ rewardsOn: boolean; /** 추천에서 뺄 음식 */ avoid: string[]; /** 건강 앱에서 가져왔다가 지운 운동 번호와 몸무게 날짜. 다시 가져오지 않는다 */ gone: string[];
+  /** 광고를 봤지만 서버에 아직 더하지 못한 AI 횟수가 있는 날 */ owed: string;
   /** 의견함. hello 첫 인사를 했는지, off 창 끄기, seen 의견함을 연 때, pop 창을 띄운 때, sent 보낸 적이 있는지 */ voice: { hello: boolean; off: boolean; seen: number; pop: number; sent: boolean };
 }
 const fresh = (): Data => ({
@@ -30,7 +31,7 @@ const fresh = (): Data => ({
   reminders: [
     { id: 'weight', label: '몸무게 재기', hour: 7, minute: 30, on: false }, { id: 'water', label: '물 마시기', hour: 14, minute: 0, on: false }, { id: 'move', label: '운동하기', hour: 19, minute: 0, on: false },
   ],
-  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true, avoid: [], gone: [], voice: { hello: false, off: false, seen: 0, pop: 0, sent: false },
+  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true, avoid: [], gone: [], owed: '', voice: { hello: false, off: false, seen: 0, pop: 0, sent: false },
 });
 interface Actions {
   set: (p: Partial<Data>) => void;
@@ -94,7 +95,7 @@ export function readBackup(text: string): Partial<Data> | null {
   if (!o || typeof o !== 'object' || !o.profile || typeof o.meals !== 'object' || !Array.isArray(o.workouts)) return null;
   const base = fresh() as unknown as Record<string, unknown>; const out: Record<string, unknown> = {};
   // 결제와 서버에 이어진 값은 이 기기의 것을 그대로 쓴다
-  const skip = ['userId', 'plus', 'date', 'fast', 'rooms', 'nick', 'communityOk', 'blocked', 'healthOn', 'voice'];
+  const skip = ['userId', 'plus', 'date', 'fast', 'rooms', 'nick', 'communityOk', 'blocked', 'healthOn', 'owed', 'voice'];
   for (const k of Object.keys(base)) { if (skip.includes(k) || o[k] === undefined || o[k] === null) continue; if (k !== 'profile' && (typeof o[k] !== typeof base[k] || Array.isArray(o[k]) !== Array.isArray(base[k]))) return null; out[k] = o[k]; }
   return out as Partial<Data>;
 }

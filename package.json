@@ -31,6 +31,7 @@
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
     "react-native-android-widget": "^0.26.1",
+    "react-native-google-mobile-ads": "17.6.1",
     "react-native-health-connect": "^5.2.0",
     "react-native-nitro-modules": "^0.37.2",
     "react-native-purchases": "11.1.1",

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/android-test.yml', 'app.json', 'package.json', 'index.ts', 'plugins/**', 'src/widget/**', 'scripts/android-smoke.sh']
+    paths: ['.github/workflows/android-test.yml', 'app.json', 'app.config.js', 'package.json', 'index.ts', 'plugins/**', 'src/widget/**', 'scripts/android-smoke.sh']
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,7 @@ jobs:
       EXPO_PUBLIC_FREE_LIMIT: '10'
       EXPO_PUBLIC_PLUS_AI: ${{ vars.EXPO_PUBLIC_PLUS_AI }}
       EXPO_PUBLIC_RC_ANDROID_KEY: ${{ vars.EXPO_PUBLIC_RC_ANDROID_KEY }}
+      EXPO_PUBLIC_ADS: test
       CI: '1'
     steps:
       - uses: actions/checkout@v4
