@@ -30,7 +30,7 @@ function Helplines() {
   const go = (n: string) => Linking.openURL('tel:' + n.replace(/-/g, '')).catch(() => alert(n, '전화 앱을 열 수 없어요. 이 번호로 전화해주세요.'));
   return <View style={{ gap: 10 }}>{LINES.map(([n, name]) => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${name} ${n}에 전화하기`} onPress={() => { tap(); go(n); }} style={({ pressed }) => ({ minHeight: 88, borderRadius: 28, backgroundColor: TONE.mood.bg, paddingHorizontal: 22, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.75 : 1 })}><View style={{ flex: 1 }}><T v="sub" c={TONE.mood.sub} style={{ fontWeight: '600' }}>{name}, 24시간</T><D size={30} c={C.ink}>{n}</D></View><View style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 18, backgroundColor: C.ink, justifyContent: 'center' }}><T v="strong" c={C.white} style={{ fontSize: 15 }}>전화하기</T></View></Pressable>)}</View>;
 }
-function CareSheet({ care, onClose }: { care: Care | null; onClose: () => void }) {
+export function CareSheet({ care, onClose }: { care: Care | null; onClose: () => void }) {
   const [last, setLast] = useState<Care>('self'); useEffect(() => { if (care) setLast(care); }, [care]); const x = CARE[care ?? last];
   return <Sheet open={!!care} onClose={onClose}><Art name="sofa" size={112} style={{ alignSelf: 'flex-start', marginLeft: -6 }} /><D size={28} c={C.ink} accessibilityRole="header">{x.title}</D><T>{x.body}</T><Helplines /><Btn title="글로 돌아가기" kind="soft" onPress={onClose} /></Sheet>;
 }

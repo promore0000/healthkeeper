@@ -6,7 +6,7 @@ import { clip, mealText, shapeCoach, shapeMeal, shapeReport, shapeWorkout } from
 import { page } from './pages.js';
 import { cacheFor, packedJson, packedStatic } from './compress.js';
 import { KINDS } from './foodbank.js';
-import { mountBarcode } from './barcode.js'; import { mountRooms } from './rooms.js'; import { mountSuggest } from './suggest.js'; import { mountCommunity } from './community.js';
+import { mountBarcode } from './barcode.js'; import { mountRooms } from './rooms.js'; import { mountSuggest } from './suggest.js'; import { mountCommunity } from './community.js'; import { mountVoice } from './voice.js';
 
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,7 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB'.split(' '));
 /** ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
 const MOVED = /^\/(about\/?|privacy|terms|support|index\.html)?$/;
-export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, adminKey = '' }) {
+export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, adminKey = '' }) {
   const L = { free: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
   let day = today(); let used = new Map(); let total = 0; let plusTotal = 0;
   const bump = (k, max) => { const n = used.get(k) ?? 0; if (n >= max) return false; used.set(k, n + 1); return true; };
@@ -134,7 +134,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   const limit = (name, max) => (req, res, next) => { roll(); const ip = createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); const id = UUID.test(req.get('x-user-id') ?? '') ? req.get('x-user-id') : ip; bump(`${name}ip:${ip}`, max * 5) && bump(`${name}:${id}`, max) ? next() : res.status(429).json({ error: '오늘은 더 할 수 없어요. 내일 다시 해주세요.' }); };
   /** 커뮤니티 확인도 하루 전체 한도에 넣고, 무료 AI를 쓸 수 없는 지역은 거른다 */
   const mayAi = req => { roll(); if ((provider === 'gemini' && NO_FREE.has(req.get('cf-ipcountry') ?? '')) || total >= L.total) return false; total++; return true; };
-  const deps = { who, safe, admin, clip, limit, ai, aiReady, mayAi, guard, run, bank }; mountBarcode(app, { ...deps, store: barcode }); mountRooms(app, { ...deps, store: rooms }); mountSuggest(app, { ...deps, store: suggest }); mountCommunity(app, { ...deps, store: community });
+  const deps = { who, safe, admin, clip, limit, ai, aiReady, mayAi, guard, run, bank }; mountBarcode(app, { ...deps, store: barcode }); mountRooms(app, { ...deps, store: rooms }); mountSuggest(app, { ...deps, store: suggest }); mountCommunity(app, { ...deps, store: community }); mountVoice(app, { ...deps, store: voice });
 
   const seen = new Map(); const kindOk = k => KINDS.includes(k);
   app.get('/admin/api/foods', admin, safe(async (_q, res) => { bank ? res.json({ sets: await bank.status() }) : res.status(503).json({ error: '음식 저장소가 연결되지 않았어요.' }); }));

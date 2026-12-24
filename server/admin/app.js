@@ -1,5 +1,5 @@
 // 서버에서 온 값은 모두 글자로만 넣는다 (textContent)
-const $ = id => document.getElementById(id); let key = ''; let area = 'people', view = 'reported'; let turn = 0; let urls = [];
+const $ = id => document.getElementById(id); let key = ''; let area = 'voice', view = 'new'; let turn = 0; let urls = [];
 try { key = localStorage.getItem('hk-admin') ?? ''; } catch { /* 저장소를 못 쓰면 매번 입력 */ }
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null && k !== false)); return e; };
 const say = t => { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { $('msg').hidden = true; }, 2600); };
@@ -15,10 +15,10 @@ const PRICE = { 'gemini-3.5-flash-lite': [0.3, 2.5], 'gemini-3.1-flash-lite': [0
 const costText = d => { const n = d.reduce((a, x) => a + x.calls, 0); if (!n) return 'AI 비용은 사용 기록이 쌓이면 보여요.'; const won = d.reduce((a, x) => { const [i, o] = PRICE[x.model] ?? [1.5, 9]; return a + (x.tin * i + x.tout * o) / 1e6 * 1500; }, 0); return `최근 14일 AI ${n.toLocaleString()}번. 유료로 치면 한 번에 약 ${(won / n).toFixed(1)}원, 모두 약 ${Math.round(won).toLocaleString()}원`; };
 const NONE = { reported: 0, late: 0, posts: 0, comments: 0 };
 async function summary() {
-  const [s, c, codes, rooms] = await Promise.all([call('summary'), call('community/summary').catch(() => NONE), call('barcodes?view=reported').then(r => r.items).catch(() => []), call('rooms').then(r => r.items).catch(() => [])]); const old = at => Date.now() - new Date(at) > 864e5;
-  const all = c.reported + rooms.length + s.reported + codes.length + s.flags, late = c.late + s.late + rooms.filter(x => old(x.created)).length + codes.filter(x => x.reports[0] && old(x.reports[0].at)).length; $('n').textContent = all ? `확인할 신고 ${all}건` : '확인할 신고가 없어요';
-  for (const [a, name, n] of [['people', '커뮤니티', c.reported], ['rooms', '모임방', rooms.length], ['meals', '식단', s.reported], ['codes', '바코드', codes.length], ['ai', 'AI', s.flags]]) document.querySelector(`[data-a=${a}]`).textContent = n ? `${name} ${n}` : name;
-  $('late').textContent = late ? `${late}건은 24시간이 지났어요. 먼저 처리해 주세요.` : all ? '24시간 안에 처리해 주세요.' : '새 신고가 들어오면 여기에 보여요.';
+  const [voices, s, c, codes, rooms] = await Promise.all([call('voice?view=new').then(r => r.fresh).catch(() => 0), call('summary'), call('community/summary').catch(() => NONE), call('barcodes?view=reported').then(r => r.items).catch(() => []), call('rooms').then(r => r.items).catch(() => [])]); const old = at => Date.now() - new Date(at) > 864e5;
+  const all = c.reported + rooms.length + s.reported + codes.length + s.flags, late = c.late + s.late + rooms.filter(x => old(x.created)).length + codes.filter(x => x.reports[0] && old(x.reports[0].at)).length; $('n').textContent = voices ? `새 의견 ${voices}개` : all ? `확인할 신고 ${all}건` : '모두 확인했어요';
+  for (const [a, name, n] of [['voice', '의견', voices], ['people', '커뮤니티', c.reported], ['rooms', '모임방', rooms.length], ['meals', '식단', s.reported], ['codes', '바코드', codes.length], ['ai', 'AI', s.flags]]) document.querySelector(`[data-a=${a}]`).textContent = n ? `${name} ${n}` : name;
+  $('late').textContent = voices && all ? `신고도 ${all}건 있어요.${late ? ` ${late}건은 24시간이 지났으니 먼저 처리해 주세요.` : ''}` : voices ? '읽고 답장을 남겨 주세요.' : late ? `${late}건은 24시간이 지났어요. 먼저 처리해 주세요.` : all ? '24시간 안에 처리해 주세요.' : '새 의견이나 신고가 들어오면 여기에 보여요.';
   $('total').textContent = `${s.total.toLocaleString()}개`; $('posts').textContent = `${c.posts.toLocaleString()}개`; $('ai').textContent = s.ai.on ? `${s.ai.used} / ${s.ai.limit}번` : '꺼짐'; $('cost').textContent = costText(s.ai.days); $('size').textContent = `${(s.bytes / 1048576).toFixed(0)}MB`; return { ...s, rooms };
 }
 /** 되돌리기 어려운 버튼은 두 번 눌러야 실행된다 */
@@ -58,6 +58,18 @@ function room(x) {
   return el('article', {}, el('div', {}, el('p', { className: 'sub', textContent: x.is_room ? '모임방 이름' : `모임방 별명, ${x.room}` }), el('p', { className: 'said', textContent: x.body })), why([{ reason: x.reason }], x.created),
     el('div', { className: 'acts' }, act('문제없음', '', 'main', go('keep', '문제없음으로 처리했어요')), act(x.is_room ? '방 이름 지우기' : '별명 가리기', '', '', go('hide', '가렸어요')), x.is_room ? '' : act('이용 제한', '정말 제한하기', 'danger', go('ban', '이 사람의 이용을 제한했어요'))));
 }
+// ---- 의견함 ----
+const SORT = { bad: '불편해요', want: '바라요', good: '좋아요' }, STEP = { seen: '읽음', doing: '고치는 중', done: '반영함', hold: '지금은 어려움' };
+function opinion(x, news) {
+  const to = (body, m) => async () => { await call(`voice/${x.id}`, 'POST', false, body()); say(m); }; const text = el('textarea', { defaultValue: x.reply ?? '', maxLength: 1000, placeholder: '답장을 적어 주세요. 보낸 사람의 의견함에 보여요.' }); text.setAttribute('aria-label', '답장');
+  const title = el('input', { maxLength: 60, placeholder: '예: 식단 화면 글자를 키웠어요' }), body = el('textarea', { maxLength: 500, placeholder: '어떻게 바뀌었는지 짧게 적어 주세요.' }), pick = el('div', { className: 'pick' }, ...Object.entries(STEP).map(([k, n]) => { const b = act(n, '', '', to(() => ({ state: k }), `${n}(으)로 바꿨어요`)); b.setAttribute('aria-pressed', x.state === k); return b; })); title.setAttribute('aria-label', '바뀐 점 제목'); body.setAttribute('aria-label', '바뀐 점 설명');
+  return el('article', {}, el('div', {}, el('p', { className: 'sub', textContent: [SORT[x.kind], ago(x.created), x.device].filter(Boolean).join(', ') }), el('p', { className: 'said', textContent: x.body }), el('p', { className: 'sub', textContent: `보낸 사람 ${x.who}` })), pick, text,
+    act(x.reply ? '답장 고치기' : '답장 보내기', '', 'main', to(() => ({ reply: text.value, ...(x.state === 'new' && { state: 'seen' }) }), '답장을 보냈어요')),
+    x.news ? el('p', { className: 'sub', textContent: `바뀐 점에 묶음: ${news.find(n => n.id === x.news)?.title ?? ''}` }) : el('details', {}, el('summary', { textContent: '이 의견으로 바뀐 점 알리기' }), el('div', {}, el('p', { className: 'sub', textContent: '모든 사용자의 의견함에 보여요. 실제로 바뀐 뒤에 알려 주세요.' }), title, body, act('모두에게 알리기', '정말 알리기', 'main', async () => { await call('voice/news', 'POST', false, { title: title.value, body: body.value, voice: x.id }); say('바뀐 점을 알렸어요'); }), news.length ? el('p', { className: 'sub', textContent: '이미 알린 소식에 묶기' }) : '', ...news.slice(0, 5).map(n => act(n.title, '여기에 묶기', '', to(() => ({ news: n.id }), '소식에 묶었어요'))))),
+    act('지우기', '정말 지우기', 'danger', async () => { await call(`voice/${x.id}`, 'DELETE'); say('의견을 지웠어요'); }));
+}
+const newsCard = n => el('article', {}, el('div', {}, el('p', { className: 'sub', textContent: `${ago(n.created)}, 의견을 준 사람 ${n.people}명` }), el('h2', { textContent: n.title }), n.body ? el('p', { textContent: n.body, style: 'white-space:pre-wrap' }) : ''), act('내리기', '정말 내리기', 'danger', async () => { await call(`voice/news/${n.id}`, 'DELETE'); say('소식을 내렸어요'); }));
+const NOVOICE = { new: '새 의견이 없어요.', doing: '진행 중인 의견이 없어요.', done: '끝난 의견이 없어요.', all: '아직 받은 의견이 없어요.', news: '아직 알린 소식이 없어요. 의견 카드에서 바뀐 점을 알릴 수 있어요.' };
 // ---- 바코드 ----
 const FROM = { public: '공공 자료', off: 'Open Food Facts', user: '사용자 등록' };
 function code(x) {
@@ -91,7 +103,8 @@ function foodCards(sets) {
 }
 async function load() {
   if (busy) return;
-  const mine = ++turn; for (const b of document.querySelectorAll('[data-a]')) b.setAttribute('aria-selected', b.dataset.a === area); for (const b of document.querySelectorAll('[data-v]')) b.setAttribute('aria-selected', b.dataset.v === view); $('sub').hidden = ['foods', 'ai', 'rooms'].includes(area); document.querySelector('[data-v=user]').hidden = area !== 'codes'; document.querySelector('[data-v=bans]').hidden = area === 'codes'; $('q').placeholder = area === 'codes' ? '상품 이름이나 바코드 검색' : '음식 이름 검색'; $('q').setAttribute('aria-label', $('q').placeholder); $('q').hidden = !['meals', 'codes'].includes(area) || view === 'bans';
+  const mine = ++turn; for (const b of document.querySelectorAll('[data-a]')) b.setAttribute('aria-selected', b.dataset.a === area); for (const b of document.querySelectorAll('[data-v]')) b.setAttribute('aria-selected', b.dataset.v === view); $('sub').hidden = ['foods', 'ai', 'rooms'].includes(area); document.querySelector('[data-v=user]').hidden = area !== 'codes'; for (const v of ['new', 'doing', 'done', 'news']) document.querySelector(`[data-v=${v}]`).hidden = area !== 'voice'; for (const v of ['reported', 'hidden']) document.querySelector(`[data-v=${v}]`).hidden = area === 'voice'; document.querySelector('[data-v=bans]').hidden = area === 'codes' || area === 'voice'; $('q').placeholder = area === 'codes' ? '상품 이름이나 바코드 검색' : '음식 이름 검색'; $('q').setAttribute('aria-label', $('q').placeholder); $('q').hidden = !['meals', 'codes'].includes(area) || view === 'bans';
+  if (area === 'voice') { const [, r] = await Promise.all([summary(), call('voice?view=' + (view === 'news' ? 'all' : view))]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; const kids = view === 'news' ? r.news.map(newsCard) : r.items.map(x => opinion(x, r.news)); $('list').replaceChildren(...(kids.length ? kids : [el('p', { className: 'empty', textContent: NOVOICE[view] })])); } return; }
   if (area === 'ai') { const [, r] = await Promise.all([summary(), call('ai')]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; $('list').replaceChildren(...(r.items.length ? r.items.map(x => el('article', {}, el('div', {}, el('h2', { textContent: x.reason }), el('p', { className: 'sub', textContent: `${{ coach: '코치 답변', meal: '음식·운동 분석', report: '주간 분석', food: '음식 값' }[x.kind]}, ${ago(x.created)}` })), el('p', { textContent: x.body, style: 'white-space:pre-wrap;overflow-wrap:anywhere' }), act('확인했어요', '', 'main', async () => { await call(`ai/${x.id}/done`, 'POST'); say('처리했어요'); }))) : [el('p', { className: 'empty', textContent: '신고된 AI 답변이나 음식 값이 없어요.' })])); } return; }
   if (area === 'foods') { const [, f] = await Promise.all([summary(), call('foods')]); if (mine === turn) { urls.forEach(URL.revokeObjectURL); urls = []; $('list').replaceChildren(...foodCards(f.sets)); } return; }
   const q = $('q').value.trim();
@@ -107,7 +120,7 @@ async function load() {
 }
 const start = async () => { try { await load(); $('login').hidden = true; $('app').hidden = false; return true; } catch (e) { $('err').textContent = e.message; return false; } };
 $('login').onsubmit = async e => { e.preventDefault(); key = $('key').value.trim(); if (!/^[\x21-\x7e]+$/.test(key)) { $('err').textContent = '관리자 키가 맞지 않아요.'; return; } $('err').textContent = '확인하고 있어요…'; if (await start()) { $('key').value = ''; $('err').textContent = ''; try { localStorage.setItem('hk-admin', key); } catch { /* */ } } };
-$('out').onclick = () => lock(); for (const n of document.querySelectorAll('nav')) n.onclick = e => { const { a, v } = e.target.dataset; if (!a && !v) return; if (busy) return say('음식 자료를 넣는 중이에요.'); if (a) { area = a; view = 'reported'; $('q').value = ''; } else view = v; load().catch(x => say(x.message)); };
+$('out').onclick = () => lock(); for (const n of document.querySelectorAll('nav')) n.onclick = e => { const { a, v } = e.target.dataset; if (!a && !v) return; if (busy) return say('음식 자료를 넣는 중이에요.'); if (a) { area = a; view = a === 'voice' ? 'new' : 'reported'; $('q').value = ''; } else view = v; load().catch(x => say(x.message)); };
 let wait; $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(() => load().catch(x => say(x.message)), 350); };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && key && !$('app').hidden) load().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && key && !$('app').hidden && ![...$('list').querySelectorAll('textarea, input:not([type=file])')].some(x => x.value !== x.defaultValue)) load().catch(() => {}); });
 if (key) start();

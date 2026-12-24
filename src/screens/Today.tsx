@@ -3,7 +3,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native'; import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ymd } from '../lib/date'; import { canFast } from '../lib/nutrition'; import { useStore, weightOn } from '../store'; import { useNow } from './useNow'; import { anyDone } from '../lib/lift'; import { useLift } from '../lib/liftStore'; import { useNav } from '../nav'; import { Block, Btn, T, tap } from '../ui/kit'; import { Art } from '../ui/fx'; import { Icon } from '../ui/Icon'; import { C, TONE } from '../ui/theme';
-import { Title, Week } from './today/Head'; import { Eat } from './today/Eat'; import { BodyField, Burn, Drink, MoodField, Night } from './today/Fields'; import { Goal } from './today/Goal'; import { EditToday } from './today/Edit'; import { arrange, FIRST, useLayout, type Part } from './today/layout';
+import { Title, Week } from './today/Head'; import { Eat } from './today/Eat'; import { BodyField, Burn, Drink, MoodField, Night } from './today/Fields'; import { Goal } from './today/Goal'; import { EditToday } from './today/Edit'; import { VoiceDoor, VoicePop } from './Voice'; import { arrange, FIRST, useLayout, type Part } from './today/layout';
 /** 칸이 나란히 설 때 짧은 쪽 아래를 채우는 색. 물은 아래까지 물로 채운다 */
 const FILL: Record<Part, string> = { goal: TONE.mood.bg, water: TONE.water.deep, burn: TONE.burn.bg, body: TONE.body.bg, mood: TONE.mood.bg, night: TONE.night.bg };
 /** 하던 근력 운동이 있으면 어디까지 했는지 알려 주고 바로 돌아가게 한다. 어느 날짜를 보고 있든 맨 위에 둔다 */
@@ -27,6 +27,6 @@ export function Today() {
       <Going page={page} />
       <Eat date={date} today={today} hour={now.getHours()} win={win} page={page} />
       {two ? <View style={{ flexDirection: 'row' }}>{cols.map((c, k) => c.length > 0 && <View key={k} style={{ flex: 1 }}>{c.map(x => <React.Fragment key={x}>{draw(x, cols[1].length ? win / 2 : win)}</React.Fragment>)}<View style={{ flex: 1, marginTop: -1, backgroundColor: FILL[c[c.length - 1]] }} /></View>)}</View> : show.map(x => <React.Fragment key={x}>{draw(x, win)}</React.Fragment>)}
-      <Block tone="plain" round style={{ paddingTop: 26, paddingBottom: 30, alignItems: 'center' }}><Btn title="이 화면 꾸미기" kind="soft" onPress={() => setEdit(true)} style={{ minWidth: 200, minHeight: 50 }} /></Block>
-    </ScrollView><EditToday open={edit} onClose={() => setEdit(false)} parts={can} /></View>;
+      <Block tone="plain" round style={{ paddingTop: 26, paddingBottom: 30, alignItems: 'center' }}><VoiceDoor /><Btn title="이 화면 꾸미기" kind="soft" onPress={() => setEdit(true)} style={{ minWidth: 200, minHeight: 50 }} /></Block>
+    </ScrollView><EditToday open={edit} onClose={() => setEdit(false)} parts={can} /><VoicePop /></View>;
 }

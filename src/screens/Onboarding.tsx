@@ -31,7 +31,7 @@ function Start({ go }: { go: () => void }) {
   const i = useSafeAreaInsets(); const win = useWindowDimensions(); const [h, setH] = useState(win.height); const small = win.height < 640; const z = Math.min(win.width * 0.165, small ? 50 : 76);
   const room = win.height - i.top - i.bottom - (small ? 330 : 420); const art = Math.min(room, (Math.min(win.width, 620) + 24) / 1.5, 380);
   return <View style={{ flex: 1, backgroundColor: C.fire }}><StatusBar style="dark" /><ScrollView onLayout={e => setH(e.nativeEvent.layout.height)} contentContainerStyle={{ flexGrow: 1 }}><Block tone="eat" style={{ minHeight: h, paddingTop: i.top + (small ? 28 : 56), paddingBottom: Math.max(i.bottom, 16), justifyContent: 'space-between', gap: 0 }}>
-    <View style={{ gap: small ? 8 : 14 }}><D accessibilityRole="header" size={z} style={{ lineHeight: z * 1.14 }}>{'오늘 뭐\n먹었어요?'}</D><T style={{ fontSize: 17, lineHeight: 26, fontWeight: '500' }}>{'먹은 것과 움직인 것을 적으면\n하루가 한눈에 보여요.'}</T></View>
+    <View style={{ gap: small ? 8 : 14 }}><D accessibilityRole="header" size={z} style={{ lineHeight: z * 1.14 }}>{'오늘 뭐\n먹었어요?'}</D><T style={{ fontSize: 17, lineHeight: 26, fontWeight: '500' }}>{'먹은 것과 움직인 것을 적으면\n하루가 한눈에 보여요. 광고는 없어요.'}</T></View>
     <View style={{ alignItems: 'center', marginHorizontal: -20 }}><Art name="team" size={art} bob /></View>
     <View style={{ gap: 8 }}><Btn title="시작하기" onPress={go} />{config.sample && <Btn title="샘플 기록으로 둘러보기" kind="tone" onPress={seedDemo} />}</View>
   </Block></ScrollView></View>;

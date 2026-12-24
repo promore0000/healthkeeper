@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createShared } from './shared.js';
 import { createFoodbank } from './foodbank.js';
-import { createBarcode } from './barcode.js'; import { createRooms } from './rooms.js'; import { createSuggest } from './suggest.js'; import { createCommunity } from './community.js';
+import { createBarcode } from './barcode.js'; import { createRooms } from './rooms.js'; import { createSuggest } from './suggest.js'; import { createCommunity } from './community.js'; import { createVoice } from './voice.js';
 import { createApp } from './app.js';
 const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, GEMINI_PAID_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', PLUS_LIMIT = '30', RC_SECRET_KEY, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3' } = process.env;
 const provider = GEMINI_API_KEY ? 'gemini' : ANTHROPIC_API_KEY ? 'claude' : AI_PROVIDER; const aiReady = !!(GEMINI_API_KEY || ANTHROPIC_API_KEY);
@@ -30,8 +30,8 @@ async function connect() {
   const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, connectionTimeoutMillis: 10000 }); pool.on('error', e => console.error('db', e.message));
   for (let i = 1; ; i++) try { shared = await createShared(pool); break; } catch (e) { console.error(`저장소 연결 실패 ${i}:`, e.message); await wait(Math.min(60000, i * 1500)); }
   const open = async (name, f) => { for (let i = 1; i <= 3; i++) try { return await f(pool); } catch (e) { console.error(name, e.message); await wait(i * 1000); } return null; };
-  const bank = await open('foods', createFoodbank), barcode = await open('barcode', createBarcode), rooms = await open('rooms', createRooms), suggest = await open('suggest', createSuggest), community = await open('community', createCommunity);
-  console.log('저장소 연결됨'); return { shared, bank, barcode, rooms, suggest, community, foods: async q => (bank ? bank.find(q) : []) };
+  const bank = await open('foods', createFoodbank), barcode = await open('barcode', createBarcode), rooms = await open('rooms', createRooms), suggest = await open('suggest', createSuggest), community = await open('community', createCommunity), voice = await open('voice', createVoice);
+  console.log('저장소 연결됨'); return { shared, bank, barcode, rooms, suggest, community, voice, foods: async q => (bank ? bank.find(q) : []) };
 }
 // 서버를 먼저 열고 저장소는 뒤에서 잇는다. 앱 화면, 상태 확인, AI는 바로 되고, 저장소가 필요한 요청만 잠깐 기다린다
 let app = createApp(base), ready = !DATABASE_URL; const linked = DATABASE_URL ? connect().then(x => { app = createApp({ ...base, ...x }); ready = true; }).catch(e => console.error('connect', e)) : null;
