@@ -19,8 +19,8 @@ jobs:
       EXPO_PUBLIC_PLUS_AI: ${{ vars.EXPO_PUBLIC_PLUS_AI }}
       EXPO_PUBLIC_RC_ANDROID_KEY: ${{ vars.EXPO_PUBLIC_RC_ANDROID_KEY }}
       EXPO_PUBLIC_ADS: ${{ inputs.ads }}
-      ADMOB_ANDROID_APP: ${{ inputs.ads == 'on' && vars.ADMOB_ANDROID_APP || '' }}
-      EXPO_PUBLIC_AD_ANDROID: ${{ inputs.ads == 'on' && vars.EXPO_PUBLIC_AD_ANDROID || '' }}
+      ADMOB_ANDROID_APP: ${{ inputs.ads == 'on' && 'ca-app-pub-3537780266884706~7232572735' || '' }}
+      EXPO_PUBLIC_AD_ANDROID: ${{ inputs.ads == 'on' && 'ca-app-pub-3537780266884706/4659893050' || '' }}
       CI: '1'
       SIGNED: ${{ secrets.ANDROID_UPLOAD_KEY != '' && '1' || '' }}
     steps:
