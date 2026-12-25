@@ -39,5 +39,5 @@ async function connect() {
 let app = createApp(base), ready = !DATABASE_URL; const linked = DATABASE_URL ? connect().then(x => { app = createApp({ ...base, ...x }); ready = true; }).catch(e => console.error('connect', e)) : null;
 const NEEDS = /^\/(v1\/(?!(meal|workout|coach|report|extra)\b)|admin\/api\/)/;
 const server = createServer(async (req, res) => { if (!ready && NEEDS.test(req.url ?? '')) await Promise.race([linked, wait(12000)]); app(req, res); });
-server.listen(PORT, () => console.log('healthkeeper-server', PORT));
+server.listen(PORT, () => console.log('harukkini-server', PORT));
 process.on('SIGTERM', () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 8000).unref(); });

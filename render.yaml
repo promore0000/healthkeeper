@@ -13,7 +13,7 @@ services:
       - key: OWNER_NAME
         sync: false
   - type: web
-    name: healthkeeper
+    name: harukkini-server # 이름만 바꿨고 주소는 healthkeeper-bknw.onrender.com 그대로다
     runtime: node
     repo: https://github.com/promore0000/healthkeeper
     branch: main
