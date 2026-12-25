@@ -23,3 +23,12 @@ test('광고를 보면 하루 3번까지 더 쓴다', () => up({ limits: { free:
   assert.equal(await left(), 0); assert.equal((await post('/v1/extra', {})).status, 429); assert.equal((await fetch(base + '/health').then(r => r.json())).limits.ad, 3);
 }));
 test('전체 한도가 차거나 꺼 두면 광고를 권하지 않는다', async () => { for (const limits of [{ total: 1 }, { ad: 0 }]) await up({ limits }, async (post, base) => { await post('/v1/coach', hi); assert.equal((await (await fetch(base + '/v1/extra', { headers: { 'x-user-id': ID(1) } })).json()).left, 0); }); });
+test('세트와 그 안의 버거를 두 번 세지 않는다', async () => { const { once } = await import('../src/shape.js'); const f = (name, kcal, serving = '1개') => ({ name, kcal, serving });
+  assert.deepEqual(once([f('빅맥 세트', 1040, '1세트 (빅맥, 감자튀김, 콜라)'), f('빅맥', 600)]).map(x => x.name), ['빅맥 세트']);
+  assert.deepEqual(once([f('빅맥 세트', 1040, '1세트 (빅맥, 감자튀김, 콜라)'), f('빅맥', 580), f('감자튀김', 330), f('콜라', 140)]).map(x => x.name), ['빅맥', '감자튀김', '콜라']);
+  assert.equal(once([f('빅맥 세트', 1040, '1세트'), f('아이스크림', 200)]).length, 2); assert.equal(once([f('김밥', 400), f('라면', 500)]).length, 2); });
+test('서버가 다시 켜져도 오늘 쓴 횟수를 이어서 센다', async () => { const { today } = await import('../src/app.js'); const db = new Map(); const counts = { save: async (_d, k, n) => { db.set(k, n); } };
+  await up({ deps: { counts } }, async post => { for (let i = 0; i < 3; i++) assert.equal((await post('/v1/coach', hi)).status, 200); });
+  assert.equal(db.get(ID(1)), 3); assert.ok(![...db.keys()].some(k => k.startsWith('ip:')));
+  await up({ deps: { counts, seed: { day: today(), used: [...db] } } }, async post => assert.equal((await post('/v1/coach', hi)).status, 402));
+  await up({ deps: { counts, seed: { day: '2020-01-01', used: [...db] } } }, async post => assert.equal((await post('/v1/coach', hi)).status, 200)); });

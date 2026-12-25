@@ -25,11 +25,14 @@ interface Data {
   /** 광고를 봤지만 서버에 아직 더하지 못한 AI 횟수가 있는 날 */ owed: string;
   /** 의견함. hello 첫 인사를 했는지, off 창 끄기, seen 의견함을 연 때, pop 창을 띄운 때, sent 보낸 적이 있는지 */ voice: { hello: boolean; off: boolean; seen: number; pop: number; sent: boolean };
 }
+/** 끼니를 적을 시간. 이 앱에서 가장 자주 쓰는 알림이라 맨 앞에 둔다 */
+export const MEAL_BELLS: Reminder[] = [{ id: 'lunch', label: '점심 적기', hour: 12, minute: 50, on: false }, { id: 'dinner', label: '저녁 적기', hour: 19, minute: 40, on: false }];
 const fresh = (): Data => ({
   userId: uid(), profile: null, date: ymd(), meals: {}, workouts: [], weights: {}, water: {}, steps: {},
   supplements: [], taken: {}, condition: {}, diary: {}, myFoods: [], saved: [], recent: [],
   fast: null, fasts: [], schedule: { on: false, days: [false, true, true, true, true, true, false], hour: 20, hours: 12 },
   reminders: [
+    ...MEAL_BELLS,
     { id: 'weight', label: '몸무게 재기', hour: 7, minute: 30, on: false }, { id: 'water', label: '물 마시기', hour: 14, minute: 0, on: false }, { id: 'move', label: '운동하기', hour: 19, minute: 0, on: false },
   ],
   chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, claudeConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true, avoid: [], gone: [], syncMark: '', owed: '', voice: { hello: false, off: false, seen: 0, pop: 0, sent: false },
@@ -83,9 +86,9 @@ export const useStore = create<Store>()(persist((set, get) => ({
   // 사용자 번호와 구독 상태는 결제에 연결되어 있어 남긴다
   reset: () => set(s => ({ ...fresh(), userId: s.userId, plus: s.plus })),
 }), {
-  name: 'healthkeeper-v1', version: 2,
+  name: 'healthkeeper-v1', version: 3,
   // v1 미리보기에 저장된 고정 답변과 그 질문을 지운다
-  migrate: (old, v) => { const d = old as Data; if (v < 2) { if (d.chat?.some(m => m.demo)) d.chat = []; d.reports = (d.reports ?? []).filter(r => !r.demo); } return d as Store; },
+  migrate: (old, v) => { const d = old as Data; if (v < 2) { if (d.chat?.some(m => m.demo)) d.chat = []; d.reports = (d.reports ?? []).filter(r => !r.demo); } if (v < 3) d.reminders = [...MEAL_BELLS.filter(b => !(d.reminders ?? []).some(r => r.id === b.id)), ...(d.reminders ?? [])]; return d as Store; },
   storage: disk,
   partialize: ({ date: _d, set: _s, meal: _m, addFoods: _a, setWeight: _w, dropWorkout: _dw, addWater: _wa, toggleTaken: _t, setDiary: _di, startFast: _sf, endFast: _e, earn: _ea, spend: _sp, reset: _r, ...d }) => d as Store,
 }));

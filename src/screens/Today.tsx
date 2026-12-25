@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native'; import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ymd } from '../lib/date'; import { canFast } from '../lib/nutrition'; import { useStore, weightOn } from '../store'; import { useNow } from './useNow'; import { anyDone } from '../lib/lift'; import { useLift } from '../lib/liftStore'; import { useNav } from '../nav'; import { Block, Btn, T, tap } from '../ui/kit'; import { Art } from '../ui/fx'; import { Icon } from '../ui/Icon'; import { C, TONE } from '../ui/theme';
@@ -13,7 +13,7 @@ function Going({ page }: { page: number }) {
 }
 /** 흰 머리 아래로 기능마다 색 면 하나씩. 한 주 줄은 위에 붙어 있고, 넓은 화면에서는 두 칸씩 나란히 놓는다 */
 export function Today() {
-  const win = useWindowDimensions().width; const two = win >= 720; const page = two ? Math.min(win, 1040) : 620; const i = useSafeAreaInsets(); const focus = useIsFocused(); const now = new Date(useNow(60000)); const date = useStore(s => s.date); const day = ymd(now); const today = date === day; const [edit, setEdit] = useState(false);
+  const screen = useWindowDimensions().width; /* 웹은 가운데 620 폭 안에 그린다 */ const win = Platform.OS === 'web' ? Math.min(screen, 620) : screen; const two = win >= 720; const page = two ? Math.min(win, 1040) : 620; const i = useSafeAreaInsets(); const focus = useIsFocused(); const now = new Date(useNow(60000)); const date = useStore(s => s.date); const day = ymd(now); const today = date === day; const [edit, setEdit] = useState(false);
   const { order, hide } = useLayout(); const fun = useStore(s => s.rewardsOn); const works = useStore(s => s.workouts.filter(w => w.date === date).length); const fast = useStore(s => !!s.fast); const fastOk = useStore(s => !!s.profile && (!!s.fast || canFast(s.profile, weightOn(s, day))));
   const can = FIRST.filter(x => (x !== 'night' || fastOk) && (x !== 'goal' || fun)); const show = arrange(order, fast).filter(x => can.includes(x) && !hide.includes(x) && (today || (x !== 'night' && x !== 'goal')));
   const draw = (x: Part, w: number) => { const p = { date, today, win: w, wide: Math.min(w, 620) }; return { goal: <Goal wide={p.wide} />, water: <Drink {...p} />, burn: <Burn {...p} />, body: <BodyField {...p} />, mood: <MoodField {...p} />, night: <Night wide={p.wide} /> }[x]; };

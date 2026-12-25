@@ -151,7 +151,7 @@ export function Plus() {
       <View style={{ gap: 10, marginTop: 12 }}><D size={26} accessibilityRole="header">이럴 때 써요</D><DeepCard style={{ borderRadius: 28, gap: 6 }}>
         <Perk art="o_cam" title="사진이나 글로 식단 기록" /><Perk art="o_dumbbell" title="글로 운동 정리" /><Perk art="o_chat" title="코치에게 묻기" />{personal && <><Perk art="o_note" title="내 기록을 보고 답하기" sub="Plus에만 있어요" /><Perk art="o_chart" title="매주 AI 분석" sub="Plus에만 있어요" /></>}
       </DeepCard></View>
-      <View style={{ gap: 10, marginTop: 8 }}>{[`구독은 ${store} 계정으로 청구되고, 현재 기간이 끝나기 24시간 전까지 해지하지 않으면 자동으로 갱신돼요.`, '스토어 계정 설정에서 언제든 해지할 수 있어요.', '미성년자는 법정대리인의 동의가 필요해요.'].map(x => <View key={x} style={{ flexDirection: 'row', gap: 10 }}><View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: TONE.eat.sub, marginTop: 8 }} /><T v="sub" style={{ flex: 1 }}>{x}</T></View>)}</View>
+      <View style={{ gap: 10, marginTop: 8 }}>{(Platform.OS === 'web' ? [] : [`구독은 ${store} 계정으로 청구되고, 현재 기간이 끝나기 24시간 전까지 해지하지 않으면 자동으로 갱신돼요.`, '스토어 계정 설정에서 언제든 해지할 수 있어요.', '미성년자는 법정대리인의 동의가 필요해요.']).map(x => <View key={x} style={{ flexDirection: 'row', gap: 10 }}><View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: TONE.eat.sub, marginTop: 8 }} /><T v="sub" style={{ flex: 1 }}>{x}</T></View>)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: sheet ? 34 : 0 }}>{link('구매 복원', async () => { try { toast(await restore() ? '구독을 복원했어요' : '복원할 구독이 없어요'); } catch { toast('복원하지 못했어요'); } })}{link('이용약관', () => open('terms'))}{link('개인정보', () => open('privacy'))}</View>
     </Screen>
   );

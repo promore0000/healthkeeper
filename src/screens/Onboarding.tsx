@@ -73,7 +73,7 @@ export function Onboarding() {
   const choose = (p: Partial<Draft>) => { const n = { ...d, ...p }; setD(n); setPicked(x => ({ ...x, [id]: true })); clearTimeout(wait.current); wait.current = setTimeout(() => next(n), 320); };
   const finish = (on?: string[]) => { const p = toProfile(d); set({ profile: p, date: ymd(), ...(on ? { reminders: reminders.map(r => (on.includes(r.id) ? { ...r, on: true } : r)) } : null) }); setWeight(ymd(), p.startWeight); };
   /** 치료 중인 분에게는 몸무게 재기 알림을 먼저 권하지 않는다 */
-  const bellOn = (k: string) => bells[k] ?? !(k === 'weight' && d.care);
+  const bellOn = (k: string) => bells[k] ?? (k === 'lunch' || k === 'dinner' || (k === 'weight' && !d.care));
   const ring = async () => { setBusy(true); let ok = false; try { ok = await askNotify(); } catch { /* 권한 창을 띄우지 못해도 앱은 시작한다 */ } if (!ok) toast('알림은 휴대폰 설정에서 켤 수 있어요'); finish(ok ? reminders.filter(r => bellOn(r.id)).map(r => r.id) : undefined); };
 
   if (id === 'start') return <Start go={() => next()} />;
@@ -104,8 +104,8 @@ export function Onboarding() {
     {id === 'diet' && <><Ask q={'어떤 식단이\n편하세요?'} /><View style={{ gap: 12 }}><View style={{ flexDirection: 'row', gap: 14 }}>{MACROS.map(m => <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: MACRO[m].color }} /><T v="sub">{MACRO[m].name}</T></View>)}<T v="sub">(%)</T></View><View accessibilityRole="radiogroup" style={{ gap: 10 }}>{dietsFor(d.care).map(x => <DietOption key={x.id} x={x} on={!!picked.diet && d.diet === x.id} onPress={() => choose({ diet: x.id })} />)}</View></View></>}
     {id === 'making' && <Making p={toProfile(d)} h={h} onDone={() => setReady(true)} />}
     {id === 'result' && <Result p={toProfile(d)} />}
-    {id === 'bell' && <><D accessibilityRole="header" size={small ? 32 : 40}>{'잊지 않게\n알려드릴까요?'}</D><View style={{ gap: 10 }}>{reminders.map(r => <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, borderRadius: 22, backgroundColor: C.white, paddingHorizontal: 18 }}><D size={24} c={C.ink} style={{ width: 72 }}>{`${two(r.hour)}:${two(r.minute)}`}</D><T v="strong" c={C.ink} style={{ flex: 1 }}>{r.label}</T><Toggle label={`${r.label} 알림`} on={bellOn(r.id)} onPress={() => setBells(x => ({ ...x, [r.id]: !bellOn(r.id) }))} /></View>)}</View>
-      <T>시간은 내 정보에서 바꿀 수 있어요.</T><View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center' }}><Art name="alarm" size={Math.max(110, Math.min(260, h - 476))} bob /></View></>}
+    {id === 'bell' && <><D accessibilityRole="header" size={small ? 32 : 40}>{'잊지 않게\n알려드릴까요?'}</D><View style={{ gap: 10 }}>{reminders.map(r => <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: small ? 56 : 62, borderRadius: 22, backgroundColor: C.white, paddingHorizontal: 18 }}><D size={24} c={C.ink} style={{ width: 72 }}>{`${two(r.hour)}:${two(r.minute)}`}</D><T v="strong" c={C.ink} style={{ flex: 1 }}>{r.label}</T><Toggle label={`${r.label} 알림`} on={bellOn(r.id)} onPress={() => setBells(x => ({ ...x, [r.id]: !bellOn(r.id) }))} /></View>)}</View>
+      <T>시간은 내 정보에서 바꿀 수 있어요.</T><View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center' }}><Art name="alarm" size={Math.max(110, Math.min(260, h - 560))} bob /></View></>}
   </>}</Frame>
   <Sheet open={help} onClose={() => setHelp(false)} title={tip.title}><T v="body" c={C.sub} style={{ marginTop: -6 }}>{tip.text}</T><View style={{ borderRadius: 28, overflow: 'hidden', backgroundColor: TONE[tip.tone].bg, alignItems: 'center', paddingTop: 22, gap: 8 }}><Bubble text={tip.say} /><Art name={tip.art} size={small ? 130 : 200} /></View><Btn title="좋아요, 다음" onPress={() => { setHelp(false); next(); }} /></Sheet></>;
 }

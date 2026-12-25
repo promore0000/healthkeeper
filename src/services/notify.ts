@@ -35,6 +35,7 @@ export function setRest(end: number | null) {
     await N.scheduleNotificationAsync({ identifier: REST, content: { title: '휴식이 끝났어요', body: '준비되면 다음 세트를 시작하세요.', sound: false }, trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: new Date(end), channelId: 'rest' } });
   });
 }
+const MEAL_SAY: Record<string, { title: string; body: string }> = { lunch: { title: '점심은 뭐 드셨어요?', body: '사진 한 장이나 한 줄이면 돼요.' }, dinner: { title: '저녁은 뭐 드셨어요?', body: '오늘 먹은 것을 적고 하루를 마무리해요.' } };
 async function run() {
   // 휴식 알림은 운동 화면이 따로 관리한다
   for (const x of await N.getAllScheduledNotificationsAsync()) if (x.identifier !== REST) await N.cancelScheduledNotificationAsync(x.identifier);
@@ -42,7 +43,7 @@ async function run() {
   const st = useStore.getState(); const { reminders, fast, profile } = st;
   // 단식을 할 수 없는 상태로 바뀌었으면 예전에 켜 둔 예약도 알리지 않는다
   const ok = !!profile && canFast(profile, weightOn(st, ymd())); const schedule = ok ? st.schedule : { ...st.schedule, on: false }; const T = N.SchedulableTriggerInputTypes;
-  for (const r of reminders.filter(x => x.on)) await N.scheduleNotificationAsync({ content: { title: r.label, body: '지금 잠깐 기록해 볼까요?' }, trigger: { type: T.DAILY, hour: r.hour, minute: r.minute, channelId: 'default' } });
+  for (const r of reminders.filter(x => x.on)) await N.scheduleNotificationAsync({ content: MEAL_SAY[r.id] ?? { title: r.label, body: '지금 잠깐 기록해 볼까요?' }, trigger: { type: T.DAILY, hour: r.hour, minute: r.minute, channelId: 'default' } });
   if (schedule.on) for (let d = 0; d < 7; d++) if (schedule.days[d]) {
     const end = schedule.hour + schedule.hours; // expo의 요일은 1=일요일
     await N.scheduleNotificationAsync({ content: { title: '단식을 시작할 시간이에요', body: `${schedule.hours}시간 뒤에 알려드릴게요. 물은 자유롭게 드세요.` }, trigger: { type: T.WEEKLY, weekday: d + 1, hour: schedule.hour, minute: 0, channelId: 'default' } });

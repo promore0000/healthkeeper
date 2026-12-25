@@ -6,7 +6,7 @@ import { createShared } from './shared.js';
 import { createFoodbank } from './foodbank.js';
 import { createBarcode } from './barcode.js'; import { createRooms } from './rooms.js'; import { createSuggest } from './suggest.js'; import { createCommunity } from './community.js'; import { createVoice } from './voice.js';
 import { createAccount, googleExchange } from './account.js';
-import { createApp } from './app.js';
+import { createApp, today } from './app.js';
 const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, GEMINI_PAID_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', PLUS_LIMIT = '30', RC_SECRET_KEY, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3', AD_LIMIT = '3', GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DATA_KEY = '' } = process.env;
 // 셋이 모두 있어야 로그인을 켠다. DATA_KEY를 잃어버리거나 바꾸면 저장된 백업을 열 수 없다
 const google = GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && DATA_KEY.length >= 32 ? { id: GOOGLE_CLIENT_ID, exchange: googleExchange({ id: GOOGLE_CLIENT_ID, secret: GOOGLE_CLIENT_SECRET }) } : null;
@@ -36,7 +36,7 @@ async function connect() {
   for (let i = 1; ; i++) try { shared = await createShared(pool); break; } catch (e) { console.error(`저장소 연결 실패 ${i}:`, e.message); await wait(Math.min(60000, i * 1500)); }
   const open = async (name, f) => { for (let i = 1; i <= 3; i++) try { return await f(pool); } catch (e) { console.error(name, e.message); await wait(i * 1000); } return null; };
   const bank = await open('foods', createFoodbank), barcode = await open('barcode', createBarcode), rooms = await open('rooms', createRooms), suggest = await open('suggest', createSuggest), community = await open('community', createCommunity), voice = await open('voice', createVoice), account = google ? await open('account', p => createAccount(p, { dataKey: DATA_KEY })) : null;
-  const spent = await open('spent', () => shared.spent()); console.log('저장소 연결됨', spent ? `오늘 AI ${spent.free + spent.paid}회` : ''); return { spent, shared, bank, barcode, rooms, suggest, community, voice, account, foods: async q => (bank ? bank.find(q) : []) };
+  const spent = await open('spent', () => shared.spent()); console.log('저장소 연결됨', spent ? `오늘 AI ${spent.free + spent.paid}회` : ''); return { spent, shared, bank, barcode, rooms, suggest, community, voice, account, counts: { save: (d, k, n) => shared.saveCount(d, k, n) }, seed: await open('counts', () => shared.loadCounts(today())), foods: async q => (bank ? bank.find(q) : []) };
 }
 // 서버를 먼저 열고 저장소는 뒤에서 잇는다. 앱 화면, 상태 확인, AI는 바로 되고, 저장소가 필요한 요청만 잠깐 기다린다
 let app = createApp(base), ready = !DATABASE_URL; const linked = DATABASE_URL ? connect().then(x => { app = createApp({ ...base, ...x }); ready = true; }).catch(e => console.error('connect', e)) : null;

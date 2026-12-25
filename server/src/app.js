@@ -9,7 +9,7 @@ import { cacheFor, packedJson, packedStatic } from './compress.js';
 import { KINDS } from './foodbank.js';
 import { mountBarcode } from './barcode.js'; import { mountRooms } from './rooms.js'; import { mountSuggest } from './suggest.js'; import { mountCommunity } from './community.js'; import { mountVoice } from './voice.js';
 
-const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
+export const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Gemini 무료 API를 쓸 수 없는 지역: EEA, 스위스, 영국
@@ -17,11 +17,12 @@ const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU M
 /** provider가 claude가 아니면 개인 기록을 AI에 보내지 않는 방식이다. claudeAi: x-ai 머리말로 Claude에 동의했다고 알린 앱이 쓴다
  * ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
 const MOVED = /^\/(about\/?|privacy|terms|support|index\.html)?$/;
-export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', claudeAi = null, aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, account = null, google = null, site = 'https://harukkini.onrender.com', adminKey = '', spent = null }) {
-  const L = { free: 3, ad: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
-  let day = today(); let used = new Map();
-  // 무료 서버는 쉬었다 켜질 때마다 메모리가 비므로, 전체 횟수는 저장소에 적힌 오늘 합계에서 이어 센다. 사람별 횟수는 저장하지 않는다
-  const from = spent?.day === day ? spent : null; let total = from?.free ?? 0; let plusTotal = from?.paid ?? 0;
+export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', claudeAi = null, aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, account = null, google = null, site = 'https://harukkini.onrender.com', adminKey = '', spent = null, counts = null, seed = null }) {
+  // 통신사는 여러 사람이 주소 하나를 같이 쓴다. 주소 한도는 기계로 몰아치는 것만 막게 넉넉히 둔다
+  const L = { free: 3, ad: 3, plus: 30, ip: 300, total: 2000, plusTotal: 2000, share: 20, ...limits };
+  let day = today(); let used = new Map(seed?.day === day ? seed.used : []); const from = spent?.day === day ? spent : null; let total = from?.free ?? 0; let plusTotal = from?.paid ?? 0; // 전체 횟수는 ai_usage의 오늘 합계에서 이어 센다
+  // 무료 서버는 쉴 때마다 메모리가 빈다. 사람별 횟수는 임의 번호와 숫자만 하루 저장해, 하루 한도가 쉴 때마다 다시 채워지지 않게 한다. 접속 주소는 저장하지 않는다
+  const keep = k => { if (counts && !/^(ip|adip):/.test(k)) counts.save(day, k, used.get(k) ?? 0).catch(e => console.error('counts', e?.message)); };
   const bump = (k, max) => { const n = used.get(k) ?? 0; if (n >= max) return false; used.set(k, n + 1); return true; };
   const free = provider !== 'claude', isClaude = req => free && req.get('x-ai') === 'claude', pick = req => (isClaude(req) ? claudeAi : ai);
   const blocked = req => free && !isClaude(req) && NO_FREE.has(req.get('cf-ipcountry') ?? '');
@@ -51,8 +52,8 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     if (paid ? plusTotal >= L.plusTotal : total >= L.total) return res.status(429).json({ error: '오늘은 이용이 많아 AI 기능을 잠시 쉬고 있어요. 내일 다시 이용해 주세요.' });
     const ip = 'ip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16);
     if (!plus && !bump(ip, L.ip)) return res.status(429).json({ error: '잠시 후 다시 이용해 주세요.' });
-    if (!bump(id, plus ? L.plus : L.free + (used.get('ad:' + id) ?? 0))) return res.status(402).json({ error: plus ? '오늘 사용할 수 있는 횟수를 모두 썼어요. 내일 다시 이용해 주세요.' : `오늘 쓸 수 있는 무료 AI를 모두 썼어요. 내일 다시 쓰거나 Plus로 계속할 수 있어요.` });
-    if (paid) plusTotal++; else total++; req.refund = () => { used.set(id, Math.max(0, (used.get(id) ?? 1) - 1)); if (paid) plusTotal--; else total--; };
+    if (!bump(id, plus ? L.plus : L.free + (used.get('ad:' + id) ?? 0))) return res.status(402).json({ error: plus ? '오늘 사용할 수 있는 횟수를 모두 썼어요. 내일 다시 이용해 주세요.' : `오늘 쓸 수 있는 무료 AI를 모두 썼어요. 내일 다시 쓸 수 있어요.` });
+    const mark = () => keep(id); if (paid) plusTotal++; else total++; mark(); req.refund = () => { used.set(id, Math.max(0, (used.get(id) ?? 1) - 1)); if (paid) plusTotal--; else total--; mark(); };
     next();
   };
   const run = f => async (req, res) => {
@@ -65,7 +66,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   const mine = (req, res, next) => { req.user = req.get('x-user-id') ?? ''; if (!UUID.test(req.user)) return res.status(401).json({ error: '잘못된 요청이에요.' }); roll(); res.set('cache-control', 'no-store'); next(); };
   const extra = id => (!aiReady || total >= L.total ? 0 : Math.max(0, L.ad - (used.get('ad:' + id) ?? 0)));
   app.get('/v1/extra', mine, (req, res) => res.json({ left: extra(req.user) }));
-  app.post('/v1/extra', mine, (req, res) => { const ip = 'adip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); if (!bump(ip, L.ip) || !bump('ad:' + req.user, L.ad)) return res.status(429).json({ error: '오늘은 더 받을 수 없어요.' }); res.json({ left: extra(req.user) }); });
+  app.post('/v1/extra', mine, (req, res) => { const ip = 'adip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); if (!bump(ip, L.ip) || !bump('ad:' + req.user, L.ad)) return res.status(429).json({ error: '오늘은 더 받을 수 없어요.' }); keep('ad:' + req.user); res.json({ left: extra(req.user) }); });
 
   app.post('/v1/meal', guard, run(async (b, ai) => {
     const text = clip(b.text, 500); const image = typeof b.image === 'string' && b.image.length < 3500000 && /^[A-Za-z0-9+/=]+$/.test(b.image) ? b.image : '';
