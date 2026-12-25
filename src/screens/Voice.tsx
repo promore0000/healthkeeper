@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native'; import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { online, type Care } from '../services/community'; import { latest, popFor, unread, useVoice, voice, type Pop, type VoiceItem, type VoiceKind, type VoiceState } from '../services/voice';
+import { SAMPLE } from '../services/demo'; import { online, type Care } from '../services/community'; import { latest, popFor, unread, useVoice, voice, type Pop, type VoiceItem, type VoiceKind, type VoiceState } from '../services/voice';
 import { useStore } from '../store'; import { useNav } from '../nav'; import { CareSheet } from './Community';
 import { Block, Btn, confirm, D, Field, IconBtn, Screen, Seg, T, tap, toast } from '../ui/kit'; import { Icon } from '../ui/Icon'; import { Art, isStill } from '../ui/fx'; import { C, TONE } from '../ui/theme';
 const KINDS: { id: VoiceKind; name: string; hint: string }[] = [
@@ -44,12 +44,13 @@ export function Voice() {
 }
 /** 이야기를 듣는 창. 같은 창은 다시 뜨지 않는다 */
 export function VoicePop() {
-  const nav = useNav(); const focus = useIsFocused(); const st = useStore(s => s.voice); const days = useStore(s => Object.values(s.meals).filter(d => Object.values(d).some(m => m?.foods.length)).length); const { mine, news } = useVoice(); const win = useWindowDimensions(); const [p, setP] = useState<Pop | null>(null);
+  const nav = useNav(); const focus = useIsFocused(); const st = useStore(s => s.voice); const sample = useStore(s => s.syncMark === SAMPLE); const days = useStore(s => Object.values(s.meals).filter(d => Object.values(d).some(m => m?.foods.length)).length); const { mine, news } = useVoice(); const win = useWindowDimensions(); const [p, setP] = useState<Pop | null>(null);
   useEffect(() => { if (focus && days >= 2) voice.load(false); }, [focus, days >= 2]);
   useEffect(() => {
-    if (!focus || p || !online()) return; const next = popFor({ days, mine, news, ...st }); if (!next) return;
+    if (!focus || p || sample || !online()) return; // 샘플을 둘러보는 사람에게는 첫 화면부터 창을 띄우지 않는다
+    const next = popFor({ days, mine, news, ...st }); if (!next) return;
     const t = setTimeout(() => { setP(next); voice.mark({ pop: latest(), hello: true }); }, 1200); return () => clearTimeout(t);
-  }, [focus, days, mine, news, st, p]);
+  }, [focus, days, mine, news, st, p, sample]);
   const shut = () => setP(null); if (!p) return null; const go = () => { shut(); nav.navigate('Voice'); };
   const x = { hello: { tone: TONE.mood, art: 'hug' as const, small: '하루끼니는 함께 만들어요', big: '여러분의 말을\n듣고 싶어요', body: '불편한 점이나 바라는 점을 적어주시면 운영자가 직접 읽고 하나씩 고쳐 나갈게요.', ok: '의견 보내기' }, reply: { tone: TONE.water, art: 'hi' as const, small: '보내주신 의견에', big: '답장이\n왔어요', body: p.type === 'reply' ? p.item.reply! : '', ok: '답장 보기' }, news: { tone: TONE.burn, art: 'cheer' as const, small: p.type === 'news' && p.item.people > 0 ? `${p.item.people}명의 의견으로 바뀌었어요` : '이렇게 바뀌었어요', big: p.type === 'news' ? p.item.title : '', body: p.type === 'news' ? p.item.body : '', ok: '바뀐 점 보기' } }[p.type];
   const w = Math.min(win.width - 40, 380); const link = (title: string, on: () => void, c: string) => <Pressable accessibilityRole="button" onPress={() => { tap(); on(); }} style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 8, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}><T c={c} style={{ fontWeight: '600' }}>{title}</T></Pressable>;
