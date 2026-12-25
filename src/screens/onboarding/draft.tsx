@@ -7,6 +7,7 @@ import { Card, Field, Option, T, Toggle } from '../../ui/kit';
 import type { ArtName } from '../../ui/art'; import { C } from '../../ui/theme';
 
 export const Pick = (p: { name: string; hint: string; on: boolean; onPress: () => void; art?: ArtName }) => <Option art={p.art} name={p.name} hint={p.hint} on={p.on} onPress={p.onPress} />;
+export const HARD: { id: Hard; name: string; art: ArtName }[] = [{ id: 'night', name: '야식이 당겨요', art: 'o_moon' }, { id: 'log', name: '기록이 귀찮아요', art: 'o_pencil' }, { id: 'menu', name: '뭘 먹을지 모르겠어요', art: 'o_dinner' }, { id: 'forget', name: '자꾸 잊어버려요', art: 'o_bell' }];
 export interface Draft { name: string; sex: Profile['sex']; age: string; height: string; weight: string; goalWeight: string; goal: Profile['goal']; activity: Profile['activity']; diet: Profile['diet']; care: boolean; hard?: Hard }
 export const bodyError = (d: Draft) => {
   const a = parseNum(d.age), h = parseNum(d.height), w = parseNum(d.weight);

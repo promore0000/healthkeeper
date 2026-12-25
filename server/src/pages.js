@@ -1,7 +1,7 @@
 const MAIL = process.env.SUPPORT_EMAIL || '[문의 이메일을 입력하세요]'; const OWNER = process.env.OWNER_NAME || '[운영자 이름을 입력하세요]';
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** 로그인을 여는 날 true로 바꾼다. 그전에는 약관과 개인정보에 로그인 이야기를 넣지 않는다 */
-const LOGIN = false; const inLogin = (yes, no = '') => (LOGIN ? yes : no);
+const LOGIN = true; const inLogin = (yes, no = '') => (LOGIN ? yes : no);
 const DOC = {
   privacy: ['개인정보 처리방침', [
     ['기기에만 저장하는 정보', '식단, 운동, 체중, 물, 단식, 일기, 식사 사진은 휴대폰 안에만 저장돼요. 직접 공유하거나 등록한 내용과 모임방에 보이는 정보를 빼면 저희 서버에는 저장하지 않아요.' + inLogin(' 로그인해서 백업을 켠 경우는 아래 로그인과 기록 백업을 봐 주세요.') + ' 앱을 지우거나 내 정보의 모든 기록 삭제를 누르면 함께 지워져요. 휴대폰에서 자동 백업을 켜 두셨다면 사진을 뺀 기록이 내 Google 또는 Apple 계정에 백업될 수 있어요.'],
