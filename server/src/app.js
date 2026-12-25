@@ -17,9 +17,11 @@ const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU M
 /** provider가 claude가 아니면 개인 기록을 AI에 보내지 않는 방식이다. claudeAi: x-ai 머리말로 Claude에 동의했다고 알린 앱이 쓴다
  * ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
 const MOVED = /^\/(about\/?|privacy|terms|support|index\.html)?$/;
-export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', claudeAi = null, aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, account = null, google = null, site = 'https://harukkini.onrender.com', adminKey = '' }) {
+export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', claudeAi = null, aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, account = null, google = null, site = 'https://harukkini.onrender.com', adminKey = '', spent = null }) {
   const L = { free: 3, ad: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
-  let day = today(); let used = new Map(); let total = 0; let plusTotal = 0;
+  let day = today(); let used = new Map();
+  // 무료 서버는 쉬었다 켜질 때마다 메모리가 비므로, 전체 횟수는 저장소에 적힌 오늘 합계에서 이어 센다. 사람별 횟수는 저장하지 않는다
+  const from = spent?.day === day ? spent : null; let total = from?.free ?? 0; let plusTotal = from?.paid ?? 0;
   const bump = (k, max) => { const n = used.get(k) ?? 0; if (n >= max) return false; used.set(k, n + 1); return true; };
   const free = provider !== 'claude', isClaude = req => free && req.get('x-ai') === 'claude', pick = req => (isClaude(req) ? claudeAi : ai);
   const blocked = req => free && !isClaude(req) && NO_FREE.has(req.get('cf-ipcountry') ?? '');

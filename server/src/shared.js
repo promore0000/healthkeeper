@@ -19,6 +19,8 @@ export async function createShared(db) {
   return {
     /** AI 비용을 어림하기 위한 하루 합계. 누가 무엇을 물었는지는 남기지 않는다 */
     async addUsage({ model, paid, tin, tout }) { await db.query(`insert into ai_usage (day, model, paid, calls, tin, tout) values ((now() at time zone 'Asia/Seoul')::date, $1, $2, 1, $3, $4) on conflict (day, model, paid) do update set calls = ai_usage.calls + 1, tin = ai_usage.tin + excluded.tin, tout = ai_usage.tout + excluded.tout`, [model, paid, tin, tout]); },
+    /** 한국 날짜로 오늘 부른 AI 횟수. 서버가 다시 켜져도 하루 전체 한도를 이어서 센다 */
+    async spent() { const r = (await db.query(`select ((now() at time zone 'Asia/Seoul')::date)::text as day, coalesce(sum(calls) filter (where not paid), 0)::int as free, coalesce(sum(calls) filter (where paid), 0)::int as paid from ai_usage where day = (now() at time zone 'Asia/Seoul')::date`)).rows[0]; return r; },
     async usage() { return (await db.query(`select model, sum(calls)::int as calls, sum(tin)::float8 as tin, sum(tout)::float8 as tout, count(distinct day)::int as days from ai_usage where day > (now() at time zone 'Asia/Seoul')::date - 14 group by model order by calls desc`)).rows; },
     /** 문제가 있으면 문자열로 이유를, 없으면 저장할 값을 돌려준다 */
     check(b) {

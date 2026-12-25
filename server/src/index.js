@@ -36,7 +36,7 @@ async function connect() {
   for (let i = 1; ; i++) try { shared = await createShared(pool); break; } catch (e) { console.error(`저장소 연결 실패 ${i}:`, e.message); await wait(Math.min(60000, i * 1500)); }
   const open = async (name, f) => { for (let i = 1; i <= 3; i++) try { return await f(pool); } catch (e) { console.error(name, e.message); await wait(i * 1000); } return null; };
   const bank = await open('foods', createFoodbank), barcode = await open('barcode', createBarcode), rooms = await open('rooms', createRooms), suggest = await open('suggest', createSuggest), community = await open('community', createCommunity), voice = await open('voice', createVoice), account = google ? await open('account', p => createAccount(p, { dataKey: DATA_KEY })) : null;
-  console.log('저장소 연결됨'); return { shared, bank, barcode, rooms, suggest, community, voice, account, foods: async q => (bank ? bank.find(q) : []) };
+  const spent = await open('spent', () => shared.spent()); console.log('저장소 연결됨', spent ? `오늘 AI ${spent.free + spent.paid}회` : ''); return { spent, shared, bank, barcode, rooms, suggest, community, voice, account, foods: async q => (bank ? bank.find(q) : []) };
 }
 // 서버를 먼저 열고 저장소는 뒤에서 잇는다. 앱 화면, 상태 확인, AI는 바로 되고, 저장소가 필요한 요청만 잠깐 기다린다
 let app = createApp(base), ready = !DATABASE_URL; const linked = DATABASE_URL ? connect().then(x => { app = createApp({ ...base, ...x }); ready = true; }).catch(e => console.error('connect', e)) : null;

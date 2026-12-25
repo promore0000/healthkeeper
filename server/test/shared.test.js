@@ -37,4 +37,10 @@ test('AI 답변을 신고하고 운영자가 확인한다', async () => {
 });
 test('관리자 키를 10번 틀리면 막는다', async () => { let last; for (let i = 0; i < 12; i++) last = await go('GET', '/admin/api/summary', '', undefined, { 'x-admin-key': 'no' }); assert.equal(last.status, 429); assert.equal((await go('GET', '/admin/api/summary', '', undefined, { 'x-admin-key': 'k'.repeat(16) })).status, 429); const p = await fetch(base + '/admin', { headers: { connection: 'close' } }); assert.equal(p.status, 200); assert.match(p.headers.get('content-security-policy'), /script-src 'self'/); await p.text(); });
 test('AI 사용량은 하루 합계로만 쌓는다', async () => { const s = await createShared(new PGlite()); for (let i = 0; i < 2; i++) await s.addUsage({ model: 'm', paid: false, tin: 100, tout: 50 }); assert.deepEqual(await s.usage(), [{ model: 'm', calls: 2, tin: 200, tout: 100, days: 1 }]); });
-
+test('서버가 다시 켜져도 하루 전체 AI 한도를 이어서 센다', async () => {
+  await db.query('delete from ai_usage'); await db.query(`insert into ai_usage (day, model, paid, calls) values ((now() at time zone 'Asia/Seoul')::date - 1, 'm', false, 50)`);
+  await shared.addUsage({ model: 'm', paid: false, tin: 1, tout: 1 }); await shared.addUsage({ model: 'n', paid: false, tin: 1, tout: 1 }); await shared.addUsage({ model: 'm', paid: true, tin: 1, tout: 1 });
+  const spent = await shared.spent(); assert.equal(spent.free, 2); assert.equal(spent.paid, 1); assert.equal(spent.day, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10));
+  const ask = async spent => { const t = createApp({ ai: async () => '좋아요', isPlus: async () => false, foods: async () => [], spent, limits: { total: 2 } }).listen(0); const r = await fetch(`http://127.0.0.1:${t.address().port}/v1/coach`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-user-id': U(1), connection: 'close' }, body: JSON.stringify({ messages: [{ role: 'user', text: '안녕' }] }) }); t.close(); return r.status; };
+  assert.equal(await ask(spent), 429); assert.equal(await ask({ ...spent, day: '2000-01-01' }), 200);
+});
