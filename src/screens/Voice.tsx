@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native'; import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SAMPLE } from '../services/demo'; import { online, type Care } from '../services/community'; import { latest, popFor, unread, useVoice, voice, type Pop, type VoiceItem, type VoiceKind, type VoiceState } from '../services/voice';
+import { SAMPLE } from '../lib/sync'; import { online, type Care } from '../services/community'; import { latest, popFor, unread, useVoice, voice, type Pop, type VoiceItem, type VoiceKind, type VoiceState } from '../services/voice';
 import { useStore } from '../store'; import { useNav } from '../nav'; import { CareSheet } from './Community';
 import { Block, Btn, confirm, D, Field, IconBtn, Screen, Seg, T, tap, toast } from '../ui/kit'; import { Icon } from '../ui/Icon'; import { Art, isStill } from '../ui/fx'; import { C, TONE } from '../ui/theme';
 const KINDS: { id: VoiceKind; name: string; hint: string }[] = [
