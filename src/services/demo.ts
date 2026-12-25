@@ -48,6 +48,8 @@ async function demoShared(path: string, body: unknown, method?: string): Promise
   const k = decodeURIComponent(q).replace(/\s/g, ''); return { items: board.filter(x => (x.title + x.foods.map(f => f.name).join()).replace(/\s/g, '').includes(k)) };
 }
 const food = (n: string) => FOODS.find(f => f.name === n)!;
+/** 샘플 기록이라는 표시. 내 백업과 섞이지 않게 로그인할 때 본다 */
+export const SAMPLE = 'sample';
 export function seedDemo() {
   const t = ymd(); const days: Partial<Record<Slot, string[]>>[] = [
     { breakfast: ['그릭 요거트(무가당)', '바나나', '그래놀라'], lunch: ['비빔밥', '콩나물국'], dinner: ['고등어구이', '현미밥', '시금치나물', '배추김치'] },
@@ -60,6 +62,7 @@ export function seedDemo() {
     meals: {}, workouts: [], weights: {}, water: {}, diary: {}, fasts: [], condition: {}, steps: {}, aiConsent: true,
     supplements: [{ id: 's1', name: '비타민 D' }, { id: 's2', name: '오메가3' }], taken: { [t]: ['s1'] },
     fast: { start: Date.now() - 5.4 * 3600e3, hours: 12 },
+    syncMark: SAMPLE,
   };
   const moods = ['great', 'good', 'soso', 'good', 'tired', 'great', 'sad'];
   for (let i = 34; i >= 0; i--) {

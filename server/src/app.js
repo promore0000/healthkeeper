@@ -1,4 +1,5 @@
 import express from 'express';
+import { accountRoutes } from './account.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { checkSchema, checkSystem, coachPublic, coachSchema, coachSystem, mealSchema, mealSystem, reportSchema, reportSystem, workoutSchema, workoutSystem } from './prompts.js';
@@ -16,7 +17,7 @@ const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU M
 /** provider가 claude가 아니면 개인 기록을 AI에 보내지 않는 방식이다. claudeAi: x-ai 머리말로 Claude에 동의했다고 알린 앱이 쓴다
  * ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
 const MOVED = /^\/(about\/?|privacy|terms|support|index\.html)?$/;
-export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', claudeAi = null, aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, adminKey = '' }) {
+export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', claudeAi = null, aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, account = null, google = null, site = 'https://harukkini.onrender.com', adminKey = '' }) {
   const L = { free: 3, ad: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
   let day = today(); let used = new Map(); let total = 0; let plusTotal = 0;
   const bump = (k, max) => { const n = used.get(k) ?? 0; if (n >= max) return false; used.set(k, n + 1); return true; };
@@ -24,14 +25,14 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   const blocked = req => free && !isClaude(req) && NO_FREE.has(req.get('cf-ipcountry') ?? '');
   const app = express();
   app.set('trust proxy', 1); app.disable('x-powered-by');
-  app.use((req, res, next) => { res.set({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,x-user-id,x-ai', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=15552000' }); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
+  app.use((req, res, next) => { res.set({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,x-user-id,x-ai,authorization', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=15552000' }); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
   // 사진과 음식 자료를 보내는 길만 크게 받는다. 나머지는 작은 요청만 읽어 메모리를 지킨다
-  const big = express.json({ limit: '4mb' }), small = express.json({ limit: '256kb' }); const BIG = /^\/(v1\/(meal|label|shared|community)|admin\/api\/foods)\/?$/;
-  app.use((req, res, next) => (BIG.test(req.path) ? big : small)(req, res, next));
+  const huge = express.json({ limit: '24mb' }), big = express.json({ limit: '4mb' }), small = express.json({ limit: '256kb' }); const BIG = /^\/(v1\/(meal|label|shared|community)|admin\/api\/foods)\/?$/;
+  app.use((req, res, next) => (req.path === '/v1/backup' && /^Bearer /.test(req.get('authorization') ?? '') ? huge : BIG.test(req.path) ? big : small)(req, res, next));
   app.use(packedJson);
   // 옛 주소의 화면은 새 사이트로 넘긴다. 앱이 쓰는 /v1, 상태 확인, 관리자 화면은 여기 남는다
   app.get(MOVED, (req, res, next) => (req.hostname === 'healthkeeper-bknw.onrender.com' ? res.set('cache-control', 'public, max-age=3600').redirect(301, 'https://harukkini.onrender.com' + (req.path === '/index.html' ? '/' : req.path)) : next()));
-  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, claude: !!claudeAi, shared: !!shared, plus: !!aiPlus, limits: { free: L.free, plus: L.plus, ad: L.ad } }));
+  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, claude: !!claudeAi, shared: !!shared, login: !!account && !!google, plus: !!aiPlus, limits: { free: L.free, plus: L.plus, ad: L.ad } }));
   for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, claudeAi ? 'claude-free' : provider, !!aiPlus)));
 
   if (webDir) app.use(packedStatic(webDir), express.static(webDir, { setHeaders: (res, p) => res.set('cache-control', cacheFor(p)) }));
@@ -145,6 +146,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   const limit = (name, max) => (req, res, next) => { roll(); const ip = createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); const id = UUID.test(req.get('x-user-id') ?? '') ? req.get('x-user-id') : ip; bump(`${name}ip:${ip}`, max * 5) && bump(`${name}:${id}`, max) ? next() : res.status(429).json({ error: '오늘은 더 할 수 없어요. 내일 다시 해주세요.' }); };
   /** 커뮤니티 확인도 하루 전체 한도에 넣고, 무료 AI를 쓸 수 없는 지역은 거른다 */
   const mayAi = req => { roll(); if (!pick(req) || blocked(req) || total >= L.total) return false; total++; return true; };
+  accountRoutes(app, { account, google, site, bump: (k, n) => { roll(); return bump(k, n); } });
   const deps = { who, safe, admin, clip, limit, pick, aiReady, mayAi, guard, run, bank }; mountBarcode(app, { ...deps, store: barcode }); mountRooms(app, { ...deps, store: rooms }); mountSuggest(app, { ...deps, store: suggest }); mountCommunity(app, { ...deps, store: community }); mountVoice(app, { ...deps, store: voice });
 
   const seen = new Map(); const kindOk = k => KINDS.includes(k);

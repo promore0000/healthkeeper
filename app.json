@@ -43,6 +43,8 @@
       "output": "single"
     },
     "plugins": [
+      ["expo-secure-store", { "faceIDPermission": false, "configureAndroidBackup": false }],
+      "expo-web-browser",
       [
         "expo-image-picker",
         {

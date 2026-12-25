@@ -19,6 +19,8 @@ export function routeFor(path: string, now = new Date()): Route | null {
 /** NavigationContainer의 linking에 그대로 넣는다 */
 export const linking = {
   prefixes: ['harukkini://'],
+  // 로그인하고 돌아오는 주소는 로그인 쪽에서 받는다
+  filter: (url: string) => !url.startsWith('harukkini://login'),
   // 뒤로 가면 오늘 화면이 나오게 하고, 앱이 켜져 있을 때는 하던 화면 위에 얹는다
   config: { initialRouteName: 'Tabs' as const, screens: {} },
   getStateFromPath: (path: string) => { const r = routeFor(path); return { routes: r ? [{ name: 'Tabs' }, r] : [{ name: 'Tabs' }] }; },

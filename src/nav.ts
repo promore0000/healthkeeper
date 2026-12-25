@@ -7,6 +7,6 @@ export type Stack = {
   Amount: { slot: Slot; date: string; food: Food; at?: string }; Shared: { item: SharedItem; slot: Slot; date: string }; ShareMeal: { slot: Slot; date: string };
   Workout: { date: string }; Weight: { date: string }; Fasting: undefined; DiaryEdit: { date: string }; Report: undefined; Profile: undefined; Reminders: undefined; Supplements: undefined; Plus: undefined;
   Scan: { slot: Slot; date: string }; Label: { slot: Slot; date: string; barcode?: string; name?: string }; Suggest: { slot: Slot; date: string };
-  Voice: undefined; Together: undefined; Room: { id: string }; JoinRoom: { code?: string }; Badges: undefined; Calendar: undefined; Post: { id: string }; WritePost: { date?: string; slot?: Slot } | undefined; MyRoom: undefined; Shop: undefined; Lift: { date: string; name?: string; routine?: string };
+  Account: undefined; Voice: undefined; Together: undefined; Room: { id: string }; JoinRoom: { code?: string }; Badges: undefined; Calendar: undefined; Post: { id: string }; WritePost: { date?: string; slot?: Slot } | undefined; MyRoom: undefined; Shop: undefined; Lift: { date: string; name?: string; routine?: string };
 };
 export const useNav = () => useNavigation<NativeStackNavigationProp<Stack>>();
