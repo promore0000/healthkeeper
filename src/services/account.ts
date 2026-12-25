@@ -1,10 +1,13 @@
 /** 원하는 사람만 쓰는 로그인과 백업. 로그인하지 않으면 아무것도 보내지 않는다 */
 import { Platform } from 'react-native'; import AsyncStorage from '@react-native-async-storage/async-storage'; import * as WebBrowser from 'expo-web-browser'; import { CryptoDigestAlgorithm, CryptoEncoding, digestStringAsync, getRandomBytes } from 'expo-crypto';
-import { create } from 'zustand'; import { createJSONStorage, persist } from 'zustand/middleware'; import { config } from '../config'; import { uid, useStore } from '../store'; import { build, flat, KEYS, merge, pack, prints, same, suspicious, type Prints } from '../lib/sync'; import { ApiError } from './apiError'; import { loadToken, saveToken } from './session';
+import { create } from 'zustand'; import { createJSONStorage, persist } from 'zustand/middleware'; import { config } from '../config'; import { uid, useStore } from '../store'; import { build, flat, KEYS, merge, pack, prints, same, SAMPLE, suspicious, type Prints } from '../lib/sync'; import { ApiError } from './apiError'; import { loadToken, saveToken } from './session';
 type Bag = Record<string, unknown>; type State = '' | 'busy' | 'off' | 'error' | 'out';
-interface Acct { /** 서버가 로그인을 받을 준비가 됐는지 */ on: boolean; email: string; rev: number; at: number; base: Prints; /** 기록 쪽의 syncMark와 같아야 base를 믿는다 */ mark: string; /** 더 새로운 앱이 넣은 값. 모르는 것도 지우지 않고 돌려보낸다 */ extra: Bag; state: State; note: string }
-const EMPTY = { email: '', rev: 0, at: 0, base: {}, mark: '', extra: {}, state: '' as State, note: '' };
-export const useAccount = create<Acct>()(persist((): Acct => ({ on: false, ...EMPTY }), { name: 'harukkini-account', version: 1, storage: createJSONStorage(() => AsyncStorage), partialize: ({ on: _o, state: _s, note: _n, ...a }) => a as Acct }));
+export type Way = 'kakao' | 'naver' | 'google';
+export const WAYS: { id: Way; name: string }[] = [{ id: 'kakao', name: '카카오' }, { id: 'naver', name: '네이버' }, { id: 'google', name: 'Google' }];
+export const wayName = (w: Way) => WAYS.find(x => x.id === w)!.name;
+interface Acct { /** 서버가 받을 수 있는 로그인 */ ways: Way[]; /** 마지막에 로그인한 곳. 로그아웃해도 남겨서 다음에 알려 준다 */ last: Way | ''; email: string; rev: number; at: number; base: Prints; /** 기록 쪽의 syncMark와 같아야 base를 믿는다 */ mark: string; /** 더 새로운 앱이 넣은 값. 모르는 것도 지우지 않고 돌려보낸다 */ extra: Bag; /** 백업에 샘플 기록이 올라가 있다. 다음에 내 기록으로 통째로 바꾼다 */ over: boolean; state: State; note: string }
+const EMPTY = { email: '', rev: 0, at: 0, base: {}, mark: '', extra: {}, over: false, state: '' as State, note: '' };
+export const useAccount = create<Acct>()(persist((): Acct => ({ ways: [], last: '', ...EMPTY }), { name: 'harukkini-account', version: 1, storage: createJSONStorage(() => AsyncStorage), partialize: ({ ways: _w, state: _s, note: _n, ...a }) => a as Acct }));
 const web = Platform.OS === 'web'; const device = Platform.OS === 'android' ? 'Android' : Platform.OS === 'ios' ? 'iPhone' : '웹'; let token: string | null = null;
 export const signedIn = () => !!token && !!useAccount.getState().email;
 class Conflict extends Error {}
@@ -46,11 +49,14 @@ let chain: Promise<unknown> = Promise.resolve();
 /** 한 번에 하나씩만 맞춘다. 실패해도 기록은 휴대폰에 그대로 있다 */
 export function sync(mode: 'merge' | 'take' | 'give' = 'merge'): Promise<boolean> {
   const p = chain.then(async () => {
-    if (!signedIn()) return false; useAccount.setState({ state: 'busy' });
-    try { await round(mode); if (signedIn()) useAccount.setState({ state: '', note: '' }); return true; }
+    // 샘플 기록이 내 백업에 섞이지 않게 한다
+    if (!signedIn() || useStore.getState().syncMark === SAMPLE) return false; const over = useAccount.getState().over; useAccount.setState({ state: 'busy' });
+    try { if (over && !useStore.getState().profile) { useAccount.setState({ state: '', at: 0 }); return true; } await round(over ? 'give' : mode); if (over) useAccount.setState({ over: false }); if (signedIn()) useAccount.setState({ state: '', note: '' }); return true; }
     catch (e) { if (useAccount.getState().state !== 'out') useAccount.setState({ state: e instanceof ApiError && e.code === 'offline' ? 'off' : 'error', note: e instanceof Error ? e.message : '' }); return false; }
   }); chain = p; return p;
 }
+/** 샘플을 끝낼 때. 예전 버전이 샘플을 백업했다면 다시 받아 오지 않고 내 기록으로 덮는다 */
+export const leaveSample = () => { const a = useAccount.getState(); if (a.email && (a.rev > 0 || a.mark === SAMPLE)) useAccount.setState({ over: true, rev: 0, at: 0, base: {}, mark: '', extra: {} }); };
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** 기록이 바뀌면 잠시 모았다가 올린다 */
 export const later = (ms = 20000) => { if (!signedIn()) return; clearTimeout(timer); timer = setTimeout(() => void sync(), ms); };
@@ -59,13 +65,13 @@ export const syncChanged = (n: object, o: object) => KEYS.some(k => (n as Bag)[k
 export async function initAccount() { if (config.demo) return; if (!useAccount.persist.hasHydrated()) await useAccount.persist.rehydrate(); token = await loadToken(); const a = useAccount.getState(); if (a.email && !token) useAccount.setState({ state: 'out' }); }
 /* ───── 로그인 ───── */
 const url64 = (s: string) => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); const VERIFIER = 'harukkini-login';
-const WHY: Record<string, string> = { late: '로그인 시간이 지났어요. 다시 해주세요.', google: 'Google에서 확인하지 못했어요. 잠시 후 다시 해주세요.' };
-export type Login = { token: string; email: string; userId: string; isNew: boolean; backup: { rev: number; at: number; device: string } | null };
+const WHY: Record<string, string> = { late: '로그인 시간이 지났어요. 다시 해주세요.', google: '로그인을 확인하지 못했어요. 잠시 후 다시 해주세요.' };
+export type Login = { token: string; email: string; userId: string; isNew: boolean; way?: Way; backup: { rev: number; at: number; device: string } | null };
 const finish = (ticket: string, verifier: string) => req<Login>('POST', '/v1/auth/finish', { ticket, verifier }, null);
 /** Google 창을 열어 로그인한다. 그만두면 null. 웹은 페이지가 넘어갔다가 돌아오므로 returned()가 이어받는다 */
-export async function login(): Promise<Login | null> {
+export async function login(way: Way): Promise<Login | null> {
   const verifier = Array.from(getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join(''); const challenge = url64(await digestStringAsync(CryptoDigestAlgorithm.SHA256, verifier, { encoding: CryptoEncoding.BASE64 }));
-  const { url } = await req<{ url: string }>('POST', '/v1/auth/start', { challenge, to: web ? 'web' : 'app', agreed: true }, null);
+  const { url } = await req<{ url: string }>('POST', '/v1/auth/start', { challenge, to: web ? 'web' : 'app', agreed: true, way }, null);
   if (web) { sessionStorage.setItem(VERIFIER, verifier); location.assign(url); return new Promise(() => {}); }
   const r = await WebBrowser.openAuthSessionAsync(url, 'harukkini://login'); if (r.type !== 'success') return null;
   const q = (k: string) => new RegExp(`[?&]${k}=([A-Za-z0-9_-]+)`).exec(r.url)?.[1], error = q('error'), ticket = q('ticket'); if (error === 'cancel') return null; if (error || !ticket) throw new ApiError('server', WHY[error ?? ''] ?? WHY.google); return finish(ticket, verifier);
@@ -78,7 +84,7 @@ export async function returned(): Promise<Login | null> {
 }
 /** 로그인을 마무리한다. 이 기기의 번호를 계정의 번호로 바꾼다 */
 export async function enter(l: Login, mode: 'merge' | 'take') {
-  await saveToken(l.token); token = l.token; useAccount.setState({ ...EMPTY, email: l.email || 'Google 계정' }); useStore.getState().set({ userId: l.userId, syncMark: '' }); return sync(l.backup ? mode : 'merge');
+  await saveToken(l.token); token = l.token; const way = l.way ?? 'google'; useAccount.setState({ ...EMPTY, last: way, email: l.email || `${wayName(way)} 계정` }); useStore.getState().set({ userId: l.userId, syncMark: '' }); return sync(l.backup ? mode : 'merge');
 }
 export const drop = (l: Login) => req('POST', '/v1/auth/logout', {}, l.token).catch(() => {});
 /** 이 기기에서만 나간다. 기록은 남기고, 커뮤니티와 모임방에 쓰던 번호는 새로 바꾼다 */

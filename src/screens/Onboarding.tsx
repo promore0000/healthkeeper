@@ -3,7 +3,7 @@ import { BackHandler, Platform, Pressable, ScrollView, TextInput, useWindowDimen
 import { StatusBar } from 'expo-status-bar'; import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTIVITY, canFast, goalDefault, minHealthyWeight, parseNum } from '../lib/nutrition';
 import { ymd } from '../lib/date';
-import { useStore } from '../store'; import { useLayout } from './today/layout'; import { config } from '../config'; import { seedDemo } from '../services/demo'; import { askNotify } from '../services/notify'; import { useAccount } from '../services/account'; import { LoginSheet } from './Account';
+import { useStore } from '../store'; import { useLayout } from './today/layout'; import { config } from '../config'; import { seedDemo } from '../services/demo'; import { askNotify } from '../services/notify'; import { sync, useAccount, type Way } from '../services/account'; import { LoginButtons, LoginSheet } from './Account';
 import { Block, Btn, D, Field, Option, T, tap, toast, Toggle } from '../ui/kit';
 import { Art } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { Icon } from '../ui/Icon'; import { C, TONE, type ToneName } from '../ui/theme';
 import { body, bodyError, CareRow, goalError, GoalFields, goalsFor, guideFor, GuideText, loseHidden, Pick, RangeBar, toProfile, type Draft } from './onboarding/draft';
@@ -20,13 +20,13 @@ const MOVE_ART: Record<Draft['activity'], ArtName> = { low: 'sofa', light: 'walk
 const two = (n: number) => String(n).padStart(2, '0');
 
 function Start({ go }: { go: () => void }) {
-  const on = useAccount(a => a.on); const [login, setLogin] = useState(false);
+  const on = useAccount(a => a.ways.length > 0), email = useAccount(a => (a.state === 'out' ? '' : a.email)); const [way, setWay] = useState<Way | null>(null);
   const i = useSafeAreaInsets(); const win = useWindowDimensions(); const [h, setH] = useState(win.height); const small = win.height < 640; const z = Math.min(win.width * 0.165, small ? 50 : 76);
-  const room = win.height - i.top - i.bottom - (small ? 330 : 420); const art = Math.min(room, (Math.min(win.width, 620) + 24) / 1.5, 380);
+  const room = win.height - i.top - i.bottom - (small ? 330 : 420) - (on && !email ? 90 : 0); const art = Math.min(room, (Math.min(win.width, 620) + 24) / 1.5, 380);
   return <View style={{ flex: 1, backgroundColor: C.fire }}><StatusBar style="dark" /><ScrollView onLayout={e => setH(e.nativeEvent.layout.height)} contentContainerStyle={{ flexGrow: 1 }}><Block tone="eat" style={{ minHeight: h, paddingTop: i.top + (small ? 28 : 56), paddingBottom: Math.max(i.bottom, 16), justifyContent: 'space-between', gap: 0 }}>
     <View style={{ gap: small ? 8 : 14 }}><D accessibilityRole="header" size={z} style={{ lineHeight: z * 1.14 }}>{'오늘 뭐\n먹었어요?'}</D><T style={{ fontSize: 17, lineHeight: 26, fontWeight: '500' }}>{'먹은 것과 움직인 것을 적으면\n하루가 한눈에 보여요.'}</T></View>
     <View style={{ alignItems: 'center', marginHorizontal: -20 }}><Art name="team" size={art} bob /></View>
-    <View style={{ gap: 8 }}><Btn title="시작하기" onPress={go} />{config.sample && <Btn title="샘플 기록으로 둘러보기" kind="tone" onPress={seedDemo} />}{on && <Pressable accessibilityRole="button" onPress={() => { tap(); setLogin(true); }} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T v="strong" c={C.ink} style={{ textDecorationLine: 'underline' }}>백업한 기록이 있어요</T></Pressable>}</View><LoginSheet open={login} onClose={() => setLogin(false)} />
+    <View style={{ gap: 8 }}>{email ? <><Btn title="내 정보 입력하기" onPress={go} /><T v="strong" c={C.ink} numberOfLines={1} style={{ textAlign: 'center', paddingVertical: 8 }}>{`${email} 로그인됨`}</T></> : on ? <><LoginButtons word="시작하기" onPick={setWay} /><Btn title="비회원으로 시작하기" kind="tone" onPress={go} /><T v="sub" c={C.ink} style={{ textAlign: 'center' }}>비회원도 모두 쓸 수 있어요. 로그인하면 기록이 백업돼요.</T></> : <Btn title="시작하기" onPress={go} />}{config.sample && <Btn title="샘플 기록으로 둘러보기" kind="tone" onPress={seedDemo} />}</View><LoginSheet way={way} onClose={() => setWay(null)} />
   </Block></ScrollView></View>;
 }
 /** 화면 절반을 채우는 선택지 */
@@ -50,11 +50,14 @@ export function Onboarding() {
     if (to === 'goal') { if (!goalsFor(n).some(g => g.id === n.goal)) { p.goal = 'keep'; p.goalWeight = ''; setPicked(x => ({ ...x, goal: false })); } else if (n.goal !== 'keep' && goalError(n)) p.goalWeight = first(n.goal, n); }
     setD({ ...n, ...p }); setDir(1); setId(to);
   };
+  // 로그인했는데 백업이 없으면 바로 내 정보를 묻는다. 뒤로 돌아온 사람을 다시 보내지 않게 한 번만 한다
+  const signed = useAccount(a => !!a.email && a.state === ''), sent = useRef(false);
+  useEffect(() => { if (id !== 'start' || !signed || sent.current) return; const x = setTimeout(() => { sent.current = true; next(); }, 900); return () => clearTimeout(x); }, [id, signed]);
   const back = useCallback(() => { clearTimeout(wait.current); setDir(-1); setId(x => { const o = ORDER.filter(s => s !== 'making' || x === 'making'); return o[Math.max(0, o.indexOf(x) - 1)]; }); }, []);
   useEffect(() => { if (Platform.OS === 'web') return; const s = BackHandler.addEventListener('hardwareBackPress', () => { if (id === 'start') return false; back(); return true; }); return () => s.remove(); }, [id, back]);
   /** 하나만 고르는 질문은 고른 표시를 잠깐 보여주고 스스로 넘어간다 */
   const choose = (p: Partial<Draft>) => { const n = { ...d, ...p }; setD(n); setPicked(x => ({ ...x, [id]: true })); clearTimeout(wait.current); wait.current = setTimeout(() => next(n), 320); };
-  const finish = (on?: string[]) => { const p = toProfile(d); useLayout.getState().start(); set({ profile: p, date: ymd(), ...(on ? { reminders: reminders.map(r => (on.includes(r.id) ? { ...r, on: true } : r)) } : null) }); setWeight(ymd(), p.startWeight); };
+  const finish = (on?: string[]) => { const p = toProfile(d); useLayout.getState().start(); set({ profile: p, date: ymd(), ...(on ? { reminders: reminders.map(r => (on.includes(r.id) ? { ...r, on: true } : r)) } : null) }); setWeight(ymd(), p.startWeight); void sync(); };
   /** 치료 중인 분에게는 몸무게 재기 알림을 먼저 권하지 않는다 */
   const bellOn = (k: string) => bells[k] ?? (k === 'lunch' || k === 'dinner' || (k === 'weight' && !d.care));
   const ring = async () => { setBusy(true); let ok = false; try { ok = await askNotify(); } catch { /* 권한 창을 띄우지 못해도 앱은 시작한다 */ } if (!ok) toast('알림은 휴대폰 설정에서 켤 수 있어요'); finish(ok ? reminders.filter(r => bellOn(r.id)).map(r => r.id) : undefined); };

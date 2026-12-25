@@ -52,3 +52,5 @@ export function build(f: Flat, like: Bag = {}): Bag {
 }
 /** 저장소가 깨져 기록이 통째로 빈 것을 '모두 지웠다'고 잘못 읽지 않게 한다 */
 export const suspicious = (base: Prints, local: Prints) => { const n = Object.keys(base); return n.length > 40 && n.filter(k => !(k in local)).length > n.length * 0.6; };
+/** 샘플 기록을 보고 있다는 표시. 이 값이 있으면 백업하지 않는다 */
+export const SAMPLE = 'sample';
