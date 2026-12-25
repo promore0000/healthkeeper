@@ -5,11 +5,13 @@ import pg from 'pg';
 import { createShared } from './shared.js';
 import { createFoodbank } from './foodbank.js';
 import { createBarcode } from './barcode.js'; import { createRooms } from './rooms.js'; import { createSuggest } from './suggest.js'; import { createCommunity } from './community.js'; import { createVoice } from './voice.js';
-import { createAccount, googleExchange } from './account.js';
+import { createAccount, googleExchange, kakaoExchange, naverExchange } from './account.js';
 import { createApp, today } from './app.js';
-const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, GEMINI_PAID_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', PLUS_LIMIT = '30', RC_SECRET_KEY, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3', AD_LIMIT = '3', GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DATA_KEY = '' } = process.env;
+const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, GEMINI_PAID_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', PLUS_LIMIT = '30', RC_SECRET_KEY, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3', AD_LIMIT = '3', GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, KAKAO_REST_KEY, KAKAO_CLIENT_SECRET, NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, DATA_KEY = '' } = process.env;
 // 셋이 모두 있어야 로그인을 켠다. DATA_KEY를 잃어버리거나 바꾸면 저장된 백업을 열 수 없다
-const google = GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && DATA_KEY.length >= 32 ? { id: GOOGLE_CLIENT_ID, exchange: googleExchange({ id: GOOGLE_CLIENT_ID, secret: GOOGLE_CLIENT_SECRET }) } : null;
+const door = (id, secret, f) => (id && secret && DATA_KEY.length >= 32 ? { id: id.trim(), exchange: f({ id: id.trim(), secret: secret.trim() }) } : null);
+// 열쇠를 넣은 곳만 앱에 단추가 나온다
+const logins = { google: door(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, googleExchange), kakao: door(KAKAO_REST_KEY, KAKAO_CLIENT_SECRET, kakaoExchange), naver: door(NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, naverExchange) }; const anyLogin = Object.values(logins).some(Boolean);
 const provider = GEMINI_API_KEY || ANTHROPIC_API_KEY ? 'free' : AI_PROVIDER; const aiReady = !!(GEMINI_API_KEY || ANTHROPIC_API_KEY);
 if (!aiReady) console.warn('AI 키가 없어 AI 기능이 꺼져 있습니다.');
 let shared = null; // 저장소가 이어지면 채워진다
@@ -28,14 +30,14 @@ const isPlus = async id => {
   const e = (await r.json()).subscriber?.entitlements?.plus; const v = !!e && (e.expires_date === null || new Date(e.expires_date) > new Date());
   if (cache.size > 20000) cache.clear(); cache.set(id, { v, until: Date.now() + (v ? 300e3 : 30e3) }); return v;
 };
-const base = { google, adminKey: ADMIN_KEY, ai, claudeAi, aiPlus, isPlus, foods: async () => [], aiReady, provider, webDir: fileURLToPath(new URL('../public', import.meta.url)), limits: { total: Number(DAILY_LIMIT), free: Number(FREE_LIMIT), ad: Number(AD_LIMIT), plus: Number(PLUS_LIMIT) } };
+const base = { logins, adminKey: ADMIN_KEY, ai, claudeAi, aiPlus, isPlus, foods: async () => [], aiReady, provider, webDir: fileURLToPath(new URL('../public', import.meta.url)), limits: { total: Number(DAILY_LIMIT), free: Number(FREE_LIMIT), ad: Number(AD_LIMIT), plus: Number(PLUS_LIMIT) } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /** 무료 저장소는 쉬고 있다가 늦게 깬다. 이어질 때까지 간격을 늘려 가며 계속 시도한다 */
 async function connect() {
   const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, connectionTimeoutMillis: 10000 }); pool.on('error', e => console.error('db', e.message));
   for (let i = 1; ; i++) try { shared = await createShared(pool); break; } catch (e) { console.error(`저장소 연결 실패 ${i}:`, e.message); await wait(Math.min(60000, i * 1500)); }
   const open = async (name, f) => { for (let i = 1; i <= 3; i++) try { return await f(pool); } catch (e) { console.error(name, e.message); await wait(i * 1000); } return null; };
-  const bank = await open('foods', createFoodbank), barcode = await open('barcode', createBarcode), rooms = await open('rooms', createRooms), suggest = await open('suggest', createSuggest), community = await open('community', createCommunity), voice = await open('voice', createVoice), account = google ? await open('account', p => createAccount(p, { dataKey: DATA_KEY })) : null;
+  const bank = await open('foods', createFoodbank), barcode = await open('barcode', createBarcode), rooms = await open('rooms', createRooms), suggest = await open('suggest', createSuggest), community = await open('community', createCommunity), voice = await open('voice', createVoice), account = anyLogin ? await open('account', p => createAccount(p, { dataKey: DATA_KEY })) : null;
   const spent = await open('spent', () => shared.spent()); console.log('저장소 연결됨', spent ? `오늘 AI ${spent.free + spent.paid}회` : ''); return { spent, shared, bank, barcode, rooms, suggest, community, voice, account, counts: { save: (d, k, n) => shared.saveCount(d, k, n) }, seed: await open('counts', () => shared.loadCounts(today())), foods: async q => (bank ? bank.find(q) : []) };
 }
 // 서버를 먼저 열고 저장소는 뒤에서 잇는다. 앱 화면, 상태 확인, AI는 바로 되고, 저장소가 필요한 요청만 잠깐 기다린다

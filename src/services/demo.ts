@@ -1,4 +1,5 @@
 /** 웹 미리보기 전용 (EXPO_PUBLIC_DEMO=1). 고정된 답은 쓰지 않는다. */
+import { SAMPLE } from '../lib/sync'; import { leaveSample, sync } from './account'; import { clearFoods } from './foods'; import { useLayout } from '../screens/today/layout';
 import { config } from '../config';
 import type { SharedItem } from './shared';
 import { ApiError } from './apiError';
@@ -48,8 +49,8 @@ async function demoShared(path: string, body: unknown, method?: string): Promise
   const k = decodeURIComponent(q).replace(/\s/g, ''); return { items: board.filter(x => (x.title + x.foods.map(f => f.name).join()).replace(/\s/g, '').includes(k)) };
 }
 const food = (n: string) => FOODS.find(f => f.name === n)!;
-/** 샘플 기록이라는 표시. 내 백업과 섞이지 않게 로그인할 때 본다 */
-export const SAMPLE = 'sample';
+/** 샘플을 끝내고 처음 화면이나 내 백업으로 돌아간다. 로그인은 그대로 둔다 */
+export function endDemo() { leaveSample(); useLayout.getState().save(null, []); clearFoods(); useStore.getState().reset(); void sync(); }
 export function seedDemo() {
   const t = ymd(); const days: Partial<Record<Slot, string[]>>[] = [
     { breakfast: ['그릭 요거트(무가당)', '바나나', '그래놀라'], lunch: ['비빔밥', '콩나물국'], dinner: ['고등어구이', '현미밥', '시금치나물', '배추김치'] },

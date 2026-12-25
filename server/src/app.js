@@ -1,5 +1,5 @@
 import express from 'express';
-import { accountRoutes } from './account.js';
+import { accountRoutes, waysOf } from './account.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { checkSchema, checkSystem, coachPublic, coachSchema, coachSystem, mealSchema, mealSystem, reportSchema, reportSystem, workoutSchema, workoutSystem } from './prompts.js';
@@ -17,7 +17,7 @@ const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU M
 /** provider가 claude가 아니면 개인 기록을 AI에 보내지 않는 방식이다. claudeAi: x-ai 머리말로 Claude에 동의했다고 알린 앱이 쓴다
  * ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
 const MOVED = /^\/(about\/?|privacy|terms|support|index\.html)?$/;
-export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', claudeAi = null, aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, account = null, google = null, site = 'https://harukkini.onrender.com', adminKey = '', spent = null, counts = null, seed = null }) {
+export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', claudeAi = null, aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, account = null, logins = null, site = 'https://harukkini.onrender.com', adminKey = '', spent = null, counts = null, seed = null }) {
   // 통신사는 여러 사람이 주소 하나를 같이 쓴다. 주소 한도는 기계로 몰아치는 것만 막게 넉넉히 둔다
   const L = { free: 3, ad: 3, plus: 30, ip: 300, total: 2000, plusTotal: 2000, share: 20, ...limits };
   let day = today(); let used = new Map(seed?.day === day ? seed.used : []); const from = spent?.day === day ? spent : null; let total = from?.free ?? 0; let plusTotal = from?.paid ?? 0; // 전체 횟수는 ai_usage의 오늘 합계에서 이어 센다
@@ -35,7 +35,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   app.use(packedJson);
   // 옛 주소의 화면은 새 사이트로 넘긴다. 앱이 쓰는 /v1, 상태 확인, 관리자 화면은 여기 남는다
   app.get(MOVED, (req, res, next) => (req.hostname === 'healthkeeper-bknw.onrender.com' ? res.set('cache-control', 'public, max-age=3600').redirect(301, 'https://harukkini.onrender.com' + (req.path === '/index.html' ? '/' : req.path)) : next()));
-  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, claude: !!claudeAi, shared: !!shared, login: !!account && !!google, plus: !!aiPlus, limits: { free: L.free, plus: L.plus, ad: L.ad } }));
+  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, claude: !!claudeAi, shared: !!shared, login: waysOf(account, logins).includes('google'), logins: waysOf(account, logins), plus: !!aiPlus, limits: { free: L.free, plus: L.plus, ad: L.ad } }));
   for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, claudeAi ? 'claude-free' : provider, !!aiPlus)));
 
   if (webDir) app.use(packedStatic(webDir), express.static(webDir, { setHeaders: (res, p) => res.set('cache-control', cacheFor(p)) }));
@@ -149,7 +149,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   const limit = (name, max) => (req, res, next) => { roll(); const ip = createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); const id = UUID.test(req.get('x-user-id') ?? '') ? req.get('x-user-id') : ip; bump(`${name}ip:${ip}`, max * 5) && bump(`${name}:${id}`, max) ? next() : res.status(429).json({ error: '오늘은 더 할 수 없어요. 내일 다시 해주세요.' }); };
   /** 커뮤니티 확인도 하루 전체 한도에 넣고, 무료 AI를 쓸 수 없는 지역은 거른다 */
   const mayAi = req => { roll(); if (!pick(req) || blocked(req) || total >= L.total) return false; total++; return true; };
-  accountRoutes(app, { account, google, site, bump: (k, n) => { roll(); return bump(k, n); } });
+  accountRoutes(app, { account, logins, site, bump: (k, n) => { roll(); return bump(k, n); } });
   const deps = { who, safe, admin, clip, limit, pick, aiReady, mayAi, guard, run, bank }; mountBarcode(app, { ...deps, store: barcode }); mountRooms(app, { ...deps, store: rooms }); mountSuggest(app, { ...deps, store: suggest }); mountCommunity(app, { ...deps, store: community }); mountVoice(app, { ...deps, store: voice });
 
   const seen = new Map(); const kindOk = k => KINDS.includes(k);
