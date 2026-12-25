@@ -4,4 +4,4 @@ import { page } from '../server/src/pages.js';
 if (!process.env.SUPPORT_EMAIL || !process.env.OWNER_NAME) { console.error('SUPPORT_EMAIL과 OWNER_NAME을 넣어 주세요'); process.exit(1); }
 // AdMob이 앱의 주인을 확인하는 파일. 번호는 공개해도 되는 값이다
 writeFileSync('server/public/app-ads.txt', 'google.com, pub-3537780266884706, DIRECT, f08c47fec0942fa0\n');
-for (const p of ['privacy', 'terms', 'support']) { mkdirSync(`server/public/${p}`, { recursive: true }); writeFileSync(`server/public/${p}/index.html`, page(p, 'gemini', process.env.PLUS_AI === '1')); }
+for (const p of ['privacy', 'terms', 'support']) { mkdirSync(`server/public/${p}`, { recursive: true }); writeFileSync(`server/public/${p}/index.html`, page(p, 'claude-free', process.env.PLUS_AI === '1')); }

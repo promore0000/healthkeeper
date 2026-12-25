@@ -1,9 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
 /** 두 제공사를 같은 모양으로 쓴다: ai({system, messages, schema, maxTokens}) => string */
-export function claude({ key, model = 'claude-haiku-5-5' }) {
-  const client = new Anthropic({ apiKey: key, timeout: 45000, maxRetries: 1 });
+export function claude({ key, model = 'claude-haiku-5-5', onUsage = () => {}, client = new Anthropic({ apiKey: key, timeout: 45000, maxRetries: 1 }) }) {
   return async ({ system, messages, schema, maxTokens }) => {
-    const r = await client.messages.create({ model, max_tokens: maxTokens, system, messages, ...(schema ? { output_config: { format: { type: 'json_schema', schema } } } : {}) });
+    // 생각하는 토큰도 한도에 들어가므로 넉넉히 준다
+    const t0 = Date.now(); const r = await client.messages.create({ model, max_tokens: maxTokens + 2000, system, messages, output_config: { effort: 'low', ...(schema ? { format: { type: 'json_schema', schema } } : {}) } });
+    onUsage({ model, tin: r.usage?.input_tokens ?? 0, tout: r.usage?.output_tokens ?? 0 }); console.log('claude', model, Date.now() - t0 + 'ms');
     if (schema && r.stop_reason !== 'end_turn') throw new Error('incomplete: ' + r.stop_reason);
     const t = r.content.filter(c => c.type === 'text').map(c => c.text).join(''); if (!t) throw new Error('empty'); return t;
   };

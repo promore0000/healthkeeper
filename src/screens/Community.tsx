@@ -37,7 +37,7 @@ export function CareSheet({ care, onClose }: { care: Care | null; onClose: () =>
 
 // ---- 별명과 규칙 ----
 const RULES = ['몸무게나 몸매를 평가하지 않아요. 굶기, 토하기, 무리한 감량을 권하지 않아요.', '욕설, 성적인 말, 광고, 약 거래, 연락처와 링크는 올릴 수 없어요.', '얼굴이나 개인정보가 보이는 사진은 올리지 않아요.', '세 사람이 신고하면 먼저 숨기고, 운영자가 24시간 안에 확인해요. 어기면 이용이 제한돼요.'];
-const privacy = () => `다른 사람에게는 별명과 내가 올린 것만 보여요. 이름, 몸무게, 키, 목표는 보내지 않아요. 글과 사진은 공개하기 전에 AI(${config.aiName})가 규칙에 맞는지 확인해요.${config.freeAi ? ' 이때 보낸 내용은 Google이 AI를 개선하는 데 쓸 수 있어요.' : ''} 올린 것은 언제든 지울 수 있어요.`;
+const privacy = () => `다른 사람에게는 별명과 내가 올린 것만 보여요. 이름, 몸무게, 키, 목표는 보내지 않아요. 글과 사진은 공개하기 전에 AI(${config.aiName})가 규칙에 맞는지 확인해요.${config.freeAi && !config.claude ? ' 이때 보낸 내용은 Google이 AI를 개선하는 데 쓸 수 있어요.' : ''} 올린 것은 언제든 지울 수 있어요.`;
 function Rules() { return <View style={{ gap: 14 }}>{RULES.map((r, i) => <View key={r} style={{ flexDirection: 'row', gap: 14 }}><D size={20} c={TONE.mood.sub} style={{ width: 16 }}>{i + 1}</D><T style={{ flex: 1 }}>{r}</T></View>)}</View>; }
 function Join({ onDone, onSkip, edit }: { onDone: () => void; onSkip?: () => void; edit?: boolean }) {
   const st = useStore(); const me = useFeed(s => s.me); const [nick, setNick] = useState(st.nick); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const n = nick.trim();

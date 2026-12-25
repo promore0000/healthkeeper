@@ -9,7 +9,7 @@ export async function call<T>(path: string, body?: unknown, onText?: (t: string)
   if (!config.api) throw new ApiError('offline', '서버가 아직 연결되지 않았어요.');
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 60000);
   try {
-    const r = await fetch(config.api + path, { method: method ?? (body ? 'POST' : 'GET'), signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-user-id': useStore.getState().userId }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(config.api + path, { method: method ?? (body ? 'POST' : 'GET'), signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-user-id': useStore.getState().userId, ...(config.claude && { 'x-ai': 'claude' }) }, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 429 || r.status === 402) throw new ApiError('quota', (await r.json().catch(() => ({}))).error ?? '오늘 사용할 수 있는 횟수를 모두 썼어요.', r.status === 402);
     if (!r.ok) throw new ApiError('server', (await r.json().catch(() => ({}))).error ?? '지금은 답을 가져오지 못했어요. 잠시 후 다시 시도해주세요.');
     return await r.json() as T;

@@ -18,11 +18,13 @@ export const config = {
   rcAndroid: process.env.EXPO_PUBLIC_RC_ANDROID_KEY ?? '',
   demo: process.env.EXPO_PUBLIC_DEMO === '1',
   entitlement: 'plus',
-  /** Gemini 무료 API: 개인 기록을 보내지 않고, 만 18세 이상만 쓴다. 서버의 제공사와 같아야 한다. */
-  freeAi: process.env.EXPO_PUBLIC_AI === 'gemini',
+  /** 개인 기록을 AI에 보내지 않고, 만 18세 이상만 쓰는 방식. 어느 회사에 보내는지는 aiName과 서버로 보내는 x-ai가 정한다 */
+  freeAi: process.env.EXPO_PUBLIC_AI === 'gemini' || process.env.EXPO_PUBLIC_AI === 'claude-free',
+  /** Claude에 보낸다고 동의받는 앱. 서버가 이 앱의 요청만 Claude로 보낸다 */
+  claude: process.env.EXPO_PUBLIC_AI === 'claude-free',
   /** Plus에서 유료 AI로 내 기록을 보고 답한다. 서버에 GEMINI_PAID_KEY를 넣은 뒤에만 켠다 */
   plusAi: process.env.EXPO_PUBLIC_PLUS_AI === '1',
   plusLimit: 30,
   aiName: process.env.EXPO_PUBLIC_AI === 'gemini' ? 'Google Gemini' : 'Anthropic',
-  minAge: process.env.EXPO_PUBLIC_AI === 'gemini' ? 18 : 14,
+  minAge: process.env.EXPO_PUBLIC_AI === 'gemini' || process.env.EXPO_PUBLIC_AI === 'claude-free' ? 18 : 14,
 };

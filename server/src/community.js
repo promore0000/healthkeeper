@@ -180,7 +180,7 @@ export function mountCommunity(app, d) {
   /** AI 확인. 쓸 수 없으면 null */
   const ask = async (req, text, image) => {
     if (!may(req)) return null;
-    try { const r = JSON.parse(await d.ai({ system: checkSystem, messages: [{ role: 'user', content: [...(image ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }] : []), { type: 'text', text: `검사할 글:\n${text || '(글 없음)'}` }] }], schema: checkSchema, maxTokens: 200, fast: true })); return typeof r.textOk === 'boolean' ? r : null; }
+    try { const r = JSON.parse(await (d.pick ? d.pick(req) : d.ai)({ system: checkSystem, messages: [{ role: 'user', content: [...(image ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }] : []), { type: 'text', text: `검사할 글:\n${text || '(글 없음)'}` }] }], schema: checkSchema, maxTokens: 200, fast: true })); return typeof r.textOk === 'boolean' ? r : null; }
     catch (e) { console.error('community check', e?.message); return null; }
   };
   const member = safe(async (req, res) => {

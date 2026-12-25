@@ -76,7 +76,7 @@ export function Ai() {
           <View style={{ gap: 10 }}><T v="sub" style={{ fontWeight: '600' }}>이렇게 적으면 돼요</T><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(meal ? ['김밥 한 줄', '아메리카노 한 잔', '된장찌개에 밥 반 공기', '치킨 두 조각'] : ['걷기 30분', '러닝머신 20분', '스쿼트 5세트 10회', '수영 40분']).map(x => <Chip key={x} label={x} icon="plus" onPress={() => add(x)} />)}</View></View></>}
       <View style={{ gap: 10 }}><T v="sub" style={{ fontWeight: '600' }}>{meal ? '양을 정확히 몰라도 괜찮아요. 나중에 고칠 수 있어요.' : '세트, 횟수, 시간 중 편한 대로 적으세요.'}</T>
         {config.demo && <DeepCard style={{ padding: 16 }}><T v="sub">미리보기에서는 보고 있는 분의 Claude 계정으로 분석해요. 로그인이 필요하고 내 사용량을 써요.</T></DeepCard>}
-        {config.freeAi && <T v="sub" style={{ fontWeight: '600' }}>얼굴이나 주소가 보이는 사진, 개인정보는 올리지 마세요. Google Gemini가 분석해요.</T>}</View>
+        {config.freeAi && <T v="sub" style={{ fontWeight: '600' }}>얼굴이나 주소가 보이는 사진, 개인정보는 올리지 마세요. {config.claude ? 'Anthropic의 Claude가' : 'Google Gemini가'} 분석해요.</T>}</View>
     </Screen>
   );
 }

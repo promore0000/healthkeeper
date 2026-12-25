@@ -4,7 +4,7 @@ import { DESC, ld, meta, splash, splashCss, TITLE, writeSeo } from './seo.mjs';
 // 파일 내용이 바뀌면 주소도 바뀌어, 예전에 받아 둔 파일이 남지 않는다
 const v = f => createHash('md5').update(readFileSync(f)).digest('hex').slice(0, 8); const css = `/font/font.css?v=${v('scripts/font/font.css')}`, icon = `/icon.png?v=${v('assets/icon.png')}`;
 const free = process.env.EXPO_PUBLIC_FREE_LIMIT ?? '10';
-execSync('npx expo export -p web --output-dir dist-web --clear', { stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_WEB: '1', EXPO_PUBLIC_AI: process.env.EXPO_PUBLIC_AI ?? 'gemini', EXPO_PUBLIC_DEMO: '', EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_FREE_LIMIT: free } });
+execSync('npx expo export -p web --output-dir dist-web --clear', { stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_WEB: '1', EXPO_PUBLIC_AI: process.env.EXPO_PUBLIC_AI ?? 'claude-free', EXPO_PUBLIC_DEMO: '', EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_FREE_LIMIT: free } });
 const out = 'server/public'; rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 const dir = 'dist-web/_expo/static/js/web/'; const all = readdirSync(dir).filter(f => f.endsWith('.js')); const first = readFileSync('dist-web/index.html', 'utf8'); const js = all.filter(f => first.includes(f)); js.forEach(f => copyFileSync(dir + f, `${out}/${f}`));
 // 필요할 때만 받는 조각은 Expo가 찾는 자리에 둔다

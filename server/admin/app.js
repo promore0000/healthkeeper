@@ -10,9 +10,9 @@ async function call(path, method = 'GET', blob, body) {
   if (!r.ok) throw new Error(j.error ?? '잠시 후 다시 시도해 주세요.'); return j;
 }
 const ago = t => { const m = Math.max(0, Math.floor((Date.now() - new Date(t)) / 6e4)); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
-// Gemini 유료 요금(100만 토큰당 달러: 입력, 출력). 2026년 12월 기준이고 환율은 1달러 1,500원으로 넉넉히 잡는다
-const PRICE = { 'gemini-3.5-flash-lite': [0.3, 2.5], 'gemini-3.1-flash-lite': [0.25, 1.5], 'gemini-3.5-flash': [1.5, 9] };
-const costText = d => { const n = d.reduce((a, x) => a + x.calls, 0); if (!n) return 'AI 비용은 사용 기록이 쌓이면 보여요.'; const won = d.reduce((a, x) => { const [i, o] = PRICE[x.model] ?? [1.5, 9]; return a + (x.tin * i + x.tout * o) / 1e6 * 1500; }, 0); return `최근 14일 AI ${n.toLocaleString()}번. 유료로 치면 한 번에 약 ${(won / n).toFixed(1)}원, 모두 약 ${Math.round(won).toLocaleString()}원`; };
+// Claude와 Gemini 유료 요금(100만 토큰당 달러: 입력, 출력). 2026년 12월 기준이고 환율은 1달러 1,500원으로 넉넉히 잡는다
+const PRICE = { 'claude-haiku-5-5': [0.1, 0.5], 'gemini-3.5-flash-lite': [0.3, 2.5], 'gemini-3.1-flash-lite': [0.25, 1.5], 'gemini-3.5-flash': [1.5, 9] };
+const costText = d => { const n = d.reduce((a, x) => a + x.calls, 0); if (!n) return 'AI 비용은 사용 기록이 쌓이면 보여요.'; const won = d.reduce((a, x) => { const [i, o] = PRICE[x.model] ?? [1.5, 9]; return a + (x.tin * i + x.tout * o) / 1e6 * 1500; }, 0); return `최근 14일 AI ${n.toLocaleString()}번. 요금으로 치면 한 번에 약 ${(won / n).toFixed(1)}원, 모두 약 ${Math.round(won).toLocaleString()}원`; };
 const NONE = { reported: 0, late: 0, posts: 0, comments: 0 };
 async function summary() {
   const [voices, s, c, codes, rooms] = await Promise.all([call('voice?view=new').then(r => r.fresh).catch(() => 0), call('summary'), call('community/summary').catch(() => NONE), call('barcodes?view=reported').then(r => r.items).catch(() => []), call('rooms').then(r => r.items).catch(() => [])]); const old = at => Date.now() - new Date(at) > 864e5;

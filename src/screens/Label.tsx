@@ -38,7 +38,7 @@ export function Label() {
     <Screen tone="eat" title="영양성분표" big={false} footer={<><Btn title="성분표 찍기" icon="camera" onPress={() => shoot('camera')} /><View style={{ flexDirection: 'row', gap: 8 }}><Btn title="앨범에서" kind="tone" onPress={() => shoot('library')} style={{ flex: 1, paddingHorizontal: 8 }} /><Btn title="직접 적기" kind="tone" onPress={() => { setAi(null); setStep('form'); }} style={{ flex: 1, paddingHorizontal: 8 }} /></View></>}>
       <View style={{ gap: 8 }}><D size={width < 350 ? 28 : 34} accessibilityRole="header">{'포장 뒷면의\n성분표를 찍어주세요'}</D>{!!code && <T v="sub" style={{ fontWeight: '600' }}>{[known, spaced(code)].filter(Boolean).join(', ')}</T>}</View>
       <View style={{ flexGrow: 1, minHeight: art, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>{height >= 680 && <Sample w={Math.min(180, width * 0.42)} />}<Art name="camera" size={art} bob style={height >= 680 && { marginLeft: -26 }} /></View>
-      <T v="sub" style={{ fontWeight: '600' }}>{config.freeAi ? '성분표만 나오게 찍어주세요. Google Gemini가 읽고, 사진은 앱에 남기지 않아요. 직접 적으면 AI를 쓰지 않아요.' : 'AI가 읽어서 채워드려요. 사진은 앱에 남기지 않아요. 직접 적으면 AI를 쓰지 않아요.'}</T>
+      <T v="sub" style={{ fontWeight: '600' }}>{config.freeAi ? `성분표만 나오게 찍어주세요. ${config.claude ? 'Anthropic의 Claude가' : 'Google Gemini가'} 읽고, 사진은 앱에 남기지 않아요. 직접 적으면 AI를 쓰지 않아요.` : 'AI가 읽어서 채워드려요. 사진은 앱에 남기지 않아요. 직접 적으면 AI를 쓰지 않아요.'}</T>
     </Screen>); }
 
   const vals = Object.fromEntries(NUTS.map(([k]) => [k, read(d[k])])) as Record<Key, number | null>; const measure = ml ? 'ml' as const : 'g' as const;

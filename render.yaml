@@ -33,7 +33,7 @@ services:
       - key: FREE_LIMIT
         value: "10"
       - key: AI_PROVIDER
-        value: gemini
+        value: free
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_PAID_KEY

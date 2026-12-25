@@ -13,23 +13,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Gemini 무료 API를 쓸 수 없는 지역: EEA, 스위스, 영국
 const NO_FREE = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB'.split(' '));
-/** ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
+/** provider가 claude가 아니면 개인 기록을 AI에 보내지 않는 방식이다. claudeAi: x-ai 머리말로 Claude에 동의했다고 알린 앱이 쓴다
+ * ai({system, messages, schema, maxTokens}) => string, isPlus(userId) => Promise<boolean>, foods(q) => Promise<Food[]> */
 const MOVED = /^\/(about\/?|privacy|terms|support|index\.html)?$/;
-export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, adminKey = '' }) {
+export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webDir, provider = 'claude', claudeAi = null, aiPlus = null, shared = null, bank = null, barcode = null, rooms = null, suggest = null, community = null, voice = null, adminKey = '' }) {
   const L = { free: 3, ad: 3, plus: 30, ip: 40, total: 2000, plusTotal: 2000, share: 20, ...limits };
   let day = today(); let used = new Map(); let total = 0; let plusTotal = 0;
   const bump = (k, max) => { const n = used.get(k) ?? 0; if (n >= max) return false; used.set(k, n + 1); return true; };
+  const free = provider !== 'claude', isClaude = req => free && req.get('x-ai') === 'claude', pick = req => (isClaude(req) ? claudeAi : ai);
+  const blocked = req => free && !isClaude(req) && NO_FREE.has(req.get('cf-ipcountry') ?? '');
   const app = express();
   app.set('trust proxy', 1); app.disable('x-powered-by');
-  app.use((req, res, next) => { res.set({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,x-user-id', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=15552000' }); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
+  app.use((req, res, next) => { res.set({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,x-user-id,x-ai', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=15552000' }); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
   // 사진과 음식 자료를 보내는 길만 크게 받는다. 나머지는 작은 요청만 읽어 메모리를 지킨다
   const big = express.json({ limit: '4mb' }), small = express.json({ limit: '256kb' }); const BIG = /^\/(v1\/(meal|label|shared|community)|admin\/api\/foods)\/?$/;
   app.use((req, res, next) => (BIG.test(req.path) ? big : small)(req, res, next));
   app.use(packedJson);
   // 옛 주소의 화면은 새 사이트로 넘긴다. 앱이 쓰는 /v1, 상태 확인, 관리자 화면은 여기 남는다
   app.get(MOVED, (req, res, next) => (req.hostname === 'healthkeeper-bknw.onrender.com' ? res.set('cache-control', 'public, max-age=3600').redirect(301, 'https://harukkini.onrender.com' + (req.path === '/index.html' ? '/' : req.path)) : next()));
-  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, shared: !!shared, plus: !!aiPlus, limits: { free: L.free, plus: L.plus, ad: L.ad } }));
-  for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, provider, !!aiPlus)));
+  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, claude: !!claudeAi, shared: !!shared, plus: !!aiPlus, limits: { free: L.free, plus: L.plus, ad: L.ad } }));
+  for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, claudeAi ? 'claude-free' : provider, !!aiPlus)));
 
   if (webDir) app.use(packedStatic(webDir), express.static(webDir, { setHeaders: (res, p) => res.set('cache-control', cacheFor(p)) }));
 
@@ -38,8 +41,9 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     if (!aiReady) return res.status(503).json({ error: 'AI 키가 아직 연결되지 않았어요. 운영자가 설정을 마치면 바로 쓸 수 있어요.' });
     const plus = await isPlus(id).catch(e => { console.error('plus', e?.message); return false; });
     // Plus는 유료 AI를 따로 쓴다. 무료 한도와 섞이지 않는다
-    const paid = plus && !!aiPlus; req.ai = paid ? aiPlus : ai; req.paid = paid;
-    if (!paid && provider === 'gemini' && NO_FREE.has(req.get('cf-ipcountry') ?? '')) return res.status(503).json({ error: '이 지역에서는 AI 기능을 쓸 수 없어요.' });
+    const paid = plus && !!aiPlus; req.ai = paid ? aiPlus : pick(req); req.paid = paid;
+    if (!req.ai) return res.status(503).json({ error: isClaude(req) ? 'AI를 준비하고 있어요. 잠시 후 다시 이용해 주세요.' : '앱을 새 버전으로 업데이트하면 AI를 쓸 수 있어요.' });
+    if (!paid && blocked(req)) return res.status(503).json({ error: '이 지역에서는 AI 기능을 쓸 수 없어요.' });
     if (day !== today()) { day = today(); used = new Map(); total = 0; plusTotal = 0; }
     if (paid ? plusTotal >= L.plusTotal : total >= L.total) return res.status(429).json({ error: '오늘은 이용이 많아 AI 기능을 잠시 쉬고 있어요. 내일 다시 이용해 주세요.' });
     const ip = 'ip:' + createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16);
@@ -50,7 +54,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   };
   const run = f => async (req, res) => {
     try { const out = await f(req.body ?? {}, req.ai, req.paid); if (!out) { req.refund(); return res.status(400).json({ error: '내용을 입력해 주세요.' }); } res.json(out); }
-    catch (e) { req.refund(); console.error('ai', e?.status ?? '', e?.message); if (e?.busy) return res.status(429).json({ error: '지금은 무료 AI 사용량이 다 찼어요. 잠시 후나 내일 다시 이용해 주세요.' }); res.status(502).json({ error: '지금은 답을 가져오지 못했어요.' }); }
+    catch (e) { req.refund(); console.error('ai', e?.status ?? '', e?.message); if (e?.busy) return res.status(429).json({ error: '지금은 AI 이용이 많아요. 잠시 후나 내일 다시 이용해 주세요.' }); res.status(502).json({ error: '지금은 답을 가져오지 못했어요.' }); }
   };
 
   // ---- 광고를 보고 받는 추가 횟수 ----
@@ -74,12 +78,12 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12).map(m => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: clip(m?.text, m?.role === 'assistant' ? 1800 : 1000) })).filter(m => m.content);
     while (msgs.length && msgs[0].role !== 'user') msgs.shift();
     if (!msgs.length || msgs.at(-1).role !== 'user') return null;
-    // 무료 Gemini에는 개인 기록을 보내지 않는다. 앱이 보내더라도 버린다. Plus도 동의해서 앱이 보낸 때만 쓴다.
-    const system = (provider === 'gemini' && !paid) || (paid && !clip(b.context, 3000)) ? `${coachPublic}\n현재 한국 시각: ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16)}` : `${coachSystem}\n\n<user_data>\n${clip(b.context, 3000).replace(/[<>]/g, '')}\n</user_data>`;
+    // 무료 AI에는 개인 기록을 보내지 않는다. 앱이 보내더라도 버린다. Plus도 동의해서 앱이 보낸 때만 쓴다.
+    const system = (free && !paid) || (paid && !clip(b.context, 3000)) ? `${coachPublic}\n현재 한국 시각: ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16)}` : `${coachSystem}\n\n<user_data>\n${clip(b.context, 3000).replace(/[<>]/g, '')}\n</user_data>`;
     const out = shapeCoach(await ai({ system, messages: msgs, schema: coachSchema, maxTokens: 2500, fast: true }), msgs.filter(m => m.role === 'user').map(m => m.content).join('\n')); if (!out.text) throw new Error('empty'); return out;
   }));
   app.post('/v1/report', guard, run(async (b, ai, paid) => {
-    const c = clip(b.context, 3000); if (!c || (provider === 'gemini' && !paid)) return null;
+    const c = clip(b.context, 3000); if (!c || (free && !paid)) return null;
     return shapeReport(JSON.parse(await ai({ system: reportSystem, messages: [{ role: 'user', content: c }], schema: reportSchema, maxTokens: 800 })));
   }));
   // ---- 식단 공유 ----
@@ -104,9 +108,9 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
     const image = typeof b.image === 'string' && b.image.length < 700000 && /^\/9j[A-Za-z0-9+/=]+$/.test(b.image) ? b.image : ''; let photo = null, note = '';
     // 사진은 AI가 음식 사진인지 확인한 뒤에만 공개한다. 확인할 수 없으면 사진 없이 공유한다.
     if (image) {
-      if (!aiReady || (provider === 'gemini' && NO_FREE.has(req.get('cf-ipcountry') ?? '')) || total >= L.total) note = '사진을 확인할 수 없어서 사진 없이 공유했어요.';
+      if (!aiReady || !pick(req) || blocked(req) || total >= L.total) note = '사진을 확인할 수 없어서 사진 없이 공유했어요.';
       else try {
-        total++; const r = JSON.parse(await ai({ system: checkSystem, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: `제목: ${v.title}\n음식: ${v.foods.map(f => f.name).join(', ')}` }] }], schema: checkSchema, maxTokens: 200 }));
+        total++; const r = JSON.parse(await pick(req)({ system: checkSystem, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: `제목: ${v.title}\n음식: ${v.foods.map(f => f.name).join(', ')}` }] }], schema: checkSchema, maxTokens: 200 }));
         if (r.textOk === false) return res.status(400).json({ error: '음식과 관련 없는 이름은 공유할 수 없어요.' });
         if (r.photoOk === true) photo = Buffer.from(image, 'base64'); else note = '음식만 나온 사진이 아니어서 사진 없이 공유했어요.';
       } catch (e) { console.error('check', e?.message); note = '사진을 확인할 수 없어서 사진 없이 공유했어요.'; }
@@ -140,8 +144,8 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   /** 하루에 max번까지만 허락한다. 사람과 접속 주소를 함께 센다 */
   const limit = (name, max) => (req, res, next) => { roll(); const ip = createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16); const id = UUID.test(req.get('x-user-id') ?? '') ? req.get('x-user-id') : ip; bump(`${name}ip:${ip}`, max * 5) && bump(`${name}:${id}`, max) ? next() : res.status(429).json({ error: '오늘은 더 할 수 없어요. 내일 다시 해주세요.' }); };
   /** 커뮤니티 확인도 하루 전체 한도에 넣고, 무료 AI를 쓸 수 없는 지역은 거른다 */
-  const mayAi = req => { roll(); if ((provider === 'gemini' && NO_FREE.has(req.get('cf-ipcountry') ?? '')) || total >= L.total) return false; total++; return true; };
-  const deps = { who, safe, admin, clip, limit, ai, aiReady, mayAi, guard, run, bank }; mountBarcode(app, { ...deps, store: barcode }); mountRooms(app, { ...deps, store: rooms }); mountSuggest(app, { ...deps, store: suggest }); mountCommunity(app, { ...deps, store: community }); mountVoice(app, { ...deps, store: voice });
+  const mayAi = req => { roll(); if (!pick(req) || blocked(req) || total >= L.total) return false; total++; return true; };
+  const deps = { who, safe, admin, clip, limit, pick, aiReady, mayAi, guard, run, bank }; mountBarcode(app, { ...deps, store: barcode }); mountRooms(app, { ...deps, store: rooms }); mountSuggest(app, { ...deps, store: suggest }); mountCommunity(app, { ...deps, store: community }); mountVoice(app, { ...deps, store: voice });
 
   const seen = new Map(); const kindOk = k => KINDS.includes(k);
   app.get('/admin/api/foods', admin, safe(async (_q, res) => { bank ? res.json({ sets: await bank.status() }) : res.status(503).json({ error: '음식 저장소가 연결되지 않았어요.' }); }));

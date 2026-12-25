@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 75
     env:
       EXPO_PUBLIC_API_URL: https://healthkeeper-bknw.onrender.com
-      EXPO_PUBLIC_AI: gemini
+      EXPO_PUBLIC_AI: claude-free
       EXPO_PUBLIC_FREE_LIMIT: ${{ inputs.free }}
       EXPO_PUBLIC_PLUS_AI: ${{ vars.EXPO_PUBLIC_PLUS_AI }}
       EXPO_PUBLIC_RC_ANDROID_KEY: ${{ vars.EXPO_PUBLIC_RC_ANDROID_KEY }}

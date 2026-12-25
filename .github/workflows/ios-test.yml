@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 150
     env:
       EXPO_PUBLIC_API_URL: https://healthkeeper-bknw.onrender.com
-      EXPO_PUBLIC_AI: gemini
+      EXPO_PUBLIC_AI: claude-free
       EXPO_PUBLIC_FREE_LIMIT: '10'
       EXPO_PUBLIC_ADS: test
       EXPO_PUBLIC_SAMPLE: '1' # 첫 화면에 샘플 기록 단추를 보인다. 시험용 앱에만 있다
