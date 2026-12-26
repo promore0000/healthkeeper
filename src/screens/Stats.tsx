@@ -4,8 +4,8 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, label, monday, parse, range, short, WEEK, ymd } from '../lib/date'; import { macroPct, ZERO, add, canFast } from '../lib/nutrition'; import { score, smooth, tips, type DayStat } from '../lib/report'; import { slotAt } from '../lib/fit'; import { LEVELS, MAX_HOURS } from '../lib/fasting'; import { SLOTS, type Nutri } from '../lib/types';
-import { dayStat, goalOn, useStore, waterGoalOn, weightOn, type Store } from '../store'; import { config } from '../config'; import { useNav } from '../nav'; import { aiContext, askConsent, askPersonal, canPersonal } from '../lib/ai'; import { api } from '../services/api'; import { aiError } from './Ai';
-import { Bar, Block, Btn, Count, D, DeepCard, IconBtn, s as S, Screen, Section, Seg, T, tap, useTone } from '../ui/kit'; import { Habits, useHabits } from './stats/Habits'; import { BarField, goalFar, LineField, ScoreBlocks, WeightChart, type Point } from '../ui/Charts'; import { Art } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { Icon } from '../ui/Icon'; import { C, MACRO, TONE, type ToneName } from '../ui/theme';
+import { dayStat, goalOn, useStore, waterGoalOn, weightOn, type Store } from '../store'; import { config } from '../config'; import { useNav, type Stack } from '../nav'; import { aiContext, askConsent, askPersonal, canPersonal } from '../lib/ai'; import { api } from '../services/api'; import { aiError } from './Ai';
+import { Bar, Block, Btn, Count, D, DeepCard, IconBtn, s as S, Screen, Section, Seg, T, tap, useTone } from '../ui/kit'; import { Habits, useHabits } from './stats/Habits'; import { Monthly } from './stats/Monthly'; import { useRoute, type RouteProp } from '@react-navigation/native'; import { BarField, goalFar, LineField, ScoreBlocks, WeightChart, type Point } from '../ui/Charts'; import { Art } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { Icon } from '../ui/Icon'; import { C, MACRO, TONE, type ToneName } from '../ui/theme';
 
 type Topic = 'eat' | 'burn' | 'body' | 'night'; type Unit = 'd' | 'w' | 'm';
 const n0 = (v: number) => Math.round(v).toLocaleString('ko-KR'); const n1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString('ko-KR');
@@ -27,11 +27,11 @@ export function Stats() {
   const topics: { id: Topic; name: string }[] = [{ id: 'eat', name: '먹었어요' }, { id: 'burn', name: '태웠어요' }, { id: 'body', name: '몸무게' }, ...(fastOk || st.fasts.length ? [{ id: 'night' as const, name: '단식' }] : [])];
   const head = <Block tone="plain" style={{ paddingTop: inset.top + 14, paddingBottom: mode === 'graph' ? 8 : 20, gap: 12 }}>
     <View style={S.between}><D size={30} accessibilityRole="header">통계</D><Pressable accessibilityRole="button" accessibilityLabel="달력 열기" onPress={() => { tap(); nav.navigate('Calendar'); }} style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.6 : 1 })}><Art name="o_calendar" size={34} /><T v="strong">달력</T></Pressable></View>
-    <Seg items={[{ id: 'graph', name: '그래프' }, { id: 'report', name: '주간 리포트' }, { id: 'habit', name: '내 습관' }]} value={mode} onChange={setMode} />
+    <Seg items={[{ id: 'graph', name: '그래프' }, { id: 'report', name: '리포트' }, { id: 'habit', name: '내 습관' }]} value={mode} onChange={setMode} />
     {mode === 'graph' && <Seg tabs items={topics} value={topic} onChange={t => { setTopic(t); setBack(0); }} />}
   </Block>;
   if (mode === 'habit') return <Screen tone={hab ? 'plain' : 'mood'} hero={<>{head}<Habits /></>}>{null}</Screen>;
-  if (mode === 'report') return <Screen tone="dark" hero={head}><Weekly /></Screen>;
+  if (mode === 'report') return <Screen tone="dark" hero={head}><Reports /></Screen>;
   const p = { unit, setUnit: (u: Unit) => { setUnit(u); setBack(0); }, back, setBack, today, bs: buckets(unit, back, today) };
   // 기록이 하나도 없으면 아래에 붙일 내용이 없으니 색을 화면 끝까지 채운다
   const none = { eat: !Object.keys(st.meals).some(d => dayStat(st, d).logged), burn: !st.workouts.length, body: !Object.keys(st.weights).length, night: !st.fasts.length }[topic];
@@ -154,4 +154,5 @@ function Weekly() {
     {sc.days > 0 && (!config.freeAi || config.plusAi) && <View style={{ gap: 14 }}><D size={24} accessibilityRole="header">AI 분석</D>{ai ? <View style={{ backgroundColor: C.white, borderRadius: 26, padding: 20, gap: 16 }}><T c={C.ink} style={{ fontSize: 17, lineHeight: 27, fontWeight: '600' }}>{ai.summary}</T>{([['잘한 점', ai.good, '#D5F2E1', '#164634'], ['바꿔볼 점', ai.improve, C.fireSoft, C.fireText]] as const).map(([name, xs, bg, c]) => xs.length > 0 && <View key={name} style={{ gap: 8 }}><View style={{ alignSelf: 'flex-start', backgroundColor: bg, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><T v="strong" c={c} style={{ fontSize: 15 }}>{name}</T></View>{xs.map(x => <T key={x} c={C.ink}>{x}</T>)}</View>)}<FlagAi kind="report" text={[ai.summary, ...ai.good, ...ai.improve].join('\n')} /></View> : <Btn title={config.freeAi && !st.plus ? 'Plus로 AI 분석 받기' : 'AI 분석 받기'} icon="spark" busy={busy} onPress={make} />}</View>}
   </View>;
 }
-export function Report() { return <Screen title="주간 리포트" tone="dark" big={false}><StatusBar style="light" /><View style={{ height: 10 }} /><Weekly /></Screen>; }
+function Reports({ tab = 'week' }: { tab?: 'week' | 'month' }) { const [t, setT] = useState(tab); return <><Seg items={[{ id: 'week', name: '주간' }, { id: 'month', name: '월간' }]} value={t} onChange={setT} /><View style={{ height: 4 }} />{t === 'week' ? <Weekly /> : <Monthly />}</>; }
+export function Report() { const { params } = useRoute<RouteProp<Stack, 'Report'>>(); return <Screen title="리포트" tone="dark" big={false}><StatusBar style="light" /><View style={{ height: 10 }} /><Reports tab={params?.tab} /></Screen>; }

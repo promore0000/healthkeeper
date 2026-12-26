@@ -3,7 +3,7 @@ import { Image, Pressable, View } from 'react-native';
 import { macroPct, sum } from '../../lib/nutrition'; import { slotAt } from '../../lib/fit'; import { SLOTS, type Slot } from '../../lib/types';
 import { dayStat, goalOn, useStore } from '../../store'; import { useNav } from '../../nav'; import { photoUri } from '../../services/photos';
 import { Block, Btn, Bubble, Count, D, T, tap } from '../../ui/kit'; import { Art, Gauge } from '../../ui/fx'; import { Icon, type IconName } from '../../ui/Icon'; import type { ArtName } from '../../ui/art'; import { C, MACRO, TONE } from '../../ui/theme';
-import { won } from './parts'; import { keepyFor, say } from './say';
+import { TuneNote } from '../Tune'; import { won } from './parts'; import { keepyFor, say } from './say';
 const E = TONE.eat;
 const BADGE = { carb: { bg: '#FFD75E', c: C.ink }, protein: { bg: C.white, c: C.ink }, fat: { bg: '#232A56', c: C.white } };
 function MealCard({ id, name, date, small }: { id: Slot; name: string; date: string; small: boolean }) {
@@ -22,7 +22,7 @@ export function Eat({ date, today, hour, win, page }: { date: string; today: boo
   const blank = Object.values(st.meals[date] ?? {}).flatMap(m => m?.foods ?? []).filter(f => f.source !== 'basic' && !f.sugar && !f.sodium && f.kcal > 0).length;
   const top = <><T v="strong">{today ? '오늘 먹은 양' : '이날 먹은 양'}</T>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 }}><Count to={eaten} size={small ? 62 : 78} from={0} style={{ lineHeight: small ? 80 : 100, marginTop: small ? -4 : -8, marginBottom: small ? -4 : -8 }} /><D size={small ? 18 : 22} c={E.sub}>{`/ ${won(g.kcal)} kcal`}</D></View>
-    <T v="strong" c={E.sub}>{left >= 0 ? `${won(left)}kcal 더 먹을 수 있어요` : `목표보다 ${won(-left)}kcal 더 먹었어요`}</T>
+    <T v="strong" c={E.sub}>{left >= 0 ? `${won(left)}kcal 더 먹을 수 있어요` : `목표보다 ${won(-left)}kcal 더 먹었어요`}</T>{today && <TuneNote />}
     <View style={{ alignItems: 'center', marginTop: 14 }}>
       <View style={{ zIndex: 2, marginBottom: -size * 0.055 }}><Bubble text={say(r, hour, today, st.meals[date] ?? {}, st.profile?.hard)} size={small ? 15 : 17} bg={C.ink} c={C.white} /></View>
       <Gauge v={r} size={size} fill={C.white} track={E.deep} over="#FFE39A" thick={0.125} label={`목표의 ${Math.round(r * 100)}퍼센트를 먹었어요`}><Art name={keepyFor(r)} size={size * 0.52} bob style={{ marginBottom: -size * 0.075 }} /></Gauge>

@@ -2,9 +2,9 @@
 import type { Eaten, Meal } from './types';
 type Bag = Record<string, unknown>; export type Flat = Record<string, unknown>; export type Prints = Record<string, string>;
 /** 날짜나 이름으로 찾는 값 */ const MAPS = ['weights', 'water', 'steps', 'taken', 'condition', 'diary', 'badges', 'missions'];
-/** 번호가 있는 목록 */ const LISTS: Record<string, string> = { workouts: 'id', supplements: 'id', fasts: 'id', saved: 'id', routines: 'id', myFoods: 'id', favs: 'id', reminders: 'id', rooms: 'id', coins: 'key' };
+/** 번호가 있는 목록 */ const LISTS: Record<string, string> = { workouts: 'id', supplements: 'id', fasts: 'id', saved: 'id', routines: 'id', myFoods: 'id', favs: 'id', reminders: 'id', rooms: 'id', coins: 'key', tunes: 'at' };
 /** 있고 없음만 뜻이 있는 목록 */ const SETS = ['rests', 'owned', 'avoid', 'gone', 'blocked'];
-/** 통째로 하나인 값 */ const ONES = ['profile', 'schedule', 'fast', 'nick', 'room', 'rewardsOn', 'communityOk', 'recent'];
+/** 통째로 하나인 값 */ const ONES = ['profile', 'schedule', 'fast', 'nick', 'room', 'rewardsOn', 'communityOk', 'recent', 'plan'];
 export const KEYS = ['meals', ...MAPS, ...Object.keys(LISTS), ...SETS, ...ONES];
 const print = (v: unknown) => { const s = JSON.stringify(v) ?? ''; let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return ((b >>> 0) * 2097152 + (a >>> 11)).toString(36); };
 /** 서버에 보낼 값만 고른다. 사진은 이 휴대폰에만 있으므로 뺀다 */

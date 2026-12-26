@@ -5,7 +5,7 @@ import { randomUUID } from 'expo-crypto';
 import { range, ymd } from './lib/date';
 import { streakNow } from './lib/growth';
 import { splitStorage } from './lib/split';
-import { sum, target, waterGoal, ZERO } from './lib/nutrition';
+import { rateOn, type Tune } from './lib/adapt'; import { sum, target, waterGoal, ZERO } from './lib/nutrition'; import type { WeekPlan } from './lib/plan'; import { SAMPLE } from './lib/sync';
 import type { DayStat } from './lib/report';
 import type { AiReport, ChatMsg, Coin, Diary, Eaten, FastRecord, FastSchedule, FastSession, Food, Meal, MyRoomState, Profile, Reminder, RoomRef, Routine, SavedMeal, Slot, Supplement, Workout } from './lib/types';
 
@@ -23,6 +23,7 @@ interface Data {
   /** 코인·미션·축하 표시를 볼지 */ rewardsOn: boolean; /** 추천에서 뺄 음식 */ avoid: string[]; /** 건강 앱에서 가져왔다가 지운 운동 번호와 몸무게 날짜. 다시 가져오지 않는다 */ gone: string[];
   /** 계정의 백업과 맞춰 둔 기록이라는 표시. 비어 있으면 처음부터 합친다 */ syncMark: string;
   /** 광고를 봤지만 서버에 아직 더하지 못한 AI 횟수가 있는 날 */ owed: string;
+  /** 내 기록으로 목표를 고친 때와 비율(Plus) */ tunes: Tune[]; /** 일주일 식단표(Plus) */ plan: WeekPlan | null;
   /** 의견함. hello 첫 인사를 했는지, off 창 끄기, seen 의견함을 연 때, pop 창을 띄운 때, sent 보낸 적이 있는지 */ voice: { hello: boolean; off: boolean; seen: number; pop: number; sent: boolean };
 }
 /** 끼니를 적을 시간. 이 앱에서 가장 자주 쓰는 알림이라 맨 앞에 둔다 */
@@ -35,7 +36,7 @@ const fresh = (): Data => ({
     ...MEAL_BELLS,
     { id: 'weight', label: '몸무게 재기', hour: 7, minute: 30, on: false }, { id: 'water', label: '물 마시기', hour: 14, minute: 0, on: false }, { id: 'move', label: '운동하기', hour: 19, minute: 0, on: false },
   ],
-  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, claudeConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true, avoid: [], gone: [], syncMark: '', owed: '', voice: { hello: false, off: false, seen: 0, pop: 0, sent: false },
+  chat: [], reports: [], aiConsent: false, healthOn: false, plus: false, shareOk: false, freeAiConsent: false, claudeConsent: false, plusAiConsent: null, blocked: [], favs: [], rooms: [], routines: [], badges: {}, rests: [], missions: {}, nick: '', communityOk: false, coins: [], owned: [], room: { wall: 'wall_cream', floor: 'floor_wood', items: [], wear: {}, color: 'yellow' }, rewardsOn: true, avoid: [], gone: [], syncMark: '', owed: '', tunes: [], plan: null, voice: { hello: false, off: false, seen: 0, pop: 0, sent: false },
 });
 interface Actions {
   set: (p: Partial<Data>) => void;
@@ -109,7 +110,10 @@ export function weightOn(s: Pick<Data, 'weights' | 'profile'>, date: string): nu
   const k = Object.keys(s.weights).filter(d => d <= date).sort().pop();
   return k ? s.weights[k] : s.profile?.startWeight ?? 60;
 }
-export const goalOn = (s: Data, date: string) => (s.profile ? target(s.profile, weightOn(s, date)) : ZERO);
+/** 휴대폰 안에서 쓰는 Plus 기능을 열지. 샘플 기록을 볼 때는 미리 써 볼 수 있게 모두 연다. AI 횟수는 서버가 구독을 따로 확인한다 */
+export const hasPlus = (s: Pick<Data, 'plus' | 'syncMark'>) => s.plus || s.syncMark === SAMPLE;
+export const rateFor = (s: Data, date: string) => (s.profile && hasPlus(s) && s.tunes.length ? rateOn(s.tunes, s.profile, weightOn(s, date), date) : 1);
+export const goalOn = (s: Data, date: string) => (s.profile ? target(s.profile, weightOn(s, date), rateFor(s, date)) : ZERO);
 export function dayStat(s: Data, date: string): DayStat {
   const foods = Object.values(s.meals[date] ?? {}).flatMap(m => m?.foods ?? []); const w = s.workouts.filter(x => x.date === date);
   return { date, intake: sum(foods), burned: w.reduce((a, x) => a + x.kcal, 0), minutes: w.reduce((a, x) => a + x.minutes, 0), water: s.water[date] ?? 0, logged: foods.length > 0, weight: s.weights[date] };

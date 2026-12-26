@@ -6,7 +6,7 @@ export type Kind = 'item' | 'wall' | 'floor' | 'wear' | 'color';
 export interface Item {
   id: string; name: string; kind: Kind; price: number;
   place?: Place; /** 방의 짧은 쪽을 1로 본 너비 */ w?: number; /** 높이 나누기 너비. 그림이 오면 그림의 비율을 쓴다 */ r?: number; /** 소품을 올리는 윗면의 높이(물건 높이에 대한 비율, 아래가 0) */ top?: number;
-  spot?: WearSpot; /** 색 견본. 그림이 없을 때도 쓴다 */ c: string;
+  spot?: WearSpot; /** 색 견본. 그림이 없을 때도 쓴다 */ c: string; /** Plus 이용자가 코인 없이 받는 것. 한 번 받으면 구독이 끝나도 남는다 */ plus?: boolean;
 }
 const it = (id: string, name: string, price: number, place: Place, w: number, r: number, c: string, top?: number): Item => ({ id, name, kind: 'item', price, place, w, r, c, top });
 const pl = (kind: 'wall' | 'floor' | 'color', id: string, name: string, price: number, c: string): Item => ({ id, name, kind, price, c });
@@ -19,7 +19,9 @@ export const ITEMS: Item[] = [
   it('w_clock', '둥근 시계', 70, 'wall', 0.2, 1, '#FFFFFF'), it('w_frame', '사과 액자', 70, 'wall', 0.24, 1.25, '#EF6C5B'), it('w_shelf', '벽 선반', 80, 'wall', 0.46, 0.25, '#D9A066', 0.78), it('w_garland', '삼각 깃발', 60, 'wall', 0.66, 0.26, '#FFC93C'), it('w_neon', '번개 네온', 130, 'wall', 0.24, 1.1, '#D6F56B'), it('w_medal', '메달 걸이', 120, 'wall', 0.36, 0.75, '#FFC93C'),
   it('s_fruit', '과일 바구니', 60, 'small', 0.2, 0.95, '#EF6C5B'), it('s_plant', '꼬마 선인장', 50, 'small', 0.14, 1.35, '#4E9B6B'), it('s_radio', '라디오', 70, 'small', 0.2, 0.75, '#6FB7E8'), it('s_books', '책과 머그잔', 60, 'small', 0.18, 0.9, '#C6B3FA'),
   pl('wall', 'wall_cream', '크림', 0, '#FFE9C7'), pl('wall', 'wall_mint', '민트 줄무늬', 80, '#BFE6D4'), pl('wall', 'wall_sky', '구름 하늘', 90, '#BFE3F7'), pl('wall', 'wall_pink', '분홍 물방울', 80, '#FFD0DB'), pl('wall', 'wall_check', '초록 체크', 90, '#CFE3A8'), pl('wall', 'wall_night', '별밤', 120, '#2D356B'),
+  { ...pl('wall', 'wall_sunset', '노을 언덕', 0, '#FFB48A'), plus: true }, { ...pl('wall', 'wall_heart', '하트 벽지', 0, '#F7C6E0'), plus: true },
   pl('floor', 'floor_wood', '나무 바닥', 0, '#E3A869'), pl('floor', 'floor_tile', '체크 타일', 80, '#F3E3CF'), pl('floor', 'floor_carpet', '폭신한 카펫', 80, '#F2A7B5'), pl('floor', 'floor_gym', '운동 매트', 90, '#5C7FA8'), pl('floor', 'floor_stone', '조약돌', 90, '#C9C6D6'), pl('floor', 'floor_grass', '잔디밭', 100, '#8CC96B'),
+  { ...pl('floor', 'floor_cloud', '구름 바닥', 0, '#CFE8FA'), plus: true }, { ...pl('floor', 'floor_star', '별빛 바닥', 0, '#4A4E96'), plus: true },
   we('h_cap', '야구 모자', 100, 'head', '#EF6C5B'), we('h_beanie', '방울 털모자', 110, 'head', '#6FB7E8'), we('h_band', '운동 머리띠', 70, 'head', '#FFFFFF'), we('h_chef', '요리사 모자', 130, 'head', '#FFF5E6'),
   we('e_round', '동그란 안경', 80, 'face', '#5B6470'), we('e_sun', '선글라스', 100, 'face', '#17181A'),
   we('b_scarf', '목도리', 90, 'body', '#EF6C5B'), we('b_apron', '앞치마', 110, 'body', '#9ADBC0'), we('b_cape', '망토', 160, 'body', '#EF4F4F'),
@@ -30,8 +32,8 @@ const BY = new Map(ITEMS.map(i => [i.id, i]));
 export const itemOf = (id: string) => BY.get(id);
 /** 처음에 받는 물건 두 개 */
 export const GIFTS = ['w_window', 'm_rug'];
-/** 값이 0인 것은 모두가 처음부터 가지고 있다 */
-export const has = (owned: string[], id: string) => owned.includes(id) || BY.get(id)?.price === 0;
+/** 값이 0인 것은 모두가 처음부터 가지고 있다. Plus로 받는 것은 받은 뒤에만 있다 */
+export const has = (owned: string[], id: string) => { const i = BY.get(id); return owned.includes(id) || (i?.price === 0 && !i.plus); };
 export const SHELVES: { id: string; name: string; test: (i: Item) => boolean }[] = [
   { id: 'furniture', name: '가구', test: i => i.place === 'floor' || i.place === 'mat' }, { id: 'small', name: '소품', test: i => i.place === 'small' || i.place === 'wall' },
   { id: 'wear', name: '옷', test: i => i.kind === 'wear' }, { id: 'color', name: '캐릭터 색', test: i => i.kind === 'color' }, { id: 'wall', name: '벽지', test: i => i.kind === 'wall' }, { id: 'floor', name: '바닥', test: i => i.kind === 'floor' },

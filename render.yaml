@@ -31,7 +31,7 @@ services:
       - key: DAILY_LIMIT
         value: "300"
       - key: FREE_LIMIT
-        value: "10"
+        value: "3"
       - key: AI_PROVIDER
         value: free
       - key: GEMINI_API_KEY

@@ -48,8 +48,9 @@ export function loseBlock(p: Pick<Profile, 'age' | 'care' | 'height'>, kg: numbe
 }
 export const canFast = (p: Pick<Profile, 'age' | 'care' | 'height'>, kg: number) => loseBlock(p, kg) === null;
 
-export function target(p: Profile, kg: number): Nutri {
-  const keep = tdee(p, kg);
+/** rate는 내 기록으로 고친 소모량의 비율(adapt.ts). 하한은 그대로 지킨다 */
+export function target(p: Profile, kg: number, rate = 1): Nutri {
+  const keep = Math.round(tdee(p, kg) * rate);
   const goal = p.goal === 'lose' && loseBlock(p, kg) ? 'keep' : p.goal;
   let kcal = keep;
   // 감량은 하루 최대 500kcal, 유지 열량의 20%까지만 줄인다
