@@ -28,7 +28,7 @@ async function round(mode: 'merge' | 'take' | 'give') {
   for (let n = 0; n < 4; n++) {
     const a = useAccount.getState(), trust = !!a.mark && a.mark === useStore.getState().syncMark;
     const got = await req<Pull>('GET', `/v1/backup?rev=${trust && mode === 'merge' ? a.rev : 0}`);
-    if (got.data && isSample(got.data.profile)) mode = 'give'; // 예전에 잘못 올라간 샘플은 받지 않고 내 기록으로 바꾼다
+    if (got.data && isSample(got.data.profile)) mode = 'give'; else if (got.data && useAccount.getState().over) mode = 'merge'; // 잘못 올라간 샘플은 내 기록으로 바꾸고, 그사이 다른 기기가 올린 진짜 기록은 덮지 않고 합친다
     // 기다리는 동안 적은 것까지 담기도록 기록은 답을 받은 뒤에 읽는다
     const s = useStore.getState(), local = flat(pack(s as unknown as Bag)), mine = prints(local); if (!signedIn()) return;
     const mark = s.syncMark || uid(); let base = trust && !suspicious(a.base, mine) ? a.base : {}, all = local, extra = a.extra;
@@ -53,7 +53,7 @@ export function sync(mode: 'merge' | 'take' | 'give' = 'merge'): Promise<boolean
     // 샘플 기록이 내 백업에 섞이지 않게 한다. 샘플이면 오늘 화면에 그만 보기가 나온다
     if (isSample(useStore.getState().profile) && useStore.getState().syncMark !== SAMPLE) useStore.getState().set({ syncMark: SAMPLE });
     if (!signedIn() || useStore.getState().syncMark === SAMPLE) return false; const over = useAccount.getState().over; useAccount.setState({ state: 'busy' });
-    try { if (over && !useStore.getState().profile) { useAccount.setState({ state: '', at: 0 }); return true; } await round(over ? 'give' : mode); if (over) useAccount.setState({ over: false }); if (signedIn()) useAccount.setState({ state: '', note: '' }); return true; }
+    try { await round(over ? 'give' : mode); if (over && useStore.getState().profile) useAccount.setState({ over: false }); if (signedIn()) useAccount.setState({ state: '', note: '' }); return true; }
     catch (e) { if (useAccount.getState().state !== 'out') useAccount.setState({ state: e instanceof ApiError && e.code === 'offline' ? 'off' : 'error', note: e instanceof Error ? e.message : '' }); return false; }
   }); chain = p; return p;
 }
