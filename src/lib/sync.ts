@@ -54,3 +54,5 @@ export function build(f: Flat, like: Bag = {}): Bag {
 export const suspicious = (base: Prints, local: Prints) => { const n = Object.keys(base); return n.length > 40 && n.filter(k => !(k in local)).length > n.length * 0.6; };
 /** 샘플 기록을 보고 있다는 표시. 이 값이 있으면 백업하지 않는다 */
 export const SAMPLE = 'sample';
+/** 표시 없이 다른 기기로 넘어간 샘플도 알아본다. 샘플의 몸 정보를 하나도 고치지 않은 기록이다 */
+export const isSample = (p: unknown) => { const x = p as { name?: string; age?: number; height?: number; startWeight?: number; goalWeight?: number } | null | undefined; return !!x && x.name === '지우' && x.age === 28 && x.height === 163 && x.startWeight === 64.2 && x.goalWeight === 58; };

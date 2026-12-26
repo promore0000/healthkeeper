@@ -1,6 +1,6 @@
 /** 원하는 사람만 쓰는 로그인과 백업. 로그인하지 않으면 아무것도 보내지 않는다 */
 import { Platform } from 'react-native'; import AsyncStorage from '@react-native-async-storage/async-storage'; import * as WebBrowser from 'expo-web-browser'; import { CryptoDigestAlgorithm, CryptoEncoding, digestStringAsync, getRandomBytes } from 'expo-crypto';
-import { create } from 'zustand'; import { createJSONStorage, persist } from 'zustand/middleware'; import { config } from '../config'; import { uid, useStore } from '../store'; import { build, flat, KEYS, merge, pack, prints, same, SAMPLE, suspicious, type Prints } from '../lib/sync'; import { ApiError } from './apiError'; import { loadToken, saveToken } from './session';
+import { create } from 'zustand'; import { createJSONStorage, persist } from 'zustand/middleware'; import { config } from '../config'; import { uid, useStore } from '../store'; import { build, flat, isSample, KEYS, merge, pack, prints, same, SAMPLE, suspicious, type Prints } from '../lib/sync'; import { ApiError } from './apiError'; import { loadToken, saveToken } from './session';
 type Bag = Record<string, unknown>; type State = '' | 'busy' | 'off' | 'error' | 'out';
 export type Way = 'kakao' | 'naver' | 'google';
 export const WAYS: { id: Way; name: string }[] = [{ id: 'kakao', name: '카카오' }, { id: 'naver', name: '네이버' }, { id: 'google', name: 'Google' }];
@@ -28,6 +28,7 @@ async function round(mode: 'merge' | 'take' | 'give') {
   for (let n = 0; n < 4; n++) {
     const a = useAccount.getState(), trust = !!a.mark && a.mark === useStore.getState().syncMark;
     const got = await req<Pull>('GET', `/v1/backup?rev=${trust && mode === 'merge' ? a.rev : 0}`);
+    if (got.data && isSample(got.data.profile)) mode = 'give'; // 예전에 잘못 올라간 샘플은 받지 않고 내 기록으로 바꾼다
     // 기다리는 동안 적은 것까지 담기도록 기록은 답을 받은 뒤에 읽는다
     const s = useStore.getState(), local = flat(pack(s as unknown as Bag)), mine = prints(local); if (!signedIn()) return;
     const mark = s.syncMark || uid(); let base = trust && !suspicious(a.base, mine) ? a.base : {}, all = local, extra = a.extra;
@@ -49,7 +50,8 @@ let chain: Promise<unknown> = Promise.resolve();
 /** 한 번에 하나씩만 맞춘다. 실패해도 기록은 휴대폰에 그대로 있다 */
 export function sync(mode: 'merge' | 'take' | 'give' = 'merge'): Promise<boolean> {
   const p = chain.then(async () => {
-    // 샘플 기록이 내 백업에 섞이지 않게 한다
+    // 샘플 기록이 내 백업에 섞이지 않게 한다. 샘플이면 오늘 화면에 그만 보기가 나온다
+    if (isSample(useStore.getState().profile) && useStore.getState().syncMark !== SAMPLE) useStore.getState().set({ syncMark: SAMPLE });
     if (!signedIn() || useStore.getState().syncMark === SAMPLE) return false; const over = useAccount.getState().over; useAccount.setState({ state: 'busy' });
     try { if (over && !useStore.getState().profile) { useAccount.setState({ state: '', at: 0 }); return true; } await round(over ? 'give' : mode); if (over) useAccount.setState({ over: false }); if (signedIn()) useAccount.setState({ state: '', note: '' }); return true; }
     catch (e) { if (useAccount.getState().state !== 'out') useAccount.setState({ state: e instanceof ApiError && e.code === 'offline' ? 'off' : 'error', note: e instanceof Error ? e.message : '' }); return false; }
