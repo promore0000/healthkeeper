@@ -7,11 +7,11 @@ import { createFoodbank } from './foodbank.js';
 import { createBarcode } from './barcode.js'; import { createRooms } from './rooms.js'; import { createSuggest } from './suggest.js'; import { createCommunity } from './community.js'; import { createVoice } from './voice.js';
 import { createAccount, googleExchange, kakaoExchange, naverExchange } from './account.js';
 import { createApp, today } from './app.js';
-const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, GEMINI_PAID_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', PLUS_LIMIT = '30', RC_SECRET_KEY, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3', AD_LIMIT = '3', GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, KAKAO_REST_KEY, KAKAO_CLIENT_SECRET, NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, DATA_KEY = '' } = process.env;
+const { ANTHROPIC_API_KEY, GEMINI_API_KEY, GEMINI_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash', AI_PROVIDER = 'claude', GEMINI_PAID_KEY, GEMINI_PAID_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', PLUS_LIMIT = '30', RC_SECRET_KEY, MODEL = 'claude-haiku-5-5', PORT = 3000, DATABASE_URL, ADMIN_KEY = '', DAILY_LIMIT = '300', FREE_LIMIT = '3', AD_LIMIT = '3', GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, KAKAO_REST_KEY, KAKAO_CLIENT_SECRET, NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, NAVER_OPEN = '', DATA_KEY = '' } = process.env;
 // 셋이 모두 있어야 로그인을 켠다. DATA_KEY를 잃어버리거나 바꾸면 저장된 백업을 열 수 없다
 const door = (id, secret, f) => (id && secret && DATA_KEY.length >= 32 ? { id: id.trim(), exchange: f({ id: id.trim(), secret: secret.trim() }) } : null);
 // 열쇠를 넣은 곳만 앱에 단추가 나온다
-const logins = { google: door(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, googleExchange), kakao: door(KAKAO_REST_KEY, KAKAO_CLIENT_SECRET, kakaoExchange), naver: door(NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, naverExchange) }; const anyLogin = Object.values(logins).some(Boolean);
+const logins = { google: door(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, googleExchange), kakao: door(KAKAO_REST_KEY, KAKAO_CLIENT_SECRET, kakaoExchange), naver: door(NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, naverExchange) }; if (logins.naver) logins.naver.trial = NAVER_OPEN !== '1'; /* 네이버 검수를 통과하면 1로 바꾼다. 그 전에는 주소 뒤에 ?naver를 붙인 사람에게만 보인다 */ const anyLogin = Object.values(logins).some(Boolean);
 const provider = GEMINI_API_KEY || ANTHROPIC_API_KEY ? 'free' : AI_PROVIDER; const aiReady = !!(GEMINI_API_KEY || ANTHROPIC_API_KEY);
 if (!aiReady) console.warn('AI 키가 없어 AI 기능이 꺼져 있습니다.');
 let shared = null; // 저장소가 이어지면 채워진다

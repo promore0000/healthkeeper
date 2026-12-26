@@ -47,3 +47,6 @@ test('카카오에서 연결을 끊으면 계정과 백업을 지우고, 가짜�
   assert.equal((await fetch(base + '/auth/kakao/events', { method: 'POST', body: 'x' })).status, 400); assert.equal((await send({ toe: sec() - 60 }))[0], 202); assert.equal((await send({ events: { other: {} } }))[0], 202); assert.equal(await alive(a), 200);
   assert.equal((await send())[0], 202); assert.equal(await alive(a), 401); assert.equal(await alive(g), 200);
 });
+test('검수 전인 로그인은 목록에서 따로 알린다', async () => {
+  const o = createApp({ ai: async () => '', isPlus: async () => false, foods: async () => [], account, logins: { google, naver: { ...google, trial: true } } }).listen(0); const h = await (await fetch(`http://127.0.0.1:${o.address().port}/health`)).json(); o.close(); assert.deepEqual([h.logins, h.trial], [['google'], ['naver']]);
+});

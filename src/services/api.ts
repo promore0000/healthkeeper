@@ -31,5 +31,5 @@ export const api = {
 /** 하루 횟수는 서버 설정을 따른다. 실패하면 앱에 든 값을 쓴다 */
 export async function loadLimits() {
   if (config.demo || !config.api) return;
-  try { const h = await (await fetch(config.api + '/health')).json(), l = h.limits; if (l?.free > 0) config.free = l.free; if (l?.plus > 0) config.plusLimit = l.plus; if (Number.isInteger(l?.ad)) config.adMax = l.ad; useAccount.setState({ ways: Array.isArray(h.logins) ? h.logins : h.login === true ? ['google'] : [] }); } catch { /* 오프라인 */ }
+  try { const h = await (await fetch(config.api + '/health')).json(), l = h.limits; if (l?.free > 0) config.free = l.free; if (l?.plus > 0) config.plusLimit = l.plus; if (Number.isInteger(l?.ad)) config.adMax = l.ad; useAccount.setState({ ways: Array.isArray(h.logins) ? [...h.logins, ...(Array.isArray(h.trial) && typeof location !== 'undefined' ? h.trial.filter((k: string) => location.search === '?' + k) : [])] : h.login === true ? ['google'] : [] }); } catch { /* 오프라인 */ }
 }

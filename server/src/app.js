@@ -35,7 +35,7 @@ export function createApp({ ai, isPlus, foods, limits = {}, aiReady = true, webD
   app.use(packedJson);
   // 옛 주소의 화면은 새 사이트로 넘긴다. 앱이 쓰는 /v1, 상태 확인, 관리자 화면은 여기 남는다
   app.get(MOVED, (req, res, next) => (req.hostname === 'healthkeeper-bknw.onrender.com' ? res.set('cache-control', 'public, max-age=3600').redirect(301, 'https://harukkini.onrender.com' + (req.path === '/index.html' ? '/' : req.path)) : next()));
-  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, claude: !!claudeAi, shared: !!shared, login: waysOf(account, logins).includes('google'), logins: waysOf(account, logins), plus: !!aiPlus, limits: { free: L.free, plus: L.plus, ad: L.ad } }));
+  app.get('/health', (_q, r) => r.json({ ok: true, ai: aiReady, provider, claude: !!claudeAi, shared: !!shared, login: waysOf(account, logins).includes('google'), logins: waysOf(account, logins).filter(k => !logins[k].trial), trial: waysOf(account, logins).filter(k => logins[k].trial), plus: !!aiPlus, limits: { free: L.free, plus: L.plus, ad: L.ad } }));
   for (const p of ['privacy', 'terms', 'support']) app.get('/' + p, (_q, r) => r.type('html').send(page(p, claudeAi ? 'claude-free' : provider, !!aiPlus)));
 
   if (webDir) app.use(packedStatic(webDir), express.static(webDir, { setHeaders: (res, p) => res.set('cache-control', cacheFor(p)) }));
