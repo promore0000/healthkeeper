@@ -7,7 +7,7 @@ import { useStore } from '../store'; import { useLayout } from './today/layout';
 import { Block, Btn, D, Field, Option, T, tap, toast, Toggle } from '../ui/kit';
 import { Art } from '../ui/fx'; import type { ArtName } from '../ui/art'; import { Icon } from '../ui/Icon'; import { C, TONE, type ToneName } from '../ui/theme';
 import { body, bodyError, CareRow, goalError, GoalFields, goalsFor, guideFor, GuideText, loseHidden, Pick, RangeBar, toProfile, type Draft } from './onboarding/draft';
-import { Ask, Dial, Frame } from './onboarding/parts'; import { Making, Result } from './onboarding/Plan';
+import { Ask, Dial, Frame } from './onboarding/parts'; import { Making, Result } from './onboarding/Plan'; import { Intro } from './onboarding/Intro';
 export { bodyError, CareRow, goalError, GoalFields, Pick, toProfile, type Draft };
 
 /** 열량 계산과 안전에 꼭 필요한 것만 묻는다. 이름, 식단 방식, 어려운 점은 내 정보에서 정한다 */
@@ -21,15 +21,17 @@ const two = (n: number) => String(n).padStart(2, '0');
 
 /** 아이폰은 홈 화면에 추가한 앱의 저장 공간을 브라우저와 나눈다. 처음 열면 비어 있으므로 까닭을 알려 준다 */
 const fromHome = Platform.OS === 'web' && typeof navigator !== 'undefined' && (navigator as { standalone?: boolean }).standalone === true;
+/** 웹에서는 아래에 앱 소개가 이어진다. 제목이 살짝 보이게 첫 화면을 그만큼 줄인다 */
+const PEEK = Platform.OS === 'web' && !fromHome ? 72 : 0;
 function Start({ go }: { go: () => void }) {
   const on = useAccount(a => a.ways.length > 0), email = useAccount(a => (a.state === 'out' ? '' : a.email)); const [way, setWay] = useState<Way | null>(null);
   const i = useSafeAreaInsets(); const win = useWindowDimensions(); const [h, setH] = useState(win.height); const small = win.height < 640; const z = Math.min(win.width * 0.165, small ? 50 : 76);
-  const room = win.height - i.top - i.bottom - (small ? 330 : 420) - (on && !email ? 90 : 0); const art = Math.min(room, (Math.min(win.width, 620) + 24) / 1.5, 380);
-  return <View style={{ flex: 1, backgroundColor: C.fire }}><StatusBar style="dark" /><ScrollView onLayout={e => setH(e.nativeEvent.layout.height)} contentContainerStyle={{ flexGrow: 1 }}><Block tone="eat" style={{ minHeight: h, paddingTop: i.top + (small ? 28 : 56), paddingBottom: Math.max(i.bottom, 16), justifyContent: 'space-between', gap: 0 }}>
+  const room = win.height - i.top - i.bottom - (small ? 330 : 420) - (on && !email ? 90 : 0) - PEEK; const art = Math.min(room, (Math.min(win.width, 620) + 24) / 1.5, 380);
+  return <View style={{ flex: 1, backgroundColor: C.fire }}><StatusBar style="dark" /><ScrollView onLayout={e => setH(e.nativeEvent.layout.height)} contentContainerStyle={{ flexGrow: 1 }}><Block tone="eat" style={{ minHeight: h - PEEK, paddingTop: i.top + (small ? 28 : 56), paddingBottom: Math.max(i.bottom, 16), justifyContent: 'space-between', gap: 0 }}>
     <View style={{ gap: small ? 8 : 14 }}><D accessibilityRole="header" size={z} style={{ lineHeight: z * 1.14 }}>{'오늘 뭐\n먹었어요?'}</D><T style={{ fontSize: 17, lineHeight: 26, fontWeight: '500' }}>{'먹은 것과 움직인 것을 적으면\n하루가 한눈에 보여요.'}</T></View>
     <View style={{ alignItems: 'center', marginHorizontal: -20 }}><Art name="team" size={art} bob /></View>
     <View style={{ gap: 8 }}>{email ? <><Btn title="내 정보 입력하기" onPress={go} /><T v="strong" c={C.ink} numberOfLines={1} style={{ textAlign: 'center', paddingVertical: 8 }}>{`${email} 로그인됨`}</T></> : on ? <><LoginButtons onPick={setWay} /><Btn title="비회원으로 시작하기" kind="tone" onPress={go} /><T v="sub" c={C.ink} style={{ textAlign: 'center' }}>{fromHome ? '홈 화면에 추가한 앱은 브라우저와 따로 저장돼요. 쓰던 계정으로 한 번만 로그인하면 기록을 다시 불러와요.' : '비회원도 모두 쓸 수 있어요. 로그인하면 기록이 백업돼요.'}</T></> : <Btn title="시작하기" onPress={go} />}{config.sample && <Btn title="샘플 기록으로 둘러보기" kind="tone" onPress={seedDemo} />}</View><LoginSheet way={way} onClose={() => setWay(null)} />
-  </Block></ScrollView></View>;
+  </Block>{PEEK > 0 && <Intro />}</ScrollView></View>;
 }
 /** 화면 절반을 채우는 선택지 */
 function Tile({ name, art, tone, on, h, onPress }: { name: string; art: ArtName; tone: ToneName; on: boolean; h: number; onPress: () => void }) {
