@@ -1,5 +1,5 @@
 /** 원하는 사람만 쓰는 로그인과 기록 백업. 이메일은 저장하지 않고, Google 번호는 되돌릴 수 없게 바꿔 저장한다. 백업은 암호화한다 */
-import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import express from 'express'; import { createCipheriv, createDecipheriv, createHash, createHmac, createPublicKey, hkdfSync, randomBytes, randomUUID, timingSafeEqual, verify } from 'node:crypto';
 import { promisify } from 'node:util'; import { gunzip, gzip } from 'node:zlib';
 const zip = promisify(gzip), unzip = promisify(gunzip); const sha = s => createHash('sha256').update(s).digest('base64url');
 export const MAX_ZIP = 2_000_000, MAX_RAW = 24_000_000; const DAYS = 180;
@@ -14,6 +14,18 @@ const mine = async (url, token) => { const r = await fetch(url, { headers: { aut
 /** 카카오와 네이버에서는 회원 번호만 쓴다. 이름, 이메일, 전화번호는 받아도 버린다 */
 export const kakaoExchange = ({ id, secret }) => async (code, redirect) => { const t = await post('https://kauth.kakao.com/oauth/token', { grant_type: 'authorization_code', client_id: id, client_secret: secret, redirect_uri: redirect, code }); const me = await mine('https://kapi.kakao.com/v2/user/me', t); if (!me.id) throw new Error('kakao id'); return { sub: String(me.id), email: '' }; };
 export const naverExchange = ({ id, secret }) => async (code, _redirect, state) => { const t = await post('https://nid.naver.com/oauth2.0/token', { grant_type: 'authorization_code', client_id: id, client_secret: secret, code, state }); const me = await mine('https://openapi.naver.com/v1/nid/me', t); if (!me.response?.id) throw new Error('naver id'); return { sub: String(me.response.id), email: '' }; };
+/** 카카오가 보낸 알림이 진짜인지 카카오의 공개키로 확인한다. 가짜면 이유를 던진다 */
+export function kakaoNotice({ id, keys = async () => { const r = await fetch('https://kauth.kakao.com/.well-known/jwks.json', { signal: AbortSignal.timeout(2000) }); if (!r.ok) throw new Error('jwks ' + r.status); return (await r.json()).keys; }, now = Date.now }) {
+  let had = [], at = 0; const bad = err => Object.assign(new Error(err), { err });
+  return async text => {
+    const [h, p, s, more] = String(text ?? '').trim().split('.'); let head, body; try { head = JSON.parse(Buffer.from(h, 'base64url').toString()); body = JSON.parse(Buffer.from(p, 'base64url').toString()); } catch { throw bad('invalid_request'); }
+    if (!s || more !== undefined || head?.alg !== 'RS256' || typeof head.kid !== 'string' || !body || typeof body !== 'object') throw bad('invalid_request'); if (body.iss !== 'https://kauth.kakao.com') throw bad('invalid_issuer'); if (body.aud !== id) throw bad('invalid_audience');
+    // 모르는 열쇠면 다시 받되, 가짜 요청이 몰려도 1분에 한 번만 받는다
+    if ((!had.some(k => k.kid === head.kid) || now() - at > 864e5) && now() - at > 60e3) { at = now(); had = await keys(); }
+    const k = had.find(x => x.kid === head.kid && x.kty === 'RSA'); if (!k || !verify('RSA-SHA256', Buffer.from(`${h}.${p}`), createPublicKey({ key: k, format: 'jwk' }), Buffer.from(s, 'base64url'))) throw bad('invalid_key'); return body;
+  };
+}
+const UNLINKED = 'https://schemas.openid.net/secevent/oauth/event-type/user-unlinked';
 const DOOR = { google: ['https://accounts.google.com/o/oauth2/v2/auth', { scope: 'openid email', prompt: 'select_account', hl: 'ko' }], kakao: ['https://kauth.kakao.com/oauth/authorize', {}], naver: ['https://nid.naver.com/oauth2.0/authorize', {}] };
 export const waysOf = (account, logins) => (account ? Object.keys(DOOR).filter(k => logins?.[k]) : []);
 export async function createAccount(db, { dataKey }) {
@@ -37,7 +49,7 @@ export async function createAccount(db, { dataKey }) {
         const taken = (await db.query('select 1 from accounts where user_id = $1', [userId])).rows.length > 0;
         await db.query('insert into accounts (id, who, user_id) values ($1,$2,$3) on conflict do nothing', [randomUUID(), w, taken ? randomUUID() : userId]);
         a = (await db.query('select id, user_id from accounts where who = $1', [w])).rows[0]; if (!a) throw new Error('login race');
-      }
+      } else await db.query('update accounts set agreed = now() where id = $1', [a.id]);
       const token = randomBytes(32).toString('base64url'); await db.query('insert into account_sessions (token, account) values ($1,$2)', [sha(token), a.id]);
       await db.query(`delete from account_sessions where seen < now() - interval '${DAYS} days'`);
       return { token, userId: a.user_id, isNew, backup: await head(a.id) };
@@ -56,6 +68,8 @@ export async function createAccount(db, { dataKey }) {
       return r.rows[0] ? { rev: r.rows[0].rev, at: new Date(r.rows[0].updated).getTime() } : false;
     },
     async remove(id) { await db.query('delete from accounts where id = $1', [id]); },
+    /** 로그인 서비스에서 연결을 끊은 사람의 계정과 백업을 지운다. 늦게 온 알림이 그 뒤에 다시 동의하고 로그인한 계정을 지우지 않게 시각을 본다 */
+    async unlink(sub, way, sec) { return (await db.query('delete from accounts where who = $1 and agreed < to_timestamp($2) returning id', [who(sub, way), sec + 1])).rows.length; },
     async count() { return (await db.query('select count(*)::int as n from accounts')).rows[0].n; },
   };
 }
@@ -86,6 +100,12 @@ export function accountRoutes(app, { account, logins, bump, site, app: scheme = 
       const g = await logins[s.w].exchange(req.query.code, redirect(s.w), String(req.query.state)); for (const [k, v] of tickets) if (v.e < now()) tickets.delete(k);
       const ticket = randomBytes(32).toString('base64url'); tickets.set(ticket, { ...g, w: s.w, c: s.c, e: now() + 120e3 }); back({ ticket });
     } catch (e) { console.error('login', s.w, e?.message); back({ error: 'google' }); }
+  });
+  const notice = logins?.kakao && (logins.kakao.notice ?? kakaoNotice({ id: logins.kakao.id }));
+  app.post('/auth/kakao/events', express.text({ type: () => true, limit: '32kb' }), async (req, res) => {
+    if (!account || !notice) return res.status(404).end(); let b; try { b = await notice(req.body); } catch (e) { if (!e?.err) { console.error('kakao notice', e?.message); return res.status(500).end(); } return res.status(400).json({ err: e.err, description: e.err }); }
+    const ev = b.events?.[UNLINKED], sub = ev?.subject?.sub ?? b.sub, sec = b.toe ?? b.iat;
+    try { if (ev && sub && Number.isFinite(sec)) console.log('카카오 연결 끊김', await account.unlink(String(sub), 'kakao', sec)); res.status(202).end(); } catch (e) { console.error('kakao unlink', e?.message); res.status(500).end(); }
   });
   app.post('/v1/auth/finish', safe(async (req, res) => {
     const { ticket, verifier } = req.body ?? {}, user = req.get('x-user-id') ?? ''; if (!account) return res.status(503).json({ error: '로그인을 준비하고 있어요.' });
