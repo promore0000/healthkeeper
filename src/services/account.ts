@@ -74,14 +74,14 @@ const finish = (ticket: string, verifier: string) => req<Login>('POST', '/v1/aut
 export async function login(way: Way): Promise<Login | null> {
   const verifier = Array.from(getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join(''); const challenge = url64(await digestStringAsync(CryptoDigestAlgorithm.SHA256, verifier, { encoding: CryptoEncoding.BASE64 }));
   const { url } = await req<{ url: string }>('POST', '/v1/auth/start', { challenge, to: web ? 'web' : 'app', agreed: true, way }, null);
-  if (web) { sessionStorage.setItem(VERIFIER, verifier); location.assign(url); return new Promise(() => {}); }
+  if (web) { localStorage.setItem(VERIFIER, verifier); location.assign(url); return new Promise(() => {}); }
   const r = await WebBrowser.openAuthSessionAsync(url, 'harukkini://login'); if (r.type !== 'success') return null;
   const q = (k: string) => new RegExp(`[?&]${k}=([A-Za-z0-9_-]+)`).exec(r.url)?.[1], error = q('error'), ticket = q('ticket'); if (error === 'cancel') return null; if (error || !ticket) throw new ApiError('server', WHY[error ?? ''] ?? WHY.google); return finish(ticket, verifier);
 }
 /** 웹에서 Google에 다녀온 뒤. 다녀온 것이 아니면 null */
 export async function returned(): Promise<Login | null> {
   if (!web) return null; const m = /^#login=([A-Za-z0-9_-]*)(?:&error=(\w+))?$/.exec(location.hash); if (!m) return null;
-  history.replaceState(null, '', location.pathname + location.search); const verifier = sessionStorage.getItem(VERIFIER); sessionStorage.removeItem(VERIFIER);
+  history.replaceState(null, '', location.pathname + location.search); const verifier = localStorage.getItem(VERIFIER); localStorage.removeItem(VERIFIER); // 홈 화면 앱은 로그인하러 나간 사이 꺼졌다 켜질 수 있어 오래 남는 곳에 둔다
   if (m[2] === 'cancel') return null; if (m[2] || !m[1] || !verifier) throw new ApiError('server', WHY[m[2] ?? 'late'] ?? WHY.google); return finish(m[1], verifier);
 }
 /** 로그인을 마무리한다. 이 기기의 번호를 계정의 번호로 바꾼다 */
