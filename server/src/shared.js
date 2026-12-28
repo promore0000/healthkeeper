@@ -49,8 +49,9 @@ export async function createShared(db) {
       const r = await db.query(`insert into share_marks (share, who, kind) select id, $2, 'use' from shares where id = $1 and author <> $2 on conflict do nothing returning share`, [id, authorOf(user)]);
       if (r.rows.length) await db.query('update shares set uses = uses + 1 where id = $1', [id]);
     },
-    async report(user, id, reason) {
-      await db.query(`insert into share_marks (share, who, kind, reason) select id, $2, 'report', $3 from shares where id = $1 on conflict do nothing`, [id, authorOf(user), clip(reason, 60)]);
+    /** quiet: 같은 곳에서 되풀이한 신고. 그 사람에게만 가리고 수에는 넣지 않는다 */
+    async report(user, id, reason, quiet = false) {
+      await db.query(`insert into share_marks (share, who, kind, reason) select id, $2, $4, $3 from shares where id = $1 on conflict do nothing`, [id, authorOf(user), clip(reason, 60), quiet ? 'done' : 'report']);
       await db.query(`update shares set hidden = true where id = $1 and (select count(*) from share_marks where share = $1 and kind = 'report') >= ${HIDE_AT}`, [id]);
     },
     async remove(user, id) { return (await db.query('delete from shares where id = $1 and author = $2 returning id', [id, authorOf(user)])).rows.length > 0; },

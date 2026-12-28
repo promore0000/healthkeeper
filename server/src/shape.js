@@ -1,5 +1,5 @@
 /** AI 결과를 앱이 쓸 수 있는 형태와 범위로 다듬는다. 서버와 웹 미리보기가 함께 쓴다. */
-export const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+export const clip = (v, n) => (typeof v === 'string' ? v.replace(/\0/g, '').trim().slice(0, n).toWellFormed() : '');
 const num = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
 const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 /** "빅맥 세트"와 "빅맥"이 함께 오면 같은 음식을 두 번 센 것이다. 구성품이 다 있으면 세트를, 아니면 겹치는 것을 뺀다 */

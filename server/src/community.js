@@ -33,9 +33,9 @@ export const registerKind = (kind, k) => KINDS.set(kind, k);
 const ready = new WeakMap();
 const table = db => { if (!ready.has(db)) ready.set(db, db.query(`create table if not exists user_reports (kind text not null, target uuid not null, who text not null, reason text, done boolean not null default false, created timestamptz not null default now(), primary key (kind, target, who))`).catch(e => { ready.delete(db); throw e; })); return ready.get(db); };
 /** 신고를 남긴다. 처리하지 않은 신고가 서로 다른 3명에게서 오면 자동으로 숨긴다 */
-export async function addReport(db, { kind, id, user, reason }) {
+export async function addReport(db, { kind, id, user, reason, quiet = false }) {
   if (!KINDS.has(kind)) throw new Error('kind ' + kind); await table(db);
-  await db.query('insert into user_reports (kind, target, who, reason) values ($1,$2,$3,$4) on conflict do nothing', [kind, id, authorOf(user), clip(reason, 60)]);
+  await db.query('insert into user_reports (kind, target, who, reason, done) values ($1,$2,$3,$4,$5) on conflict do nothing', [kind, id, authorOf(user), clip(reason, 60), quiet]);
   // 자동 검사가 남긴 표시(auto)는 사람 수에 넣지 않는다
   const n = (await db.query(`select count(*)::int as n from user_reports where kind = $1 and target = $2 and not done and who <> 'auto'`, [kind, id])).rows[0].n;
   if (n >= HIDE_AT) await KINDS.get(kind).act(db, id, 'hide'); return n;
@@ -123,9 +123,9 @@ export async function createCommunity(db, { photoAll = PHOTO_ALL } = {}) {
       for (const q of ['delete from comm_posts where author = $1', 'delete from comm_comments where author = $1', 'delete from comm_marks where who = $1', 'delete from comm_blocks where who = $1', 'delete from comm_users where author = $1']) await db.query(q, [me]);
       await db.query(`delete from user_reports where who = $1 and kind in ('post', 'comment') and done`, [me]);
     },
-    async report(user, kind, id, reason) {
+    async report(user, kind, id, reason, quiet) {
       const r = (await db.query(`select author from ${KIND[kind].table} where id = $1`, [id])).rows[0]; if (!r || r.author === authorOf(user)) return false;
-      await addReport(db, { kind, id, user, reason }); return true;
+      await addReport(db, { kind, id, user, reason, quiet }); return true;
     },
     /** 앱에 저장된 차단 목록과 똑같이 맞춘다 */
     async blocks(user, authors) {
@@ -239,7 +239,7 @@ export function mountCommunity(app, d) {
   app.delete('/v1/community', who, safe(async (req, res) => { await store.removeAll(req.user); res.json({ ok: true }); }));
   for (const kind of ['post', 'comment']) {
     app.delete(`/v1/community/${kind}/:id`, who, safe(async (req, res) => { (await store.remove(req.user, kind, req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ error: '찾을 수 없어요.' }); }));
-    app.post(`/v1/community/${kind}/:id/report`, who, limit('creport', 30), safe(async (req, res) => { (await store.report(req.user, kind, req.params.id, req.body?.reason)) ? res.json({ ok: true }) : res.status(404).json({ error: '찾을 수 없어요.' }); }));
+    app.post(`/v1/community/${kind}/:id/report`, who, limit('creport', 30), safe(async (req, res) => { (await store.report(req.user, kind, req.params.id, req.body?.reason, !!d.alone && !d.alone(req, req.params.id))) ? res.json({ ok: true }) : res.status(404).json({ error: '찾을 수 없어요.' }); }));
   }
   app.get('/admin/api/community/summary', admin, safe(async (_q, res) => { res.json(await store.adminSummary()); }));
   app.get('/admin/api/community', admin, safe(async (req, res) => { const v = req.query.view; if (!['reported', 'hidden', 'all'].includes(v)) return res.sendStatus(400); res.json({ items: await store.adminList(v) }); }));

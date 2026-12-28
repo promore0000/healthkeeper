@@ -12,7 +12,7 @@ const fetcher = async (url, o) => {
 const bank = { find: async q => [{ ...ramen, brand: '다른회사', kcal: 1 }, ramen].filter(f => f.name.includes(q.trim())) };
 const db = new PGlite(); const shared = await createShared(db); const barcode = await createBarcode(db, { key: 'k', fetcher, perMinute: 100 }); let answer = {}; let seen;
 const s = createApp({ ai: async a => { seen = a; return JSON.stringify(answer); }, isPlus: async () => false, foods: async () => [], shared, barcode, bank, adminKey: 'k'.repeat(16), limits: { free: 50 } }).listen(0); s.unref(); const base = `http://127.0.0.1:${s.address().port}`;
-const go = async (m, p, u, b, h = {}) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', 'x-user-id': u, connection: 'close', ...h }, body: b && JSON.stringify(b) }); return { status: r.status, body: await r.json().catch(() => null) }; };
+const go = async (m, p, u, b, h = {}) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', 'x-user-id': u, 'cf-connecting-ip': u, connection: 'close', ...h }, body: b && JSON.stringify(b) }); return { status: r.status, body: await r.json().catch(() => null) }; };
 const mine = { name: '우리과자', brand: '우리', serving: '1개 50g', kcal: 250, carb: 30, protein: 3, fat: 13, sugar: 10, sodium: 200 };
 test('바코드 검사 숫자와 매장 번호', () => {
   assert.equal(cleanCode('8801043015653').length, 13); assert.equal(cleanCode('8801043015654'), ''); assert.equal(cleanCode('036000291452'), '0036000291452'); assert.equal(cleanCode('96385074'), '96385074'); assert.equal(cleanCode('96385075'), ''); assert.equal(cleanCode('123'), ''); assert.equal(cleanCode('0000000000000'), '');

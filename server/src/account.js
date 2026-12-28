@@ -73,6 +73,8 @@ export async function createAccount(db, { dataKey }) {
     async count() { return (await db.query('select count(*)::int as n from accounts')).rows[0].n; },
   };
 }
+/** 로그인한 앱이 보낸 표 */
+export const tokenOf = req => /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') ?? '')?.[1];
 const B64 = /^[A-Za-z0-9_-]{43}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** 로그인은 브라우저에서 하고, 앱은 한 번만 쓰는 표를 받아 자기만 아는 값(verifier)과 함께 내야 로그인된다 */
 export function accountRoutes(app, { account, logins, bump, site, app: scheme = 'harukkini://login', now = Date.now }) {
@@ -80,8 +82,8 @@ export function accountRoutes(app, { account, logins, bump, site, app: scheme = 
   const sign = s => createHmac('sha256', secret).update(s).digest('base64url'); const ip = req => createHash('sha256').update(req.get('cf-connecting-ip') ?? req.ip ?? '').digest('hex').slice(0, 16);
   const safe = f => async (req, res) => { res.set('cache-control', 'no-store'); try { await f(req, res); } catch (e) { console.error('account', e?.message); if (!res.headersSent) res.status(500).json({ error: '잠시 후 다시 시도해 주세요.' }); } };
   const need = f => safe(async (req, res) => {
-    if (!account) return res.status(503).json({ error: '로그인을 준비하고 있어요.' }); const t = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') ?? '')?.[1];
-    const id = t && await account.who(t); if (!id) return res.status(401).json({ error: '다시 로그인해 주세요.' }); req.account = id; req.token = t; await f(req, res);
+    if (!account) return res.status(503).json({ error: '로그인을 준비하고 있어요.' }); const t = tokenOf(req);
+    const id = req.account ?? (t && await account.who(t)); if (!id) return res.status(401).json({ error: '다시 로그인해 주세요.' }); req.account = id; req.token = t; await f(req, res);
   });
   app.post('/v1/auth/start', safe(async (req, res) => {
     const { challenge, to, agreed, way = 'google' } = req.body ?? {}; if (!ways.includes(way)) return res.status(503).json({ error: '로그인을 준비하고 있어요.' });

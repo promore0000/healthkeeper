@@ -111,8 +111,8 @@ export async function createBarcode(db, { key = process.env.FOOD_SAFETY_KEY ?? '
       if (rows.some(r => r.author === me && r.hidden)) return { error: '신고를 받아 숨긴 상품이라 다시 등록할 수 없어요.', status: 403 }; if (rows.some(r => r.author !== me && !r.hidden)) return { error: '다른 사람이 먼저 등록한 상품이에요.', status: 409 };
       return { id: await save(code, 'user', me, f) };
     },
-    async report(user, id, reason) {
-      await db.query(`insert into barcode_marks (product, who, reason) select id, $2, $3 from barcodes where id = $1 and author <> $2 on conflict do nothing`, [id, authorOf(user), clip(reason, 60)]);
+    async report(user, id, reason, quiet = false) {
+      await db.query(`insert into barcode_marks (product, who, reason, done) select id, $2, $3, $4 from barcodes where id = $1 and author <> $2 on conflict do nothing`, [id, authorOf(user), clip(reason, 60), quiet]);
       await db.query(`update barcodes set hidden = true where id = $1 and (select count(*) from barcode_marks where product = $1 and not done) >= ${HIDE_AT}`, [id]);
     },
     async remove(user, code) { return (await db.query(`delete from barcodes where code = $1 and source = 'user' and author = $2 returning id`, [code, authorOf(user)])).rows.length > 0; },
@@ -171,7 +171,7 @@ export function mountBarcode(app, d) {
     if (localCode(req.code)) return res.status(400).json({ error: '매장에서 붙인 번호나 책, 쿠폰 번호는 등록할 수 없어요.' });
     const r = await store.add(req.user, req.code, req.body ?? {}, bank); r.error ? res.status(r.status).json({ error: r.error }) : res.json({ id: r.id });
   }));
-  app.post('/v1/barcode/:id/report', who, limit('barcodeReport', 20), safe(async (req, res) => { await store.report(req.user, req.params.id, req.body?.reason); res.json({ ok: true }); }));
+  app.post('/v1/barcode/:id/report', who, limit('barcodeReport', 20), safe(async (req, res) => { await store.report(req.user, req.params.id, req.body?.reason, !!d.alone && !d.alone(req, req.params.id)); res.json({ ok: true }); }));
   app.delete('/v1/barcode', who, safe(async (req, res) => { await store.removeAll(req.user); res.json({ ok: true }); }));
   app.delete('/v1/barcode/:code', who, code, safe(async (req, res) => { (await store.remove(req.user, req.code)) ? res.json({ ok: true }) : res.status(404).json({ error: '찾을 수 없어요.' }); }));
   app.get('/admin/api/barcodes', admin, safe(async (req, res) => { const v = req.query.view ?? 'reported'; if (!['reported', 'hidden', 'user', 'all'].includes(v)) return res.sendStatus(400); res.json({ items: await store.adminList(v, d.clip(req.query.q, 30)) }); }));
