@@ -4,7 +4,7 @@ name: 스토어용 Android 앱
 on:
   workflow_dispatch:
     inputs:
-      free: { description: '무료 AI 하루 횟수 (비공개 테스트 10, 정식 출시 3)', default: '10' }
+      free: { description: '무료 AI 하루 횟수 (비공개 테스트 10, 정식 출시 3)', default: '3' }
       ads: { description: '광고 (비공개 테스트 test, 정식 출시 on)', type: choice, options: ['test', 'on'], default: 'test' }
 permissions:
   contents: read

@@ -75,7 +75,7 @@ export function Coach() {
           {chat.map(m => m.role === 'user' ? <View key={m.id} onLayout={e => { if (m.id === lastAsk) askY.current = e.nativeEvent.layout.y; }} style={{ alignSelf: 'flex-end', maxWidth: '86%', marginTop: 10, backgroundColor: LIFT, borderRadius: 24, borderBottomRightRadius: 6, paddingHorizontal: 19, paddingVertical: 13 }}><P style={{ fontSize: 17 }}>{m.text}</P></View> : <View key={m.id} style={{ gap: 6 }}><Reply m={m} />{!m.hidden && !m.demo && <FlagAi kind="coach" text={m.text} onDone={() => set({ chat: useStore.getState().chat.map(x => (x.id === m.id ? { ...x, hidden: true } : x)) })} />}</View>)}
           {!busy && !!next.length && <View style={{ gap: 12, marginTop: 6 }}><T v="sub">이어서 물어보기</T><Chips wrap>{next.map(a => <Chip key={a} label={a} onPress={() => send(a)} />)}</Chips></View>}
           {busy && <View accessibilityLiveRegion="polite" accessibilityLabel="답변을 쓰고 있어요" style={{ flexDirection: 'row', alignItems: live ? 'flex-start' : 'center', gap: 14 }}><Art name="think" size={live ? 56 : 96} bob /><View style={{ flex: 1 }}>{live ? <P>{live}</P> : <D size={20}>생각하고 있어요…</D>}</View></View>}
-          <T v="tiny">{config.freeAi ? 'AI 답변은 틀릴 수 있어요. 개인정보는 적지 마세요.' : 'AI 답변은 틀릴 수 있어요. 건강 문제는 의료진과 상의하세요.'}</T>
+          <T v="tiny">{config.freeAi ? 'AI 답변은 틀릴 수 있어요. 건강 문제는 의료진과 상의하고, 개인정보는 적지 마세요.' : 'AI 답변은 틀릴 수 있어요. 건강 문제는 의료진과 상의하세요.'}</T>
         </Block>}
       </ScrollView>
       {!empty && <Block tone="dark" style={{ paddingTop: 8, paddingBottom: 14 }}>{input}</Block>}

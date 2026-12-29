@@ -40,6 +40,8 @@ async function ask(code: string): Promise<Found> {
     const f = old(); if (f) return f; throw new ApiError(r.status === 429 ? 'quota' : 'server', j?.error ?? '지금은 상품을 찾지 못했어요. 잠시 후 다시 해주세요.');
   } catch (e) { if (e instanceof ApiError) throw e; const f = old(); if (f) return f; throw new ApiError('offline', '인터넷 연결을 확인하고 다시 찾아주세요.'); } finally { clearTimeout(t); }
 }
+/** 정부 자료의 공식 출처. Google Play 정책에 따라 자료를 보여 주는 곳에 링크를 둔다 */
+export const GOV = 'https://www.data.go.kr/data/15100070/standard.do';
 export const CREDIT: Record<From, string> = { public: '식품의약품안전처 자료', off: 'Open Food Facts 자료(ODbL)', user: '사용자 등록' };
 /** credit은 어디서 온 값인지 보여주는 글이다. 기록과 함께 저장된다 */
 export const toFood = (p: Product): Food & { credit: string } => ({ id: uid(), name: p.name, brand: p.brand || undefined, barcode: p.code, serving: p.serving, kcal: p.kcal, carb: p.carb, protein: p.protein, fat: p.fat, sugar: p.sugar, sodium: p.sodium, source: p.from === 'user' ? 'shared' : 'public', credit: CREDIT[p.from] });
