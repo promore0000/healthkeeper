@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { useIsFocused, useRoute, type RouteProp } from '@react-navigation/native';
 import { CameraView, useCameraPermissions } from 'expo-camera'; import * as Haptics from 'expo-haptics'; import { StatusBar } from 'expo-status-bar'; import Svg, { Path, Rect } from 'react-native-svg';
-import { barcode, cleanCode, CREDIT, findProduct, localCode, spaced, toFood, type Product } from '../services/barcode';
+import { barcode, cleanCode, CREDIT, findProduct, GOV, localCode, spaced, toFood, type Product } from '../services/barcode';
 import { useNav, type Stack } from '../nav'; import { MacroLine } from './Food';
 import { alert, Block, Btn, Bubble, confirm, D, IconBtn, Screen, Sheet, T, tap, toast } from '../ui/kit'; import { Art, isStill } from '../ui/fx'; import { Icon } from '../ui/Icon'; import { C, DISPLAY, TONE } from '../ui/theme';
 const WEB = Platform.OS === 'web';
@@ -78,7 +78,7 @@ function Sweep({ h }: { h: number }) {
   useEffect(() => { if (isStill()) return; v.setValue(0); const t = (to: number) => Animated.timing(v, { toValue: to, duration: 1500, easing: Easing.inOut(Easing.cubic), useNativeDriver: !WEB }); const l = Animated.loop(Animated.sequence([t(1), t(0)])); l.start(); return () => l.stop(); }, [v]);
   return <Animated.View style={{ position: 'absolute', left: 26, right: 26, top: 0, height: 4, borderRadius: 2, backgroundColor: C.yellow, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [h * 0.18, h * 0.82] }) }] }} />;
 }
-const Credit = () => <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://world.openfoodfacts.org').catch(() => {})} style={{ minHeight: 44, justifyContent: 'center' }}><T v="tiny" c={TONE.dark.sub} style={{ textAlign: 'center' }}>상품 정보: 식약처, <T v="tiny" c={TONE.dark.sub} style={{ textDecorationLine: 'underline' }}>Open Food Facts</T>(ODbL)</T></Pressable>;
+const Credit = () => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 12 }}><T v="tiny" c={TONE.dark.sub}>상품 정보 출처</T>{([['식약처 공개 자료', GOV], ['Open Food Facts(ODbL)', 'https://world.openfoodfacts.org']] as const).map(([t, u]) => <Pressable key={u} accessibilityRole="link" onPress={() => Linking.openURL(u).catch(() => {})} style={{ minHeight: 44, justifyContent: 'center' }}><T v="tiny" c={TONE.dark.sub} style={{ textDecorationLine: 'underline' }}>{t}</T></Pressable>)}</View>;
 
 /** 숫자로 찾기. 마지막 숫자까지 맞아야 찾기 버튼이 켜진다 */
 function Digits({ onDone, dark }: { onDone: (code: string) => void; dark?: boolean }) {

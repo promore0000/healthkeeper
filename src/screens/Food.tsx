@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRoute, type RouteProp } from '@react-navigation/native'; import Svg, { Path } from 'react-native-svg';
 import { amountText } from '../lib/amount'; import { SharedList, useShared } from './Share'; import type { AiStart } from './Ai';
@@ -8,7 +8,7 @@ import { macroPct, parseNum, sum, ZERO } from '../lib/nutrition';
 import { SLOTS, type Eaten, type Food, type Nutri, type Slot } from '../lib/types';
 import { dayWord, FILTERS, filterFoods, foodKey, frequent, isFav, lastEaten, namesOf, pastMeals, putBack, recents, sameRow, toggleFav, usualQty, type Filter, type Past } from '../lib/quick'; import { addDays, ymd } from '../lib/date';
 import { usePublic, wakeServer, type Search } from '../services/foods'; import { photoUri, pickPhoto, removePhoto } from '../services/photos';
-import { uid, useStore } from '../store'; import { useNav, type Stack } from '../nav';
+import { GOV } from '../services/barcode'; import { uid, useStore } from '../store'; import { useNav, type Stack } from '../nav';
 import { alert, Block, Btn, Chip, Chips, confirm, Count, D, Field, IconBtn, s as S, Screen, Section, Seg, Sheet, Stepper, T, tap, TimePick, toast, useTone } from '../ui/kit';
 import { Art, isStill, useTween } from '../ui/fx'; import type { ArtName } from '../ui/art';
 import { Icon } from '../ui/Icon'; import { C, FONT, MACRO, TONE, type ToneName } from '../ui/theme';
@@ -202,7 +202,8 @@ export function AddFood() {
             {!list.length && (find.state === 'done' || find.state === 'idle' || find.state === 'fail') && <Blank art={find.state === 'fail' ? 'think' : 'empty'} title={by === 'public' ? '식약처 자료에는 없어요' : find.state === 'fail' ? '지금은 이렇게 기록할 수 있어요' : '아직 없는 음식이에요'} text={find.state === 'fail' ? undefined : `'${key}' 대신 다른 이름으로 찾거나\n아래에서 바로 기록해 보세요.`}>{find.why !== 'offline' && <Btn title="AI로 계산하기" icon="spark" kind={find.state === 'fail' ? 'soft' : 'main'} onPress={write} />}<Btn title="직접 등록하기" icon="pen" kind="soft" onPress={() => make('food', key)} /></Blank>}
           </>}
           {by === 'all' && key.length > 1 && !!sh.items?.length && <Section title="다른 사람이 공유한 기록" action="모두 보기" onAction={() => setTab('shared')}><SharedList {...sh} q={q} slot={slot} date={date} limit={3} /></Section>}
-          {(!key || list.length > 0) && <T v="tiny">이름을 누르면 양을 정하고, +를 누르면 적힌 양을 바로 담아요. 영양 정보는 참고값이에요.{list.some(f => f.source === 'public') && ' 식약처 표시는 식품의약품안전처 공개 자료예요.'}</T>}
+          {(!key || list.length > 0) && <T v="tiny">이름을 누르면 양을 정하고, +를 누르면 적힌 양을 바로 담아요. 영양 정보는 참고값이에요.{list.some(f => f.source === 'public') && ' 식약처 표시는 식품의약품안전처가 공개한 자료이고, 하루끼니는 정부 기관과 관계없는 앱이에요.'}</T>}
+          {list.some(f => f.source === 'public') && <Pressable accessibilityRole="link" onPress={() => Linking.openURL(GOV).catch(() => {})} style={{ minHeight: 44, justifyContent: 'center' }}><T v="tiny" style={{ textDecorationLine: 'underline' }}>자료 출처 보기(공공데이터포털)</T></Pressable>}
         </>}
         {tab === 'shared' && (sh.items && !sh.items.length ? <SharedList {...sh} q={q} slot={slot} date={date} /> : <Section top title={key ? '검색 결과' : '많이 가져간 기록'}><SharedList {...sh} q={q} slot={slot} date={date} /></Section>)}
         {tab === 'favs' && (favs.length ? <View>{favs.map(item)}</View> : <Blank art="o_star" title={key ? '즐겨찾기에는 없어요' : '별을 눌러 모아 두세요'} text={key ? undefined : '자주 먹는 음식 옆의 별을 누르면\n여기에서 바로 담을 수 있어요.'} />)}

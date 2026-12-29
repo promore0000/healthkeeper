@@ -14,7 +14,7 @@ export const splash = `<main class="sw"><div class="sp"><h1>하루끼니</h1><p>
 export const splashCss = '.sw{flex:1;overflow:auto;background:#FF7A3D;color:#17181A}.sp{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}.sp h1{font:400 44px/1.2 "Bagel Fat One",Pretendard,sans-serif;margin:0}.sp p{margin:0;font-weight:600}.sw section{background:#fff;padding:26px 20px 48px;line-height:1.6;word-break:keep-all}.sw a{color:#17181A;margin-right:16px}';
 const PARTS = [
   ['1_오늘', 'today', '오늘 얼마나 더 먹어도 되는지 바로 보여요', '먹은 음식을 적으면 하루 권장 칼로리에서 얼마나 찼는지, 탄수화물·단백질·지방이 얼마나 되는지 한눈에 볼 수 있어요. 당류와 나트륨도 함께 보여드려요.', '#FF7A3D', '#17181A'],
-  ['2_사진', 'photo', '검색, 사진, 바코드로 식단 기록', '식약처 공개 자료의 음식 34만여 개를 이름과 회사로 검색해요. 사진이나 글만 남기면 AI가 음식과 양을 추정하고, 포장의 바코드나 영양성분표를 찍어 담을 수도 있어요. 어제 먹은 끼니는 그대로 불러와요.', '#FFC93C', '#17181A'],
+  ['2_사진', 'photo', '검색, 사진, 바코드로 식단 기록', '공공데이터포털에 공개된 음식 영양 자료 34만여 개를 이름과 회사로 검색해요. 사진이나 글만 남기면 AI가 음식과 양을 추정하고, 포장의 바코드나 영양성분표를 찍어 담을 수도 있어요. 어제 먹은 끼니는 그대로 불러와요.', '#FFC93C', '#17181A'],
   ['8_메뉴', 'menu', '남은 칼로리에 맞는 메뉴 추천', '오늘 남은 열량과 단백질에 맞춰 집밥, 외식, 편의점 메뉴를 골라드려요. 키토, 비건, 고단백처럼 원하는 식단 방식과 싫어하는 음식도 정할 수 있어요.', '#BFE7FA', '#17181A'],
   ['5_의견', 'voice', '말해주면 바뀌는 소통형 앱', '여러분의 말을 듣고 함께 만들어 가요. 불편한 점이나 바라는 점을 의견함에 적으면 운영자가 직접 읽고 답장해요. 의견으로 바뀐 점은 앱에서 바로 알려드려요.', '#DCCFFF', '#17181A'],
   ['7_함께', 'together', '친구와 함께하는 일주일 배틀', '초대 코드로 모임방을 만들어 기록한 날, 운동, 걸음, 물로 겨뤄요. 몸무게로는 겨루지 않아요. 커뮤니티에서 오늘의 한 끼와 운동을 나눌 수도 있어요.', '#1F5B45', '#FFFFFF'],
